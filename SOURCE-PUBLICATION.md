@@ -16,8 +16,9 @@ and runtime artwork needed to build FCC are retained.
 
 No release/tag automation is installed. No preview or stable GitHub Release,
 APK/installer/ISO upload, store submission or price change is part of this work.
-Licensing remains explicitly undecided rather than copying Carribrary-specific
-commercial terms onto FCC without a decision.
+FCC now uses the FCC Source-Available Proprietary License, version 1.0,
+following the owner’s licensing decision. Carribrary-specific pricing and
+companion entitlements are not copied to FCC.
 
 The source is supplied for development review. Existing test/validation documents
 are historical records, not a claim that this exact snapshot or every physical

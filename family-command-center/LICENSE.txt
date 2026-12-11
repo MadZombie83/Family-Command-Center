@@ -1,0 +1,81 @@
+FCC Source-Available Proprietary License, version 1.0
+Copyright (c) 2026 Chezburber Studios. All rights reserved except as granted below.
+
+1. Scope
+This license covers Family Command Center (FCC)-original code and materials
+supplied by Chezburber Studios, including the server, web interface, mobile and
+TV clients and FCC-original deployment code. It is not an open-source license.
+Third-party software, operating-system components, fonts, provider content,
+owner-supplied artwork, household content and third-party trademarks are excluded
+and remain under their own terms. Inclusion in an FCC package or FCC OS image
+does not place an excluded component under this license.
+
+2. Household use of current development software
+You may install, run and back up FCC development software supplied under this
+license for your own personal, noncommercial household use without a software
+license fee. You may let your household members and invited guests connect to
+your household server, including remotely. This grant does not promise free
+future versions, companion applications, premium features, hosting or support.
+
+3. Future commercial editions and services
+Chezburber Studios reserves the right to offer future versions, applications,
+features and services under separate purchase or subscription terms. No price,
+release date or entitlement model is established here. This license does not
+permit bypassing an applicable purchase, subscription or access restriction.
+Later pricing or license changes do not retroactively withdraw the permissions
+granted for copies lawfully received under this version of the license.
+
+4. Source inspection and private builds
+You may read and study lawfully obtained FCC source and build or modify it for
+your own use allowed by section 2. You may keep private backups and share source
+with authorized technical helpers solely to assist that use, subject to these
+terms. You may evaluate and test companion source privately; this does not grant
+an entitlement to future separately licensed paid products or services. You may
+perform security research subject to applicable law and responsibly report
+findings. No disclosure restriction applies to third-party license rights.
+
+5. Reserved rights
+Except where separately permitted by Chezburber Studios in writing, you may not
+sell, sublicense, rebrand, publicly distribute or distribute modified versions of
+FCC-original code or binaries, or use them to provide a hosted/service-bureau
+product to unrelated customers. Organizational and commercial deployments require
+separate permission. You may link to official source and downloads.
+Platform-provided source viewing and forks required by the source host's terms
+are permitted for inspection; they do not independently grant broader
+distribution or commercialization rights.
+
+6. Ownership, branding and household data
+Ownership is not transferred. Keep applicable copyright and license notices.
+No trademark license is granted beyond identifying unmodified official software.
+Personalizing the name, colors, logos or appearance of your private household
+installation does not authorize distributing a rebranded product.
+Your household data and your own content remain yours. Installing FCC does not
+grant Chezburber Studios rights to publish them. This license does not restrict
+your right to export, back up or delete your own data.
+
+7. Third-party rights take precedence for their components
+Nothing in this license limits rights granted by a third-party license, including
+rights to copy, modify, redistribute or obtain the covered component's source.
+See THIRD_PARTY_NOTICES.md and docs/licenses/ in the application source, together
+with the license and source materials applicable to bundled operating-system
+components. FCC restrictions do not replace those obligations or permissions.
+API/service and content-provider terms apply separately. No ownership of
+third-party recipes, photos, weather artwork or calendar content is claimed.
+
+8. No warranty; limitation of liability
+To the extent permitted by applicable law, the software is provided "AS IS",
+without warranties of merchantability, fitness for a particular purpose or
+noninfringement. To that extent, Chezburber Studios is not liable for indirect,
+incidental, consequential or special damages, or loss of data or profits arising
+from use of the software. This does not exclude non-waivable consumer rights or
+liability that cannot lawfully be excluded. You are responsible for backups and
+operation of your own server.
+
+9. Termination and retained rights
+Permission ends for a material breach not corrected within 30 days after written
+notice. Stop the unauthorized use or distribution. This does not terminate rights
+under a third-party license or require deletion of your own household data.
+
+10. Questions and separate permissions
+Public contact: chezburbermerch@gmail.com (Chezburber Studios).
+Any broader permission requires a separate written agreement from the rightsholder.

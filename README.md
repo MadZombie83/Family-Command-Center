@@ -58,10 +58,15 @@ with explicit reader consent; the apps remain independent.
 
 ## Licensing and feedback
 
-A distribution license for FCC-original code has not yet been selected; no
-open-source or commercial redistribution license is granted by this repository.
-See [licensing status](LICENSE-STATUS.md) and the application’s
-[third-party notices](family-command-center/THIRD_PARTY_NOTICES.md).
+FCC uses the **FCC Source-Available Proprietary License, version 1.0**.
+Source inspection and private household builds are permitted. Resale, public
+redistribution, rebranding for distribution, and hosted or organizational use
+require separate written permission. Current development software is available
+for personal, noncommercial household use; future pricing remains undecided.
+See [LICENSE.txt](LICENSE.txt) for the full terms. Third-party components retain
+their own licenses.
+
+See the application’s [third-party notices](family-command-center/THIRD_PARTY_NOTICES.md).
 
 Use [Issues](https://github.com/MadZombie83/Family-Command-Center/issues/new/choose)
 for reproducible bugs and testing feedback. Do not post household records,

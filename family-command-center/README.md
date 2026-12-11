@@ -353,3 +353,13 @@ The Android app includes Scan QR code for server setup, accepting invitations in
 FCC OS is an additional Linux appliance deployment under active development.
 See the [engineering prototype and live-image instructions](platform/fcc-os/README.md)
 and [repository audit and implementation plan](platform/fcc-os/docs/AUDIT_AND_PLAN.md).
+
+## Licensing
+
+FCC uses the **FCC Source-Available Proprietary License, version 1.0**.
+Source inspection and private household builds are permitted. Resale, public
+redistribution, rebranding for distribution, and hosted or organizational use
+require separate written permission. Current development software is available
+for personal, noncommercial household use; future pricing remains undecided.
+See [LICENSE.txt](LICENSE.txt) for the full terms. Third-party components retain
+their own licenses.
