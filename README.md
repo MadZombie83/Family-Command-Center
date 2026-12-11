@@ -1,0 +1,69 @@
+# Family Command Center
+
+Developed by **Chezburber Studios**. Support: **chezburbermerch@gmail.com**.
+
+FCC is a self-hosted household organizer: calendar, chores and rewards, groceries,
+recipes and meal planning, bills, trips, family messaging, weather and shared TV displays.
+Keep the household server on your own computer; phones, browsers and TVs connect to it.
+
+[Features](FEATURES.md) · [Screenshots](SCREENSHOTS.md) · [Support](SUPPORT.md) · [Security](SECURITY.md)
+
+## Development source — no preview release yet
+
+Current source snapshot: **0.9.8**. This repository is being prepared for
+independent-household testing. **No preview or stable GitHub release has been
+published.** There are no installer/APK/TV/ISO downloads here, and this source
+publication is not a production-readiness certification.
+
+[![FCC household overview with sample data](docs/screenshots/household-overview.png)](SCREENSHOTS.md)
+
+## Source layout
+
+The application lives in [`family-command-center/`](family-command-center/).
+Its backend, shared models, web/PWA, Android, TV clients and FCC OS deployment
+code remain together. Runtime data, credentials, signing keys, local tools,
+build outputs and private development history are excluded.
+
+- [Build and run from source](family-command-center/README.md)
+- [Installation and networking](family-command-center/docs/INSTALL.md)
+- [Connect phones and TVs](family-command-center/docs/CONNECTIONS.md)
+- [Kiosk Studio](family-command-center/docs/KIOSK_STUDIO.md)
+- [Roku and Google TV status](family-command-center/docs/ROKU_AND_GOOGLE_TV.md)
+- [FCC OS prototype](family-command-center/platform/fcc-os/README.md)
+- [Backups and restore](family-command-center/docs/BACKUP.md)
+
+```sh
+git clone https://github.com/MadZombie83/Family-Command-Center.git
+cd Family-Command-Center/family-command-center
+npm ci
+npm run build
+npm start
+```
+
+Source builders need the supported Node runtime and any platform-specific tools
+listed in the build guides. Ordinary households should wait for reviewed installer
+releases rather than treating these development instructions as a finished setup product.
+
+## Status and limits
+
+Google TV reuses FCC's web TV interface. Roku is an initial native read-only
+client with a smaller feature set. FCC OS remains an engineering prototype;
+installation, recovery, physical hardware and persistence acceptance are tracked
+separately. Android discovery and all TV clients require appropriate server builds.
+Notifications do not provide closed-app background push. Reelcipe recipes sync
+both ways, while meal editing remains in FCC.
+
+FCC can link private reading progress to [Carribrary](https://github.com/MadZombie83/Carribrary)
+with explicit reader consent; the apps remain independent.
+
+## Licensing and feedback
+
+A distribution license for FCC-original code has not yet been selected; no
+open-source or commercial redistribution license is granted by this repository.
+See [licensing status](LICENSE-STATUS.md) and the application’s
+[third-party notices](family-command-center/THIRD_PARTY_NOTICES.md).
+
+Use [Issues](https://github.com/MadZombie83/Family-Command-Center/issues/new/choose)
+for reproducible bugs and testing feedback. Do not post household records,
+passwords, private invitation links, pairing codes, backups or signing files.
+Report security concerns privately as described in [Security](SECURITY.md).
