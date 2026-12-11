@@ -1,0 +1,22 @@
+[Unit]
+Description=FCC OS local startup and recovery screen
+After=fcc-os-storage.service
+Before=fcc-os-kiosk.service
+ConditionPathExists=!/run/fcc-os/headless
+ConditionKernelCommandLine=!fcc.build=1
+
+[Service]
+User=fcc-kiosk
+Group=fcc-kiosk
+ExecStart=/opt/fcc/node /usr/lib/fcc-os/bin/shell.mjs
+Restart=always
+RestartSec=2
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/fcc-os/kiosk
+
+[Install]
+WantedBy=multi-user.target

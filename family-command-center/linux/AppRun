@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+
+APPDIR="${APPDIR:-$(cd "$(dirname "$(readlink -f "$0")")" && pwd)}"
+export FCC_APP_DIR="$APPDIR/usr/app"
+export FCC_NODE_BIN="$APPDIR/usr/bin/node"
+export FCC_SELF="${APPIMAGE:-$0}"
+exec "$APPDIR/usr/libexec/family-command-center/launcher.sh" "$@"

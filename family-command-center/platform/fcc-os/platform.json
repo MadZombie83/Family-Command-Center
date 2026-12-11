@@ -1,0 +1,23 @@
+{
+  "name": "FCC OS",
+  "version": "0.9.8",
+  "dataFormat": 1,
+  "application": "family-command-center",
+  "principle": "Your household. Your hardware. Your data.",
+  "foundations": {
+    "amd64": "Debian 13 Live",
+    "arm64": "Raspberry Pi OS Lite 64-bit (physical validation pending)"
+  },
+  "roles": [
+    "standalone",
+    "server",
+    "display"
+  ],
+  "bootModes": [
+    "persistent",
+    "temporary",
+    "installed",
+    "recovery"
+  ],
+  "persistenceLabel": "fcc-persistence"
+}

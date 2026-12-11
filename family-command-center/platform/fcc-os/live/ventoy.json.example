@@ -1,0 +1,9 @@
+{
+  "persistence": [
+    {
+      "image": "/FCC-OS-Live/FCC-OS-Live-amd64.iso",
+      "backend": "/FCC-OS-Live/persistence/fcc-persistence.dat",
+      "autosel": 1
+    }
+  ]
+}

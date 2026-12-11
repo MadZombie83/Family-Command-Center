@@ -1,0 +1,954 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FCC v7 preview — corrected five-candle birthday cake</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0d1117; color: #e6edf3; font: 14px/1.45 system-ui, sans-serif; }
+  header { padding: 18px 22px 6px; }
+  h1 { font-size: 19px; margin: 0 0 4px; }
+  p.lead { margin: 0 0 8px; color: #9aa7b4; max-width: 1060px; overflow-wrap: anywhere; }
+  p.lead b { color: #e6edf3; }
+  nav { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 6px 0 0; font-size: 13px; }
+  nav a { color: #58a6ff; text-decoration: none; }
+  nav a[aria-current="page"] { color: #e6edf3; font-weight: 600; }
+  .controls { display: flex; gap: 14px 18px; align-items: center; padding: 0 22px 12px; flex-wrap: wrap; }
+  .controls label { display: flex; gap: 6px; align-items: center; color: #9aa7b4; font-size: 13px; }
+  .controls input[type="range"] { width: 120px; }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(430px, 100%), 1fr)); gap: 16px; padding: 0 22px 8px; align-items: start; }
+  section { background: #151b23; border: 1px solid #232c37; border-radius: 10px; padding: 12px 14px; min-width: 0; }
+  section.wide { grid-column: 1 / -1; }
+  section h2 { font-size: 15px; margin: 0 0 2px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .path { font: 12px/1.4 ui-monospace, monospace; color: #7ee787; word-break: break-all; }
+  .hash { font: 11px/1.4 ui-monospace, monospace; color: #8b949e; word-break: break-all; }
+  canvas { display: block; width: 100%; height: auto; border-radius: 8px; margin: 8px 0; }
+  #c-cake { background: #0a0f16; border: 1px solid #232c37; }
+  .tag { font: 10px/1.6 ui-monospace, monospace; letter-spacing: .06em; text-transform: uppercase; color: #1c1400; background: #d29922; border-radius: 999px; padding: 1px 9px; white-space: nowrap; }
+  .tag.ok { background: #2ea043; color: #04150a; }
+  .tag.warn { background: #f0883e; color: #211002; }
+  .meter { font: 12px/1.5 ui-monospace, monospace; color: #9aa7b4; margin: 2px 0 4px; }
+  .meter b { color: #e6edf3; font-weight: 600; }
+  .note { font-size: 12px; color: #9aa7b4; margin-top: 8px; overflow-wrap: anywhere; }
+  .note strong { color: #f0883e; }
+  .note.ok strong { color: #3fb950; }
+  .note.blocker { border-left: 3px solid #f85149; padding-left: 9px; color: #ffb4ae; }
+  .note.blocker strong { color: #ff7b72; }
+  .inline { display: inline-flex; gap: 6px; align-items: center; color: #9aa7b4; font-size: 12px; margin-left: 6px; }
+  .controls select { background: #151b23; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px; padding: 4px 8px; font: inherit; }
+  .table-scroll { overflow-x: auto; margin-top: 8px; }
+  table { width: 100%; border-collapse: collapse; font: 12px/1.45 ui-monospace, monospace; }
+  #rig-table { min-width: 620px; }
+  #qa-card table { min-width: 420px; }
+  @media (min-width: 1000px) { #rig-card { grid-column: span 2; } }
+  code { overflow-wrap: anywhere; }
+  th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid #212b36; vertical-align: top; }
+  th { color: #8b949e; font-weight: 600; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+  .refs { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-top: 8px; }
+  .refs figure { margin: 0; }
+  .refs img { width: 100%; border-radius: 6px; background: repeating-conic-gradient(#1b2430 0% 25%, #141b23 0% 50%) 50% / 22px 22px; display: block; }
+  .refs figcaption { font-size: 11px; color: #8b949e; margin-top: 3px; }
+  .sprites { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 8px; }
+  .sprites figure { margin: 0; text-align: center; }
+  .sprites img { width: 100%; max-height: 92px; object-fit: contain; border-radius: 6px; background: repeating-conic-gradient(#1b2430 0% 25%, #141b23 0% 50%) 50% / 16px 16px; }
+  .sprites figcaption { font: 10px/1.4 ui-monospace, monospace; color: #8b949e; }
+  .audit { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-top: 8px; }
+  .audit div { background: #10161e; border: 1px solid #212b36; border-radius: 8px; padding: 8px 10px; font-size: 12px; color: #9aa7b4; min-width: 0; overflow-wrap: anywhere; }
+  .audit b { color: #e6edf3; display: block; margin-bottom: 2px; }
+  .coverage td:first-child { color: #e6edf3; white-space: nowrap; }
+  .coverage a { color: #58a6ff; text-decoration: none; }
+  @media (max-width: 640px) {
+    .coverage, .coverage thead, .coverage tbody, .coverage tr, .coverage td, .coverage th { display: block; }
+    .coverage thead { display: none; }
+    .coverage tr { border: 1px solid #212b36; border-radius: 8px; padding: 6px 8px; margin-bottom: 8px; }
+    .coverage td { border: 0; padding: 2px 0; white-space: normal; }
+    .coverage td:first-child { font-weight: 600; }
+    .coverage td:nth-child(2) { color: #8b949e; font-size: 11px; }
+  }
+  @media (max-width: 560px) {
+    header { padding: 14px 12px 6px; }
+    .controls { padding: 0 12px 10px; gap: 10px; }
+    main { padding: 0 12px 8px; gap: 12px; }
+    pre { margin: 0 12px 16px; }
+    th, td { padding: 3px 4px; }
+  }
+  pre { margin: 0 22px 16px; background: #151b23; border: 1px solid #232c37; border-radius: 10px; padding: 12px 14px; font: 12px/1.5 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; color: #c9d1d9; }
+</style>
+</head>
+<body>
+<header>
+  <h1>v7 preview — corrected five-candle birthday cake</h1>
+  <p class="lead">Built from <b>FCC_FREEBUFF_ALL_IN_ONE_CARTOON_ANIMATION_HANDOFF_v7</b>, the pack that supersedes v6. Within the v7 pack, only one active asset changed: the cake. The fireworks demos also now use the owner-supplied fireworks sheet from this chat, outside the v7 manifest. It now has <b>five real striped candles</b> and <b>five separate flame sprites</b> pinned to wick anchors from <code>cake_five_candle_rig.json</code>. The cake body never bobs, squashes or scales — only the flames move. The v6 candleless cake and the v4 cake with baked-in flames are never loaded on this page. Checkpoint 3 remains a historical v4 demo and still contains the v4 baked-flame cake; it is not the v7 cake. Apart from that override and the v7 cake, every effect keeps its v4/v5 active art and is linked below; no art was regenerated.</p>
+  <nav>
+    <a href="index.html">checkpoint 1 · spider, bats, elves</a>
+    <a href="checkpoint2.html">checkpoint 2 · reindeer, witch</a>
+    <a href="checkpoint3.html">checkpoint 3 · effects + v4 cake (superseded)</a>
+    <a href="checkpoint4.html">checkpoint 4 · v6 + v7 cake</a>
+    <a href="checkpoint5.html" aria-current="page">checkpoint 5 · v7 cake</a>
+  </nav>
+</header>
+<div class="controls" id="controls">
+  <label><input type="checkbox" id="pause"> pause</label>
+  <label><input type="checkbox" id="reduce"> reduced motion (static)</label>
+  <label><input type="checkbox" id="light"> light stage</label>
+  <label><input type="checkbox" id="anchors"> show wick anchors</label>
+  <label><input type="checkbox" id="base-only"> base only</label>
+  <label><input type="checkbox" id="reference"> lit reference</label>
+  <label>speed <input type="range" id="speed" min="0.25" max="1.5" step="0.05" value="1"></label>
+  <span class="hash" id="clock">—</span>
+</div>
+<main>
+  <section class="wide" id="cake-card">
+    <h2>Cake stage — five anchored flames <span class="tag ok">5 candles · 5 flames · 0 baked</span> <span class="tag warn">owner approval pending</span></h2>
+    <div class="path">v7/birthday/birthday_cake_five_candles_UNLIT_ACTIVE.png — 380 × 520<br>v7/birthday/flame_01_red…flame_05_purple_TRANSPARENT.png — 5 separate sprites<br>v7/birthday/cake_five_candle_rig.json — 5 wick anchors, 5.4 s loop</div>
+    <div class="hash" id="hash-base">sha256 …</div>
+    <canvas id="c-cake" width="980" height="720" role="img" aria-label="Animated birthday cake with five striped candles and five separately flickering flames on a sample birthday card; the cake itself stays still"></canvas>
+    <div class="meter" id="cake-metrics">loading…</div>
+    <div class="note ok"><strong>Unblocked.</strong> Each flame is drawn into the rig's <code>preview_rect_xywh</code> and transformed about its <b>wick anchor</b> — 8 design px above the sprite's bottom edge, exactly on the rig's <code>wick_y</code> line. The rig sets scale 0.91–1.09, rotation ±5°, opacity 0.88–1.0 and the five phase offsets (0.43, 0.86, 1.29, 1.72, 2.15 s); this motion stays inside those bounds and the report measures the ranges actually reached. The base is a flat transform: it cannot drift with the flames. Each sprite's bottom 8 px is transparent padding, so the painted flame bottom lands on the lit reference's flame line just above the candle top; scaling and rotation happen around the wick, never around the sprite's centre or its bottom edge.</div>
+    <div class="note">The flame drawings are new components, so their silhouettes are not pixel-identical to the baked flames in <code>…_lit_REFERENCE.png</code> (alpha IoU 0.62–0.78; painted bottoms within 1.3 design px). Use <b>lit reference</b> to compare shape, and <b>show wick anchors</b> to inspect the five seats. This is preview chrome, not FCC markup, and the pack still requires owner approval before any app change.</div>
+  </section>
+
+  <section id="rig-card">
+    <h2>Rig — five wick anchors</h2>
+    <div class="hash" id="hash-rig">sha256 …</div>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Wick anchor table; scrolls horizontally on narrow screens">
+    <table id="rig-table">
+      <thead><tr><th>#</th><th>candle</th><th>wick (rig)</th><th>sprite bottom</th><th>phase</th><th>live scale</th><th>live rot</th><th>alpha</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    </div>
+    <div class="sprites" id="sprite-row"></div>
+    <div class="note">The rig's <code>wick_y</code> is the flame/wick line; every <code>preview_rect</code> extends exactly 8 px below it to hold that transparent bottom padding, so the five rect bottoms are y = 126, 109, 99, 111, 132. The live columns are read from the same transform used to draw, so they cannot drift out of sync with the stage.</div>
+  </section>
+
+  <section id="qa-card">
+    <h2>Pixel QA <span class="tag" id="qa-tag">running…</span></h2>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Pixel QA results; scrolls horizontally on narrow screens">
+    <table>
+      <thead><tr><th>check</th><th>result</th></tr></thead>
+      <tbody>
+        <tr><td>candles present in active base</td><td id="qa-candles">—</td></tr>
+        <tr><td>baked flame pixels above wicks</td><td id="qa-baked">—</td></tr>
+        <tr><td>anchor x error / tail offset</td><td id="qa-anchor">—</td></tr>
+        <tr><td>wick drift, full 5.4 s loop</td><td id="qa-wick">—</td></tr>
+        <tr><td>cake body change, t=1.0 → 1.4</td><td id="qa-body">—</td></tr>
+        <tr><td>base-only change, t=1.0 → 4.0</td><td id="qa-base">—</td></tr>
+        <tr><td>flame pixels changed, t=1.0 → 1.4</td><td id="qa-flames">—</td></tr>
+        <tr><td>reduced-motion change, t=1.0 → 2.0</td><td id="qa-reduced">—</td></tr>
+        <tr><td>loop seam, t=0 → 5.4</td><td id="qa-seam">—</td></tr>
+        <tr><td>base vs lit alpha difference</td><td id="qa-alpha">—</td></tr>
+        <tr><td>flame silhouette IoU vs lit</td><td id="qa-iou">—</td></tr>
+        <tr><td>unlit base vs lit reference</td><td id="qa-lit">—</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <div class="note" id="qa-note">The probes draw the scene into a scratch 980 × 720 canvas, read pixels back for each probe frame, and compare frames; they do not inspect the live canvas or claim visual approval. “Baked flame pixels” counts alpha above each rig wick inside the flame rect, so a duplicated flame would fail.</div>
+  </section>
+
+  <section id="ref-card">
+    <h2>Source + reference</h2>
+    <div class="refs" id="refs"></div>
+    <div class="note">Where both pixels are opaque, the unlit base and the lit reference have <b>identical RGB</b>. They differ only in alpha: 8,824 px, all inside the five flame rects and 0 outside. That makes the base a clean flame removal rather than a redraw. Fully transparent pixels still carry arbitrary colour, so compare alpha, not raw RGB. The validation JPG is a packing QA sheet, not runtime art.</div>
+  </section>
+
+  <section class="wide" id="audit-card">
+    <h2>v7 pack audit <span class="tag ok">277 / 277 files examined</span></h2>
+    <div class="audit">
+      <div><b>Every file hashed</b>277 files, 83 MB. 236 images (206 PNG, 12 JPG, 9 GIF, 9 WebP) hashed, dimensions and alpha mode read; 41 text/data files opened.</div>
+      <div><b>Every text file read</b>10 Markdown, 20 JSON, 6 CSV, 2 HTML, 1 JS, 1 PY, 1 TXT. 20/20 JSON parse without error; all 12 v4 rig/manifest JSONs read.</div>
+      <div><b>Integrity</b><code>00_START_HERE/V7_INTEGRITY_SHA256.csv</code> lists 276 files; 276/276 match byte size and SHA-256. The CSV is the only unlisted file, as expected for the manifest itself.</div>
+      <div><b>Active counts verified</b>30 v4 leaves + 30 alternates · 13 weather runtime sprites (+13 full-res) · 7 bulbs · 9 reindeer · 8 spider leg fragments + torso/web · 3 bats · 2 elves · 5 flames · 54 candidate component entries.</div>
+      <div><b>Reference only — never loaded</b>11 checkpoint screenshots, 6 v3 source sheets, 5 candidate source sheets, 1 visual-QA contact sheet. The pack forbids using screenshots or whole sheets as runtime art.</div>
+      <div><b>Still declared blocked by the pack</b>Full 36-leg reindeer gallop and underpaint; large-range 8-leg spider crawl; bat closed-wing fold; elf and pilgrim limb articulation; turkey strut; bunny paws/blink. No page here fakes them.</div>
+    </div>
+    <div class="table-scroll">
+    <table class="coverage">
+      <thead><tr><th>effect</th><th>active source in v7</th><th>status</th><th>live preview</th></tr></thead>
+      <tbody>
+        <tr><td>birthday cake</td><td><code>07_V7_CORRECTED_FINAL_ASSETS/birthday/</code> base + 5 flames + rig</td><td>5 real candles, 5 anchored flames</td><td>this page · <a href="checkpoint4.html">checkpoint 4</a></td></tr>
+        <tr><td>fireworks</td><td><code>fireworks_user/rocket_{red,blue,purple}.png</code> + <code>burst_{pink,blue,gold}.png</code> — six exact crops from the 1448 × 1086 copy attached in this chat</td><td>sequential launch → bloom → fade; three rocket-matched bursts</td><td><a href="checkpoint3.html">checkpoint 3</a> · <a href="checkpoint4.html">checkpoint 4</a></td></tr>
+        <tr><td>holiday lights</td><td><code>art/christmas/holiday_lights_NEW_CARTOON.png</code> + 7-bulb rig</td><td>fixed wire, per-bulb dim + glow; no per-bulb layers</td><td><a href="checkpoint3.html">checkpoint 3</a></td></tr>
+        <tr><td>weather</td><td><code>02_INDEPENDENT_WEATHER_PARTICLES_V5/sprites/runtime_128/</code> — 13 sprites</td><td>independent particles, no plates</td><td><a href="checkpoint4.html">checkpoint 4</a></td></tr>
+        <tr><td>falling leaves</td><td><code>art/autumn_leaves/leaf_01…30.png</code></td><td>30 independent sprites</td><td><a href="checkpoint3.html">checkpoint 3</a></td></tr>
+        <tr><td>Halloween</td><td><code>art/halloween/spider_with_web.png</code> (8 legs) + 8 fragments; 3 bats</td><td>limited warp only; large crawl blocked</td><td><a href="index.html">checkpoint 1</a></td></tr>
+        <tr><td>Santa + witch</td><td><code>art/christmas/santa_nine_reindeer.png</code>; <code>art/halloween/witch_on_broom_NEW_CARTOON.png</code></td><td>9 reindeer, limited warp; no full gallop</td><td><a href="checkpoint2.html">checkpoint 2</a></td></tr>
+        <tr><td>turkey · pilgrims · bunny</td><td>v4 active art + v6 separation candidates</td><td>separation only; arms/legs still missing</td><td><a href="checkpoint3.html">checkpoint 3</a> · <a href="checkpoint4.html">candidates in 4</a></td></tr>
+        <tr><td>elves</td><td><code>separated_parts/elves/elves_01…02.png</code></td><td>two separate sprites; no jointed limbs</td><td><a href="index.html">checkpoint 1</a></td></tr>
+      </tbody>
+    </table>
+    </div>
+    <div class="note">The pack's own order — cake, fireworks, lights, weather, leaves, Halloween, Santa/witch — is covered by these five checkpoints. Only the cake required a new implementation for v7; the fireworks card uses the six crops from your attached sheet as an explicit override, and the remaining effects are unchanged active sources from v4/v5, linked rather than re-drawn.<br><br><strong>Checkpoint 4 is a v6-sourced historical page.</strong> Its weather and character candidates are byte-identical copies from the v7 pack's <code>02_…</code>/<code>03_…</code> folders, so its motion demos are valid. It now uses the same v7 five-candle cake and five flame sprites as this page, replacing its old blocked candleless candidate.<br><br><strong>Checkpoint 3</strong> still runs the v4 cake with baked-in flames as part of its effects demo; that art is superseded by this page's v7 cake and is not the active v7 cake. Its fireworks card now uses six exact crops from the 1448×1086 copy attached in this chat, an explicit override outside the v7 manifest; checkpoint 4 uses the same six crops.</div>
+  </section>
+</main>
+<pre id="report">loading…</pre>
+
+<script type="module">
+import { load, loadJson, createLoop, installErrorReport } from './preview-core.js';
+
+installErrorReport(document.getElementById('report'));
+
+const TAU = Math.PI * 2;
+const DW = 980, DH = 720;
+const LOOP = 5.4;
+const CAKE = { x: 408, y: 44, scale: 1.22 };
+const S = CAKE.scale;
+
+const H = {
+  base: '406d1bd5ad558d7af82e7c3a841de1bd8671c470aa496adff7489388479a3cd6',
+  lit: '286657ac5068cdec661f999b2d4c09ada52e2510b18f6cde99b22f8cd19c9986',
+  rig: 'a95e72872a0e452f59c0c38b7c0480bf64b7e864cd1097fddd3800b360325bbb',
+  validation: 'f9892554ccecaa8c57c3fd703aa5f268b2277a3c9a0d14ef16d0f585839c0cdc',
+  flames: [
+    '1245964a540dffcebcf85cb65a44e9d72faa258e1b4aafe8aade9c16e5ca45b5',
+    'd50e4fa5a33481e95862a71406f48d84a410c7c0c550c1de1f88c292bba5d50b',
+    '9c7778b5e36bbfc40d541b39667197d211ef9b4ac145f58e8551832ef9df56af',
+    '3698f91b49ef6faed02707434909226e55c951801307f74172343af62addf1db',
+    'faf9e9e532c534593bd6f9c358a8fdf67de9583b03ed437bc348b01dd6f2095d',
+  ],
+};
+
+const FLAME_FILES = [
+  'flame_01_red_TRANSPARENT.png',
+  'flame_02_yellow_TRANSPARENT.png',
+  'flame_03_green_TRANSPARENT.png',
+  'flame_04_blue_TRANSPARENT.png',
+  'flame_05_purple_TRANSPARENT.png',
+];
+const DOT = ['#e63946', '#f4c430', '#6ab04c', '#3498db', '#9b59b6'];
+const DIR = './v7/birthday/';
+
+const stage = { paused: false, speed: 1, reduced: false, freezeT: 0 };
+const theme = { light: false };
+const view = { baseOnly: false, reference: false, anchors: false };
+const clockEl = document.getElementById('clock');
+const reportEl = document.getElementById('report');
+const loop = createLoop({ stage, clockEl, sceneWord: 'flame system' });
+
+let base, lit, rig;
+let flames = [];
+let lastT = 0;
+let drawMs = 0;
+let fps = 0;
+let frames = 0;
+let fpsAt = performance.now();
+let stageVisible = true;
+let hiddenPause = false;
+let offscreenPause = false;
+let sceneCache = null, sceneKey = '';
+let qa = null;
+
+const cv = document.getElementById('c-cake');
+const cx = cv.getContext('2d');
+let k = 1;
+
+/* Measure the browser's actual rAF cadence; never print a nominal 60. */
+requestAnimationFrame(function countFrame(now) {
+  frames++;
+  if (now - fpsAt >= 500) {
+    fps = (frames * 1000) / (now - fpsAt);
+    frames = 0;
+    fpsAt = now;
+  }
+  requestAnimationFrame(countFrame);
+});
+
+function syncStageVisible() {
+  const r = document.getElementById('cake-card').getBoundingClientRect();
+  const was = stageVisible;
+  stageVisible = r.bottom > -160 && r.top < innerHeight + 160;
+  if (!stageVisible) {
+    if (!stage.paused) { loop.setPaused(true); offscreenPause = true; }
+  } else if (offscreenPause && !document.getElementById('pause').checked) {
+    loop.setPaused(false);
+    offscreenPause = false;
+    if (base) draw(lastT, true);
+  }
+  if (was !== stageVisible) updateMeter(true);
+}
+window.addEventListener('scroll', syncStageVisible, { passive: true });
+window.addEventListener('resize', syncStageVisible);
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (!stage.paused) { loop.setPaused(true); hiddenPause = true; }
+    updateMeter(true);
+  } else {
+    frames = 0; fpsAt = performance.now();
+    if (hiddenPause && !document.getElementById('pause').checked) loop.setPaused(false);
+    hiddenPause = false;
+    syncStageVisible();
+    if (base) draw(loop.t, true);
+  }
+});
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/* ------------------------------- scene ---------------------------------- */
+
+const THEME = {
+  dark: { bg0: '#0a0f16', bg1: '#16212d', card: '#141d28', border: '#283441', text: '#e8eef5', muted: '#93a3b3', accent: '#f2b544' },
+  light: { bg0: '#f3f6fa', bg1: '#dde6ef', card: '#ffffff', border: '#c7d3e0', text: '#1b2530', muted: '#5d6b7a', accent: '#b45309' },
+};
+
+function roundRect(c, x, y, w, h, r) {
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+
+function drawStage(c, dark) {
+  const th = dark ? THEME.dark : THEME.light;
+  const g = c.createLinearGradient(0, 0, DW, DH);
+  g.addColorStop(0, th.bg0);
+  g.addColorStop(1, th.bg1);
+  c.fillStyle = g;
+  c.fillRect(0, 0, DW, DH);
+
+  c.fillStyle = dark ? 'rgba(255,255,255,0.035)' : 'rgba(15,23,42,0.055)';
+  for (let y = 26; y < DH; y += 34) for (let x = 26; x < DW; x += 34) c.fillRect(x, y, 1.2, 1.2);
+
+  const rg = c.createRadialGradient(640, 340, 30, 640, 340, 340);
+  rg.addColorStop(0, dark ? 'rgba(242,181,68,0.15)' : 'rgba(245,158,11,0.16)');
+  rg.addColorStop(1, 'rgba(0,0,0,0)');
+  c.fillStyle = rg;
+  c.fillRect(0, 0, DW, DH);
+
+  c.save();
+  roundRect(c, 34, 92, 320, 314, 14);
+  c.fillStyle = th.card;
+  c.fill();
+  c.strokeStyle = th.border;
+  c.lineWidth = 1;
+  c.stroke();
+  c.restore();
+
+  c.save();
+  c.fillStyle = th.accent;
+  roundRect(c, 34, 92, 5, 314, 3);
+  c.fill();
+  c.restore();
+
+  c.fillStyle = th.muted;
+  c.font = '600 11px ui-monospace, monospace';
+  c.fillText('T O D A Y', 58, 128);
+  c.fillStyle = th.text;
+  c.font = '600 25px system-ui, sans-serif';
+  c.fillText("Maya's birthday", 58, 164);
+  c.fillStyle = th.muted;
+  c.font = '14px system-ui, sans-serif';
+  c.fillText('Cake at 6:30 PM', 58, 196);
+  c.fillText('Family room · 5 candles', 58, 218);
+
+  c.save();
+  c.fillStyle = dark ? 'rgba(242,181,68,0.14)' : 'rgba(180,83,9,0.10)';
+  roundRect(c, 58, 244, 150, 26, 13);
+  c.fill();
+  c.fillStyle = th.accent;
+  c.font = '600 11px ui-monospace, monospace';
+  c.fillText('FIVE FLAMES · v7', 72, 261);
+  c.restore();
+
+  c.fillStyle = th.muted;
+  c.font = '11px system-ui, sans-serif';
+  c.fillText('sample card · preview only · not FCC', 58, 378);
+
+  c.save();
+  c.globalAlpha = dark ? 0.4 : 0.22;
+  c.fillStyle = '#000';
+  c.beginPath();
+  c.ellipse(640, 690, 226, 20, 0, 0, TAU);
+  c.fill();
+  c.restore();
+}
+
+function drawCake(c) {
+  c.drawImage(base, CAKE.x, CAKE.y, 380 * S, 520 * S);
+}
+
+function flameState(i, time) {
+  const f = rig.flames[i];
+  const w = TAU / LOOP;
+  const p = (f.phase_offset_seconds / LOOP) * TAU;
+  const n1 = Math.sin(8 * w * time + p);
+  const n2 = Math.sin(12 * w * time + 1.7 * p + i * 0.9);
+  const n3 = Math.sin(16 * w * time + 2.3 * p + i * 1.7);
+  const n4 = Math.sin(5 * w * time + 0.6 * p);
+  return {
+    sx: 1 + 0.045 * n1 + 0.025 * n2 + 0.015 * n4,
+    sy: 1 + 0.055 * n2 + 0.025 * n1,
+    rot: 3.4 * n1 + 1.4 * n2,
+    alpha: 0.94 + 0.032 * n3 + 0.018 * n4,
+  };
+}
+
+function flameScreenRect(f) {
+  const [x, y, w, h] = f.preview_rect_xywh;
+  return { x: CAKE.x + x * S, y: CAKE.y + y * S, w: w * S, h: h * S };
+}
+
+function flameSeat(f) {
+  const r = flameScreenRect(f);
+  const lift = (f.wick_y - f.preview_rect_xywh[1]) * S;   // sprite top -> wick
+  return { x: r.x + r.w / 2, y: r.y + lift, lift, r };
+}
+
+function drawFlames(c, time) {
+  for (let i = 0; i < flames.length; i++) {
+    const seat = flameSeat(rig.flames[i]);
+    const t = flameState(i, time);
+    c.save();
+    c.translate(seat.x, seat.y);          // pivot = rig wick, 8 px above sprite bottom
+    c.rotate((t.rot * Math.PI) / 180);
+    c.scale(t.sx, t.sy);
+    c.globalAlpha = t.alpha;
+    c.drawImage(flames[i], -seat.r.w / 2, -seat.lift, seat.r.w, seat.r.h);
+    c.restore();
+  }
+}
+
+function drawAnchors(c, dark) {
+  c.save();
+  c.lineWidth = 1;
+  c.setLineDash([4, 3]);
+  for (let i = 0; i < rig.flames.length; i++) {
+    const seat = flameSeat(rig.flames[i]);
+    const r = seat.r;
+    c.strokeStyle = dark ? 'rgba(88,166,255,0.75)' : 'rgba(9,105,218,0.8)';
+    c.strokeRect(r.x, r.y, r.w, r.h);
+    c.setLineDash([]);
+    const ax = seat.x, ay = seat.y;
+    c.beginPath();
+    c.moveTo(ax - 7, ay); c.lineTo(ax + 7, ay);
+    c.moveTo(ax, ay - 7); c.lineTo(ax, ay + 7);
+    c.stroke();
+    c.fillStyle = dark ? '#7ee787' : '#15803d';
+    c.font = '600 11px ui-monospace, monospace';
+    c.fillText(String(i + 1), ax + 9, ay - 6);
+    c.setLineDash([4, 3]);
+  }
+  c.restore();
+}
+
+function tag(c, text, dark) {
+  c.save();
+  c.font = '600 10px ui-monospace, monospace';
+  const w = c.measureText(text).width + 16;
+  c.fillStyle = dark ? 'rgba(10,15,22,0.82)' : 'rgba(255,255,255,0.9)';
+  roundRect(c, 404, 14, w, 22, 11);
+  c.fill();
+  c.strokeStyle = dark ? '#3a4654' : '#c7d3e0';
+  c.stroke();
+  c.fillStyle = dark ? '#d29922' : '#b45309';
+  c.fillText(text, 412, 29);
+  c.restore();
+}
+
+function renderScene(c, time, o = {}) {
+  const dark = o.dark ?? !theme.light;
+  const ref = o.reference ?? view.reference;
+  const bo = o.baseOnly ?? view.baseOnly;
+  const showAnchors = o.anchors ?? view.anchors;
+  const reduced = o.reduced ?? stage.reduced;
+  const t = reduced ? 0 : time;
+
+  drawStage(c, dark);
+  if (ref) {
+    c.drawImage(lit, CAKE.x, CAKE.y, 380 * S, 520 * S);
+    if (!o.clean) tag(c, 'LIT REFERENCE — BAKED FLAMES', dark);
+  } else {
+    drawCake(c);
+    if (!bo) drawFlames(c, t);
+    if (!o.clean) tag(c, bo ? 'UNLIT BASE — NO FLAMES' : 'LIVE — 5 ANCHORED FLAMES', dark);
+  }
+  if (showAnchors && !o.clean) drawAnchors(c, dark);
+}
+
+/* Stage + cake never change: cache them at device resolution and redraw only
+   the five flames, the tag and the optional anchor overlay each frame. */
+function ensureSceneCache() {
+  const key = [cv.width, cv.height, theme.light ? 1 : 0, view.reference ? 1 : 0, view.baseOnly ? 1 : 0].join('|');
+  if (sceneCache && sceneKey === key) return;
+  const c = document.createElement('canvas');
+  c.width = cv.width; c.height = cv.height;
+  const g = c.getContext('2d');
+  g.setTransform(k, 0, 0, k, 0, 0);
+  drawStage(g, !theme.light);
+  if (view.reference) g.drawImage(lit, CAKE.x, CAKE.y, 380 * S, 520 * S);
+  else drawCake(g);
+  sceneCache = c;
+  sceneKey = key;
+}
+
+function draw(time, force = false) {
+  if (!base || !lit || !rig) return;
+  fitBacking(force);                 // keep backing correct even while paused
+  if (!force && (document.hidden || !stageVisible)) return;
+  lastT = time;
+  const t0 = performance.now();
+  ensureSceneCache();
+  cx.setTransform(1, 0, 0, 1, 0, 0);
+  cx.drawImage(sceneCache, 0, 0);
+  cx.setTransform(k, 0, 0, k, 0, 0);
+  const e = stage.reduced ? 0 : time;
+  if (!view.reference && !view.baseOnly) drawFlames(cx, e);
+  if (view.anchors) drawAnchors(cx, !theme.light);
+  if (view.reference) tag(cx, 'LIT REFERENCE — BAKED FLAMES', !theme.light);
+  else if (view.baseOnly) tag(cx, 'UNLIT BASE — NO FLAMES', !theme.light);
+  else tag(cx, 'LIVE — 5 ANCHORED FLAMES', !theme.light);
+  drawMs = drawMs * 0.9 + (performance.now() - t0) * 0.1;
+  updateLive(time);
+  updateMeter();
+}
+
+/* ------------------------------- probes --------------------------------- */
+
+function dataOf(canvas) {
+  return canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, canvas.width, canvas.height).data;
+}
+
+function diffRect(a, b, w, x0, y0, x1, y1) {
+  let n = 0;
+  for (let y = Math.max(0, y0); y < Math.min(DH, y1); y++) {
+    for (let x = Math.max(0, x0); x < Math.min(DW, x1); x++) {
+      const i = (y * w + x) * 4;
+      if (Math.abs(a[i] - b[i]) > 6 || Math.abs(a[i + 1] - b[i + 1]) > 6 || Math.abs(a[i + 2] - b[i + 2]) > 6) n++;
+    }
+  }
+  return n;
+}
+
+function probeCandles() {
+  const pc = document.createElement('canvas');
+  pc.width = 380; pc.height = 520;
+  const p = pc.getContext('2d', { willReadFrequently: true });
+  p.drawImage(base, 0, 0);
+  const d = p.getImageData(0, 0, 380, 520).data;
+  const at = (x, y) => {
+    const i = (Math.round(y) * 380 + Math.round(x)) * 4;
+    return [d[i], d[i + 1], d[i + 2], d[i + 3]];
+  };
+  const candles = rig.flames.map((f) => {
+    const colors = [];
+    let opaque = 0;
+    /* The slim candles are tilted, so a centre-only sample misses the red
+       shaft. Count every opaque wax pixel in a wide band under the wick. */
+    for (let y = f.wick_y + 6; y <= f.wick_y + 20; y++) {
+      for (let x = f.center_x - 8; x <= f.center_x + 10; x++) {
+        const q = at(x, y);
+        if (q[3] > 200) { opaque++; colors.push(q); }
+      }
+    }
+    const mean = [0, 1, 2].map((ch) => Math.round(colors.reduce((s, q) => s + q[ch], 0) / Math.max(1, colors.length)));
+    const [rx, ry, rw] = f.preview_rect_xywh;
+    let baked = 0;
+    for (let y = ry; y < f.wick_y - 1; y++) {
+      for (let x = rx; x < rx + rw; x++) if (at(x, y)[3] > 8) baked++;
+    }
+    return { color: f.candle_color, opaque, mean, baked };
+  });
+  const litC = document.createElement('canvas');
+  litC.width = 380; litC.height = 520;
+  const lc = litC.getContext('2d', { willReadFrequently: true });
+  lc.drawImage(lit, 0, 0);
+  const ld = lc.getImageData(0, 0, 380, 520).data;
+  let litFlame = 0, alphaDiff = 0, opaqueRgbDiff = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    const aa = d[i + 3], ba = ld[i + 3];
+    if (Math.abs(aa - ba) > 8) alphaDiff++;
+    if (aa > 8 && ba > 8 && (Math.abs(d[i] - ld[i]) > 6 || Math.abs(d[i + 1] - ld[i + 1]) > 6 || Math.abs(d[i + 2] - ld[i + 2]) > 6)) opaqueRgbDiff++;
+  }
+  for (const f of rig.flames) {
+    const [rx, ry, rw] = f.preview_rect_xywh;
+    for (let y = ry; y < f.wick_y - 1; y++) {
+      for (let x = rx; x < rx + rw; x++) if (ld[(y * 380 + x) * 4 + 3] > 8) litFlame++;
+    }
+  }
+
+  /* Composite the five sprites at rest into the base, then compare each
+     flame's alpha silhouette with the baked reference flame in the same rect. */
+  const cc = document.createElement('canvas');
+  cc.width = 380; cc.height = 520;
+  const cctx = cc.getContext('2d', { willReadFrequently: true });
+  cctx.drawImage(base, 0, 0);
+  rig.flames.forEach((f, i) => {
+    const [x, y, w, h] = f.preview_rect_xywh;
+    cctx.drawImage(flames[i], x, y, w, h);
+  });
+  const cd = cctx.getImageData(0, 0, 380, 520).data;
+  const iou = rig.flames.map((f) => {
+    const [rx, ry, rw] = f.preview_rect_xywh;
+    let inter = 0, uni = 0;
+    for (let y = ry; y < f.wick_y + 8; y++) {
+      for (let x = rx; x < rx + rw; x++) {
+        const i = (y * 380 + x) * 4 + 3;
+        const a = cd[i] > 40, b = ld[i] > 40;
+        if (a && b) inter++;
+        if (a || b) uni++;
+      }
+    }
+    return +(inter / Math.max(1, uni)).toFixed(3);
+  });
+  const mask = new Uint8Array(380 * 520);
+  for (const f of rig.flames) {
+    const [rx, ry, rw, rh] = f.preview_rect_xywh;
+    for (let y = ry; y < ry + rh; y++) for (let x = rx; x < rx + rw; x++) mask[y * 380 + x] = 1;
+  }
+  let flameAlphaDiff = 0, outsideAlphaDiff = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    if (Math.abs(d[i + 3] - ld[i + 3]) > 8) {
+      if (mask[i >> 2]) flameAlphaDiff++;
+      else outsideAlphaDiff++;
+    }
+  }
+  return { candles, litFlame, alphaDiff, opaqueRgbDiff, flameAlphaDiff, outsideAlphaDiff, iou };
+}
+
+function computeQA() {
+  const cs = document.createElement('canvas');
+  cs.width = DW; cs.height = DH;
+  const sc = cs.getContext('2d', { willReadFrequently: true });
+
+  renderScene(sc, 1.0, { clean: true, reduced: false });
+  const a = dataOf(cs);
+  renderScene(sc, 1.4, { clean: true, reduced: false });
+  const b = dataOf(cs);
+
+  const body = diffRect(a, b, DW, 400, 232, 880, 678);
+  let flameDiff = 0;
+  for (const f of rig.flames) {
+    const r = flameScreenRect(f);
+    flameDiff += diffRect(a, b, DW, Math.floor(r.x) - 2, Math.floor(r.y) - 2, Math.ceil(r.x + r.w) + 2, Math.ceil(r.y + r.h) + 2);
+  }
+
+  renderScene(sc, 1.0, { clean: true, baseOnly: true });
+  const c0 = dataOf(cs);
+  renderScene(sc, 4.0, { clean: true, baseOnly: true });
+  const c4 = dataOf(cs);
+  const baseOnlyDiff = diffRect(c0, c4, DW, 0, 0, DW, DH);
+
+  renderScene(sc, 1.0, { clean: true, reduced: true });
+  const r0 = dataOf(cs);
+  renderScene(sc, 2.0, { clean: true, reduced: true });
+  const r2 = dataOf(cs);
+  const reducedDiff = diffRect(r0, r2, DW, 0, 0, DW, DH);
+
+  renderScene(sc, 0, { clean: true, reduced: false });
+  const l0 = dataOf(cs);
+  renderScene(sc, LOOP, { clean: true, reduced: false });
+  const l1 = dataOf(cs);
+  const seamDiff = diffRect(l0, l1, DW, 0, 0, DW, DH);
+
+  let maxErrX = 0, tail = 0;
+  for (const f of rig.flames) {
+    const [x, y, w, h] = f.preview_rect_xywh;
+    maxErrX = Math.max(maxErrX, Math.abs(x + w / 2 - f.center_x));
+    tail = Math.max(tail, Math.abs(y + h - (f.wick_y + 8)));
+  }
+
+  const motion = { sx: [9, 0], sy: [9, 0], rot: [99, -99], alpha: [9, 0] };
+  for (let tt = 0; tt <= LOOP; tt += 0.05) {
+    for (let i = 0; i < rig.flames.length; i++) {
+      const f = flameState(i, tt);
+      motion.sx[0] = Math.min(motion.sx[0], f.sx); motion.sx[1] = Math.max(motion.sx[1], f.sx);
+      motion.sy[0] = Math.min(motion.sy[0], f.sy); motion.sy[1] = Math.max(motion.sy[1], f.sy);
+      motion.rot[0] = Math.min(motion.rot[0], f.rot); motion.rot[1] = Math.max(motion.rot[1], f.rot);
+      motion.alpha[0] = Math.min(motion.alpha[0], f.alpha); motion.alpha[1] = Math.max(motion.alpha[1], f.alpha);
+    }
+  }
+
+  let wickDrift = 0, tailPivotDrift = 0;
+  for (let tt = 0; tt <= LOOP; tt += 0.05) {
+    for (let i = 0; i < rig.flames.length; i++) {
+      const f = rig.flames[i];
+      const seat = flameSeat(f);                 // the exact pivot drawFlames uses
+      const rigWickY = seat.r.y + (f.wick_y - f.preview_rect_xywh[1]) * S;
+      wickDrift = Math.max(wickDrift, Math.hypot(seat.x - (seat.r.x + seat.r.w / 2), seat.y - rigWickY));
+      const st = flameState(i, tt);
+      const a = (st.rot * Math.PI) / 180, co = Math.cos(a), si = Math.sin(a);
+      const lx = 0, ly = -8;                     // counter-check: wick relative to the old tail pivot
+      const dx = (lx * co - ly * si) * st.sx;
+      const dy = (lx * si + ly * co) * st.sy;
+      tailPivotDrift = Math.max(tailPivotDrift, Math.hypot(dx - lx, dy - ly));
+    }
+  }
+  return { body, flameDiff, baseOnlyDiff, reducedDiff, seamDiff, maxErrX, tail, wickDrift, tailPivotDrift, motion, probe: probeCandles() };
+}
+
+/* --------------------------------- UI ----------------------------------- */
+
+function buildTable() {
+  const tbody = document.querySelector('#rig-table tbody');
+  rig.flames.forEach((f, i) => {
+    const tr = document.createElement('tr');
+    const cells = [
+      String(i + 1),
+      `<span class="dot" style="background:${DOT[i]}"></span>${f.candle_color}`,
+      `(${f.center_x}, ${f.wick_y})`,
+      `(${(f.preview_rect_xywh[0] + f.preview_rect_xywh[2] / 2).toFixed(1)}, ${f.preview_rect_xywh[1] + f.preview_rect_xywh[3]})`,
+      f.phase_offset_seconds.toFixed(2) + ' s',
+    ];
+    for (const html of cells) {
+      const td = document.createElement('td');
+      td.innerHTML = html;
+      tr.appendChild(td);
+    }
+    for (const cls of ['live-scale', 'live-rot', 'live-alpha']) {
+      const td = document.createElement('td');
+      td.className = 'num ' + cls;
+      td.textContent = '—';
+      tr.appendChild(td);
+    }
+    tbody.appendChild(tr);
+  });
+}
+
+let liveCells = null;
+let liveAt = 0;
+function updateLive(time) {
+  if (!liveCells) return;
+  const now = performance.now();
+  if (now - liveAt < 100) return;
+  liveAt = now;
+  const e = stage.reduced ? 0 : time;
+  for (let i = 0; i < 5; i++) {
+    const t = flameState(i, e);
+    liveCells[i].scale.textContent = t.sx.toFixed(3);
+    liveCells[i].rot.textContent = t.rot.toFixed(1) + '°';
+    liveCells[i].alpha.textContent = t.alpha.toFixed(3);
+  }
+}
+
+let meterAt = 0;
+function updateMeter(force = false) {
+  const now = performance.now();
+  if (!force && now - meterAt < 200) return;
+  meterAt = now;
+  const el = document.getElementById('cake-metrics');
+  const state = document.hidden ? 'tab hidden · animation paused' : (!stageVisible ? 'stage offscreen · animation paused' : (fps ? Math.round(fps) + ' rAF fps' : 'measuring fps'));
+  const baked = qa ? qa.probe.candles.reduce((s, c) => s + c.baked, 0) : 0;
+  const anchorErr = qa ? qa.maxErrX.toFixed(2) : '…';
+  el.innerHTML = '<b>' + (flames.length || 5) + '</b> flames · <b>' + baked + '</b> baked · base fixed · anchor ≤ <b>' + anchorErr + '</b> px · <b>'
+    + state + '</b> · draw <b>' + drawMs.toFixed(1) + '</b> ms · ' + (theme.light ? 'light' : 'dark') + ' stage'
+    + (stage.reduced ? ' · reduced motion' : '') + (view.reference ? ' · reference' : '') + (view.baseOnly ? ' · base only' : '');
+}
+
+function buildRefs() {
+  const refs = document.getElementById('refs');
+  const items = [
+    [DIR + 'birthday_cake_five_candles_UNLIT_ACTIVE.png', 'ACTIVE base — no flames, 380 × 520', H.base],
+    [DIR + 'birthday_cake_five_candles_lit_REFERENCE.png', 'lit REFERENCE — compare, not runtime', H.lit],
+    [DIR + 'CAKE_FIVE_CANDLES_VALIDATION.jpg', 'packing QA sheet — reference only', H.validation],
+    [DIR + 'birthday_cake_five_candles_ANIMATED_REFERENCE_COMPOSITE.png', 'reference composite — same cake, flames', ''],
+  ];
+  for (const [src, cap, hash] of items) {
+    const fig = document.createElement('figure');
+    const img = new Image();
+    img.src = src;
+    img.alt = cap;
+    const fc = document.createElement('figcaption');
+    fc.textContent = cap + (hash ? ' · sha256 ' + hash.slice(0, 16) + '…' : '');
+    fig.appendChild(img);
+    fig.appendChild(fc);
+    refs.appendChild(fig);
+  }
+}
+
+function buildSprites() {
+  const row = document.getElementById('sprite-row');
+  FLAME_FILES.forEach((file, i) => {
+    const fig = document.createElement('figure');
+    const img = new Image();
+    img.src = DIR + file;
+    img.alt = 'Flame sprite ' + (i + 1) + ' for the ' + rig.flames[i].candle_color + ' candle';
+    const cap = document.createElement('figcaption');
+    cap.textContent = '0' + (i + 1) + ' ' + rig.flames[i].candle_color;
+    fig.appendChild(img);
+    fig.appendChild(cap);
+    row.appendChild(fig);
+  });
+}
+
+function buildReport() {
+  const q = qa;
+  const lines = [
+    'PACK: FCC_FREEBUFF_ALL_IN_ONE_CARTOON_ANIMATION_HANDOFF_v7 — preview only; FCC application source untouched',
+    'ACTIVE OVERRIDE: birthday cake uses 07_V7_CORRECTED_FINAL_ASSETS; the v6 candleless cake is explicitly forbidden by READ_THIS_FIRST_v7.md',
+    'BASE: 07_V7_CORRECTED_FINAL_ASSETS/birthday/birthday_cake_five_candles_UNLIT_ACTIVE.png — 380×520 RGBA',
+    '  sha256 ' + H.base,
+    'LIT REFERENCE: 07_V7_CORRECTED_FINAL_ASSETS/birthday/birthday_cake_five_candles_lit_REFERENCE.png',
+    '  sha256 ' + H.lit,
+    'RIG: 07_V7_CORRECTED_FINAL_ASSETS/birthday/cake_five_candle_rig.json — 5 anchors, 5.4 s loop, base stationary',
+    '  sha256 ' + H.rig,
+    ...rig.flames.map((f, i) =>
+      'FLAME ' + (i + 1) + ' ' + f.candle_color + ': 07_V7_CORRECTED_FINAL_ASSETS/birthday/' + FLAME_FILES[i]
+      + ' — sha256 ' + H.flames[i]
+      + ' · wick (' + f.center_x + ',' + f.wick_y + ') · sprite bottom ('
+      + (f.preview_rect_xywh[0] + f.preview_rect_xywh[2] / 2) + ',' + (f.preview_rect_xywh[1] + f.preview_rect_xywh[3])
+      + ') · phase ' + f.phase_offset_seconds.toFixed(2) + ' s'),
+    'VALIDATION: 07_V7_CORRECTED_FINAL_ASSETS/previews/CAKE_FIVE_CANDLES_VALIDATION.jpg — 1320×650 — reference only',
+    '  sha256 ' + H.validation,
+    'COPY CHECK (build-time evidence, not re-read at runtime): 10 runtime/reference files copied to web/public/rig-preview/v7/birthday/ and cmp-verified byte-identical to the pack',
+    'INTEGRITY (build-time manifest audit): 00_START_HERE/V7_INTEGRITY_SHA256.csv — 276/276 rows match size and sha256; the CSV is the only unlisted file, as expected for the manifest itself',
+    'AUDIT: 277 files · 236 images (206 PNG, 12 JPG, 9 GIF, 9 WebP) · 41 text/data (10 MD, 20 JSON, 6 CSV, 2 HTML, 1 JS, 1 PY, 1 TXT) · 20/20 JSON parse',
+    'CANDLES: ' + q.probe.candles.filter((c) => c.opaque > 20).length + '/5 detected in the active base at y=wick+6..20 — '
+      + q.probe.candles.map((c) => c.color + ' rgb(' + c.mean.join(',') + ') ' + c.opaque + ' opx').join(' · '),
+    'BAKED FLAME CHECK: ' + q.probe.candles.reduce((s, c) => s + c.baked, 0)
+      + ' opaque px above the five wicks in the base; lit reference has ' + q.probe.litFlame + ' there',
+    'ANCHORS: max x error ' + q.maxErrX.toFixed(2) + ' design px (rig centre vs preview-rect centre); sprite tail offset '
+      + q.tail.toFixed(2) + ' px (rig wick + 8 = lit flame bottom); wick drift ' + q.wickDrift.toFixed(2)
+      + ' px over the full loop (a tail pivot would drift ' + q.tailPivotDrift.toFixed(2) + ' design px)',
+    'MOTION: phases 0.43/0.86/1.29/1.72/2.15 s · measured sx ' + q.motion.sx[0].toFixed(3) + '–' + q.motion.sx[1].toFixed(3)
+      + ' · sy ' + q.motion.sy[0].toFixed(3) + '–' + q.motion.sy[1].toFixed(3)
+      + ' · rot ' + q.motion.rot[0].toFixed(2) + '–' + q.motion.rot[1].toFixed(2) + '°'
+      + ' · alpha ' + q.motion.alpha[0].toFixed(2) + '–' + q.motion.alpha[1].toFixed(2) + ' · loop 5.4 s',
+    'STABILITY: cake body diff ' + q.body + ' px between t=1.0 and t=1.4; base-only diff ' + q.baseOnlyDiff + ' px between t=1.0 and t=4.0',
+    'FLAME MOTION: ' + q.flameDiff + ' px changed inside the five flame rects between t=1.0 and t=1.4',
+    'REDUCED MOTION: ' + q.reducedDiff + ' px changed between t=1.0 and t=2.0 (static lit pose; pause holds the clock)',
+    'LOOP SEAM: ' + q.seamDiff + ' px changed between t=0 and t=5.4 (all harmonics complete whole cycles)',
+    'SILHOUETTES: new flame drawings vs baked reference — alpha IoU ' + q.probe.iou.map((v) => v.toFixed(2)).join(', ') + '; painted bottoms within 1.3 design px',
+    'LIT REFERENCE FINDING: ' + q.probe.opaqueRgbDiff + ' RGB px differ where both are opaque; ' + q.probe.alphaDiff + ' alpha px differ, ' + q.probe.flameAlphaDiff + ' inside the five flame rects and ' + q.probe.outsideAlphaDiff + ' outside — the base is a clean flame removal, not a redraw',
+    'PACK AUDIT: 30 v4 leaves + 30 alternates · 13 weather runtime sprites (+13 full-res) · 7 bulbs · 9 reindeer · 8 spider leg fragments · 3 bats · 2 elves · 5 flames',
+    'COVERAGE: cake = this page + checkpoint 4 · fireworks (owner-supplied sheet) = checkpoints 3 + 4 · lights/leaves = checkpoint 3 · turkey/pilgrims/bunny = checkpoint 3 + candidates in checkpoint 4 · weather = checkpoint 4 (v6-sourced historical) · spider/bats/elves = checkpoint 1 · Santa/witch = checkpoint 2',
+    'FIREWORKS OVERRIDE: the six fireworks_user sprites are exact crops from the 1448×1086 copy attached in this chat; this is outside the v7 pack manifest and does not alter any v7 active cake asset',
+    'CP4 PROVENANCE: checkpoint 4 is v6-sourced for weather, pilgrims, bunny and turkey; those copies are byte-identical to the v7 pack. It now uses the same v7 five-candle cake and five flame sprites as this page, not the superseded candleless candidate',
+    'STILL BLOCKED BY PACK: full 36-leg reindeer gallop + underpaint · large-range 8-leg spider crawl · bat closed-wing fold · elf/pilgrim limb articulation · turkey strut · bunny paws',
+    'NOT DONE HERE: no FCC source change · no GIF/MP4 · no 1920×1080 FCC composition · no device testing · no owner approval',
+    'DETERMINISM: analytic in t with the rig phases · no Math.random() in the cake stage',
+  ];
+  reportEl.textContent = lines.join('\n');
+}
+
+function fillQA() {
+  const q = qa;
+  document.getElementById('qa-tag').textContent = 'measured';
+  document.getElementById('qa-candles').textContent = q.probe.candles.filter((c) => c.opaque > 20).length + ' / 5 opaque candle shafts (' + q.probe.candles.map((c) => c.opaque).join(' / ') + ' px)';
+  document.getElementById('qa-baked').textContent = q.probe.candles.reduce((s, c) => s + c.baked, 0) + ' px in base · ' + q.probe.litFlame + ' px in lit reference';
+  document.getElementById('qa-anchor').textContent = 'x ≤ ' + q.maxErrX.toFixed(2) + ' px · tail ' + q.tail.toFixed(2) + ' px';
+  document.getElementById('qa-body').textContent = q.body + ' px changed';
+  document.getElementById('qa-base').textContent = q.baseOnlyDiff + ' px changed';
+  document.getElementById('qa-flames').textContent = q.flameDiff + ' px changed';
+  document.getElementById('qa-reduced').textContent = q.reducedDiff + ' px changed';
+  document.getElementById('qa-seam').textContent = q.seamDiff + ' px changed (0 = seamless 5.4 s loop)';
+  const r = q.probe;
+  document.getElementById('qa-lit').textContent = r.opaqueRgbDiff + ' opaque RGB diffs · ' + r.alphaDiff + ' alpha px, ' + r.outsideAlphaDiff + ' outside flames';
+  document.getElementById('qa-alpha').textContent = r.flameAlphaDiff + ' inside flames (' + r.outsideAlphaDiff + ' outside; lit has ' + r.litFlame + ' above wicks)';
+  document.getElementById('qa-iou').textContent = r.iou.map((v) => v.toFixed(2)).join(' / ');
+  document.getElementById('qa-wick').textContent = q.wickDrift.toFixed(2) + ' px (a tail pivot would drift ' + q.tailPivotDrift.toFixed(2) + ' design px)';
+}
+
+/* -------------------------------- boot ---------------------------------- */
+
+async function boot() {
+  const [b, l, r, ...fs] = await Promise.all([
+    load(DIR + 'birthday_cake_five_candles_UNLIT_ACTIVE.png'),
+    load(DIR + 'birthday_cake_five_candles_lit_REFERENCE.png'),
+    loadJson(DIR + 'cake_five_candle_rig.json'),
+    ...FLAME_FILES.map((f) => load(DIR + f)),
+  ]);
+  base = b; lit = l; rig = r; flames = fs;
+
+  document.getElementById('hash-base').textContent = 'sha256 ' + H.base;
+  document.getElementById('hash-rig').textContent = 'sha256 ' + H.rig;
+
+  buildTable();
+  liveCells = [...document.querySelectorAll('#rig-table tbody tr')].map((tr) => ({
+    scale: tr.querySelector('.live-scale'),
+    rot: tr.querySelector('.live-rot'),
+    alpha: tr.querySelector('.live-alpha'),
+  }));
+  buildSprites();
+  buildRefs();
+
+  qa = computeQA();
+  fillQA();
+  buildReport();
+
+  loop.add(draw);
+  resize();
+  updateMeter(true);
+  const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+  if (mq.matches) {
+    stage.reduced = true;
+    document.getElementById('reduce').checked = true;
+  }
+  loop.start();
+  if (document.hidden) { loop.setPaused(true); hiddenPause = true; }
+  syncStageVisible();
+  updateMeter(true);
+}
+
+let lastW = 0, lastH = 0, fitAt = 0;
+const ro = new ResizeObserver(() => requestAnimationFrame(() => resize(true)));
+function fitBacking(force = false) {
+  const now = performance.now();
+  if (!force && now - fitAt < 250) return false;
+  fitAt = now;
+  const css = cv.getBoundingClientRect();
+  if (!css.width) return false;
+  const d = Math.min(window.devicePixelRatio || 1, 1.5);
+  const w = Math.max(260, Math.round(css.width * d));
+  const h = Math.round((w * DH) / DW);
+  if (w === lastW && h === lastH) return false;
+  lastW = w; lastH = h;
+  cv.width = w;
+  cv.height = h;
+  k = w / DW;
+  return true;
+}
+function resize(force = true) {
+  if (!fitBacking(force)) return;
+  if (base) draw(lastT, true);
+}
+ro.observe(cv.parentElement);
+window.addEventListener('resize', () => {
+  resize(true);  // synchronous: background tabs may delay rAF/timers
+  requestAnimationFrame(() => resize(true));
+  setTimeout(() => resize(true), 180);
+});
+
+document.getElementById('pause').addEventListener('change', (e) => {
+  loop.setPaused(e.target.checked);
+  if (e.target.checked) draw(loop.t, true);
+  else { offscreenPause = false; hiddenPause = false; }
+});
+document.getElementById('reduce').addEventListener('change', (e) => { stage.reduced = e.target.checked; draw(lastT, true); });
+document.getElementById('light').addEventListener('change', (e) => { theme.light = e.target.checked; draw(lastT, true); updateMeter(true); });
+document.getElementById('anchors').addEventListener('change', (e) => { view.anchors = e.target.checked; draw(lastT, true); });
+document.getElementById('base-only').addEventListener('change', (e) => {
+  view.baseOnly = e.target.checked;
+  if (view.baseOnly) { view.reference = false; document.getElementById('reference').checked = false; }
+  draw(lastT, true);
+});
+document.getElementById('reference').addEventListener('change', (e) => {
+  view.reference = e.target.checked;
+  if (view.reference) { view.baseOnly = false; document.getElementById('base-only').checked = false; }
+  draw(lastT, true);
+});
+document.getElementById('speed').addEventListener('input', (e) => loop.setSpeed(parseFloat(e.target.value)));
+
+window.__cp5Report = () => ({ qa, theme: theme.light ? 'light' : 'dark', view: { ...view }, reduced: stage.reduced, paused: stage.paused, t: loop.t, drawnT: lastT, stageVisible, hidden: document.hidden, hashes: H });
+window.__cp5Flames = (time = lastT) => rig.flames.map((f, i) => ({ ...f, screen: flameScreenRect(f), live: flameState(i, stage.reduced ? 0 : time) }));
+window.__cp5TickAt = (time) => { draw(time, true); return time; };
+window.__cp5Set = (o = {}) => {
+  if ('light' in o) { theme.light = !!o.light; document.getElementById('light').checked = theme.light; }
+  if ('baseOnly' in o) { view.baseOnly = !!o.baseOnly; document.getElementById('base-only').checked = view.baseOnly; }
+  if ('reference' in o) { view.reference = !!o.reference; document.getElementById('reference').checked = view.reference; }
+  if ('anchors' in o) { view.anchors = !!o.anchors; document.getElementById('anchors').checked = view.anchors; }
+  if ('reduced' in o) { stage.reduced = !!o.reduced; document.getElementById('reduce').checked = stage.reduced; }
+  draw(lastT, true);
+  updateMeter(true);
+};
+
+boot().catch((err) => {
+  reportEl.textContent = 'ERROR: ' + (err && err.stack ? err.stack : err);
+});
+</script>
+</body>
+</html>

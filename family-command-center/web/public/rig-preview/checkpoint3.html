@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FCC v4 rigging checkpoint 3 — turkey, pilgrims, bunny, cake, lights, fireworks, leaves, weather</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0d1117; color: #e6edf3; font: 14px/1.45 system-ui, sans-serif; }
+  header { padding: 18px 22px 6px; }
+  h1 { font-size: 19px; margin: 0 0 4px; }
+  p.lead { margin: 0 0 10px; color: #9aa7b4; max-width: 980px; }
+  .controls { display: flex; gap: 16px; align-items: center; padding: 0 22px 12px; flex-wrap: wrap; }
+  .controls label { display: flex; gap: 6px; align-items: center; color: #9aa7b4; }
+  .controls select { background: #151b23; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px; padding: 4px 8px; font: inherit; }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(430px, 100%), 1fr)); gap: 16px; padding: 0 22px 8px; }
+  section { background: #151b23; border: 1px solid #232c37; border-radius: 10px; padding: 12px 14px; }
+  section h2 { font-size: 15px; margin: 0 0 2px; }
+  .path { font: 12px/1.4 ui-monospace, monospace; color: #7ee787; word-break: break-all; }
+  .hash { font: 11px/1.4 ui-monospace, monospace; color: #8b949e; word-break: break-all; }
+  canvas { width: 100%; height: auto; background: repeating-conic-gradient(#1b2430 0% 25%, #141b23 0% 50%) 50% / 22px 22px; border-radius: 8px; margin: 8px 0; }
+  #c-weather { background: linear-gradient(180deg, #0b1522, #1b2a3a); }
+  .note { font-size: 12px; color: #d29922; margin-top: 8px; }
+  .note strong { color: #f0883e; }
+  .maps { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; padding: 0 22px 8px; }
+  .maps figure { margin: 0; }
+  .maps img { width: 100%; border-radius: 6px; background: #151b23; }
+  .maps figcaption { font-size: 11px; color: #8b949e; }
+  pre { margin: 0 22px 16px; background: #151b23; border: 1px solid #232c37; border-radius: 10px; padding: 12px 14px; font: 12px/1.5 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; color: #c9d1d9; }
+</style>
+</head>
+<body>
+<header>
+  <h1>v4 rigging checkpoint 3 — turkey, pilgrims, bunny, cake, lights, fireworks, leaves, weather</h1>
+  <p class="lead">Built from the v4 rigs and art, except the fireworks card, which now uses the owner-supplied six-component sheet from this chat. Characters warp inside their rig anchors; lights, fireworks, leaves and weather are per-element, not a moving sheet. <b>The pilgrims have no usable separated figures</b> — the v4 cutouts are <code>REFERENCE_ONLY</code> mask splits, so only the three rig anchors (two hands, one foot) move. Every missing drawing is listed on the page and in the report.</p>
+</header>
+<div class="controls" id="controls">
+  <label><input type="checkbox" id="pause"> pause</label>
+  <label><input type="checkbox" id="mesh"> show warp mesh</label>
+  <label>speed <input type="range" id="speed" min="0.25" max="1.75" step="0.05" value="1"></label>
+  <span class="hash" id="clock">—</span>
+</div>
+<main>
+  <section>
+    <h2>Turkey strut</h2>
+    <div class="path">art/turkey_NEW_CARTOON.png — 401 × 410</div>
+    <div class="hash" id="hash-turkey">sha256 …</div>
+    <canvas id="c-turkey" width="470" height="470"></canvas>
+    <div class="note">Four steps per 3.8 s loop (≈475 ms, inside the guide's 400–600 ms), feet alternating on rig phases 0 and π; the head bobs just after each contact and the tail opens once per loop. <strong>Missing:</strong> unoccluded upper/lower leg parts and a head/neck stump behind the feathers (pack CSV: OPTIONAL).</div>
+  </section>
+  <section>
+    <h2>Pilgrims greeting</h2>
+    <div class="path">art/thanksgiving/pilgrims_NEW_CARTOON.png — 530 × 454</div>
+    <div class="hash" id="hash-pilgrims">sha256 …</div>
+    <canvas id="c-pilgrims" width="590" height="500"></canvas>
+    <div class="note"><strong>Blocker:</strong> the two characters are one connected drawing; v4's “separated parts” are <code>REFERENCE_ONLY</code> mask splits. They cannot walk or act independently without “two full separate characters and sleeves/forearms (woman carrying pie), hidden torso paint”. Only the man's hand, the woman's hand and the man's foot move here.</div>
+  </section>
+  <section>
+    <h2>Easter bunny</h2>
+    <div class="path">art/easter/easter_bunny_NEW_CARTOON.png — 1254 × 1254</div>
+    <div class="hash" id="hash-bunny">sha256 …</div>
+    <canvas id="c-bunny" width="560" height="560"></canvas>
+    <div class="note">Ears swing on different phases, front foot and basket bow move a little. No body hop: <strong>missing</strong> “bunny rump behind basket, complete ear bases, foot behind torso, basket as a separate complete sprite” (pack CSV: OPTIONAL), so a hop would drag the basket with the body.</div>
+  </section>
+  <section>
+    <h2>Birthday cake</h2>
+    <div class="path">art/birthday/birthday_cake_NEW_CARTOON.png — 1254 × 1254</div>
+    <div class="hash" id="hash-cake">sha256 …</div>
+    <canvas id="c-cake" width="560" height="560"></canvas>
+    <div class="note">Five flames flicker on independent phases with a warm glow pulse. The cake itself never moves. Glow is additive light at each flame, not a recolour. The v4 pack has no separate flame sprites; the v7 corrected five-candle cake and its five separate flames are used on <a href="checkpoint4.html">checkpoint 4</a> and <a href="checkpoint5.html">checkpoint 5</a>.</div>
+  </section>
+  <section>
+    <h2>Christmas lights</h2>
+    <div class="path">art/holiday_lights_NEW_CARTOON.png — 712 × 211 (pack path art/christmas/holiday_lights_NEW_CARTOON.png)</div>
+    <div class="hash" id="hash-lights">sha256 …</div>
+    <canvas id="c-lights" width="760" height="250"></canvas>
+    <div class="note">Seven bulbs from <code>rigs/lights.json</code>, each on its own 2–6 s curve. Each painted bulb dims and brightens in place while the wire is drawn once, stationary, with no transform — it cannot bounce. The dim is the dashboard's own: a warm 0.34 shade over the bulb body, never a near-black disc, and the strand sits where the dashboard hangs it — in the band right of the greeting, under the header (68% across, 10% down), enlarged here so it can be inspected.</div>
+  </section>
+  <section>
+    <h2>Fireworks</h2>
+    <div class="path">fireworks_user/rocket_{red,blue,purple}.png + burst_{pink,blue,gold}.png — six exact crops from the 1448 × 1086 copy attached in this chat</div>
+    <div class="hash" id="hash-fireworks">sha256 … (manifest)</div>
+    <canvas id="c-fireworks" width="660" height="400" role="img" aria-label="Fireworks with three rockets and blue, pink and gold bursts"></canvas>
+    <div class="note">Rockets launch low, ascend, pause, burst and fade; launches are spaced deterministically. Red bursts pink, blue bursts blue, purple bursts gold — all three rockets now have a matching burst. The six sprites are exact crops from the 1448 × 1086 copy attached in this chat; the sheet itself is never drawn at runtime. If your original file differs from that copy, re-export it and regenerate the crops.</div>
+  </section>
+  <section>
+    <h2>Independent leaves</h2>
+    <div class="path">art/autumn_leaves/leaf_01…leaf_30.png — 30 separate sprites</div>
+    <canvas id="c-leaves" width="660" height="400"></canvas>
+    <div class="note">Every leaf has its own start, fall speed, sway, spin, flip and depth. No clump and no group transform.</div>
+  </section>
+  <section id="weather-card">
+    <h2>Weather and hazards — v4 baseline (superseded by checkpoint 4)</h2>
+    <div class="path">art/weather/*_NEW_CARTOON.png — three sky plates; rain, snow and hail particle-only</div>
+    <div class="hash" id="hash-weather">sha256 … (current condition)</div>
+    <canvas id="c-weather" width="700" height="420"></canvas>
+    <div class="note">The v4 plate is drawn for fog, the painted thunderstorm scene (which has no falling drops of its own) and sunbeams. Rain, snow and hail draw no image at all — only independent particles — so a painted sheet's frozen drops can never sit behind the moving ones; their hash line reads “no plate — particles only.” In the baseline code, fog drifts in layers and thunder gives one brief flash every 6.5 s, never a strobe. <strong>Superseded by <a href="checkpoint4.html">checkpoint 4</a>:</strong> the v6 pack ships 13 separated weather sprites; this panel stays as the v4 baseline.</div>
+  </section>
+</main>
+<div class="maps" id="joint-maps"></div>
+<pre id="report">loading…</pre>
+
+<script type="module">
+import { BASE, load, loadJson, setHash, addMap, createLoop, createReport, installErrorReport, clamp01, cropOf, drawMesh } from './preview-core.js';
+import { loadFireworks, createFireworks, fireworksReport, FIREWORK_PRESETS } from './fireworks.js';
+
+const TAU = Math.PI * 2;
+const WEATHER_PLATES = ['fog_bank', 'thunderstorm', 'sunbeams_heat'];
+const WEATHER = ['rain_overlay', 'snowstorm', 'hail', ...WEATHER_PLATES];
+const LEAF_COUNT = 30;
+const THUNDER_PERIOD = 6.5;
+const BUNNY_SCALE = 560;
+const CAKE_SCALE = 560;
+
+// Guide 4.6 wants a foot contact every 400-600 ms: four steps fit the 3.8 s rig
+// loop exactly, so the loop still joins. Tail opens once per loop.
+const TURKEY_FREQ = { head: 4, foot_left: 4, foot_right: 4, tail: 1 };
+const TURKEY_DELAY = { head: 0.14 };
+
+const stage = { paused: false, speed: 1, mesh: false, freezeT: 0 };
+const clockEl = document.getElementById('clock');
+const reportEl = document.getElementById('report');
+const report = { scenes: {}, missing: [] };
+const loop = createLoop({ stage, clockEl, sceneWord: 'effects' });
+
+const rnd = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const leafPath = (i) => 'art/leaves/leaf_' + String(i + 1).padStart(2, '0') + '.png';
+
+function canvasOf(id) {
+  const canvas = document.getElementById(id);
+  return { canvas, ctx: canvas.getContext('2d') };
+}
+
+function scaledCanvas(img, w, h) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  c.getContext('2d').drawImage(img, 0, 0, w, h);
+  return c;
+}
+
+/* Anchor warp: every anchor moves on its own phase, weighted by elliptical
+   falloff so the patch joins the untouched source at its border. */
+function anchorWarp(anchors, t, omega, delayById = {}) {
+  return (x, y) => {
+    let dx = 0, dy = 0;
+    for (const a of anchors) {
+      const nx = (x - a.xy[0]) / a.radius[0];
+      const ny = (y - a.xy[1]) / a.radius[1];
+      const r = Math.hypot(nx, ny);
+      if (r >= 1) continue;
+      const w = 1 - r;
+      const ww = w * w * (3 - 2 * w);
+      const th = omega * (a.freq || 1) * (t - (delayById[a.id] || 0)) + a.phase_offset_rad;
+      dx += a.amplitude_px[0] * Math.sin(th) * ww;
+      dy += a.amplitude_px[1] * Math.cos(th) * ww;
+    }
+    return [dx, dy];
+  };
+}
+
+function fitTransform(canvas, w, h, pad = 18) {
+  const s = Math.min((canvas.width - pad * 2) / w, (canvas.height - pad * 2) / h);
+  return { s, ox: (canvas.width - w * s) / 2, oy: (canvas.height - h * s) / 2 };
+}
+
+async function sha256Of(src) {
+  try {
+    const r = await fetch(BASE + src);
+    const h = await crypto.subtle.digest('SHA-256', await r.arrayBuffer());
+    return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  } catch { return 'unavailable'; }
+}
+const sourcesOf = (paths) => Promise.all(paths.map(async (path) => ({ path, sha: await sha256Of(path) })));
+
+/* The four character scenes differ only in art, mesh density, scaling and what
+   is drawn after the mesh, so they share one loader and one frame shape. */
+async function rigWarpScene({ canvasId, hashId, rigSrc, artSrc, grid, fitPad = 18, scaleTo, freq, delay, after }) {
+  const [rig, img] = await Promise.all([loadJson(BASE + rigSrc), load(BASE + artSrc)]);
+  const [W, H] = rig.canvas;
+  const { canvas, ctx } = canvasOf(canvasId);
+
+  let crop, anchors, fit = null;
+  if (scaleTo) {
+    const k = scaleTo / Math.max(W, H);
+    crop = scaledCanvas(img, Math.round(W * k), Math.round(H * k));
+    anchors = rig.anchors.map((a) => ({
+      ...a,
+      xy: [a.xy[0] * k, a.xy[1] * k],
+      radius: [a.radius[0] * k, a.radius[1] * k],
+      amplitude_px: [a.amplitude_px[0] * k, a.amplitude_px[1] * k],
+    }));
+  } else {
+    crop = cropOf(img, 0, 0, W, H);
+    anchors = freq ? rig.anchors.map((a) => ({ ...a, freq: freq[a.id] || 1 })) : rig.anchors;
+    fit = fitTransform(canvas, W, H, fitPad);
+  }
+  const omega = TAU / rig.duration_s;
+  setHash(hashId, artSrc);
+
+  function frame(t) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (fit) ctx.setTransform(fit.s, 0, 0, fit.s, fit.ox, fit.oy);
+    drawMesh(ctx, crop, 0, 0, grid, grid, anchorWarp(anchors, t, omega, delay), stage.mesh);
+    if (after) after(ctx, t, anchors, omega);
+  }
+  return { frame, rig, W, H };
+}
+
+/* -------------------------------- turkey --------------------------------- */
+async function startTurkey() {
+  const { frame, rig, W, H } = await rigWarpScene({
+    canvasId: 'c-turkey', hashId: 'hash-turkey',
+    rigSrc: 'rigs/turkey.json', artSrc: 'art/turkey_NEW_CARTOON.png',
+    grid: 9, freq: TURKEY_FREQ, delay: TURKEY_DELAY,
+  });
+  report.scenes.turkey = {
+    source: 'art/turkey_NEW_CARTOON.png', size: [W, H],
+    anchors: rig.anchors.map((a) => a.id),
+    footPhases: rig.anchors.filter((a) => a.id.startsWith('foot')).map((a) => a.phase_offset_rad),
+    stepMs: Math.round((rig.duration_s / TURKEY_FREQ.foot_left / 2) * 1000),
+    duration: rig.duration_s,
+  };
+  return frame;
+}
+
+/* ------------------------------- pilgrims -------------------------------- */
+async function startPilgrims() {
+  const { frame, rig, W, H } = await rigWarpScene({
+    canvasId: 'c-pilgrims', hashId: 'hash-pilgrims',
+    rigSrc: 'rigs/pilgrims.json', artSrc: 'art/pilgrims_NEW_CARTOON.png',
+    grid: 8,
+  });
+  report.scenes.pilgrims = {
+    source: 'art/pilgrims_NEW_CARTOON.png', size: [W, H],
+    anchors: rig.anchors.map((a) => a.id),
+    separated: rig.separated_parts.map((p) => p.part),
+    duration: rig.duration_s,
+  };
+  return frame;
+}
+
+/* --------------------------------- bunny --------------------------------- */
+async function startBunny() {
+  const { frame, rig, W, H } = await rigWarpScene({
+    canvasId: 'c-bunny', hashId: 'hash-bunny',
+    rigSrc: 'rigs/bunny.json', artSrc: 'art/easter_bunny_NEW_CARTOON.png',
+    grid: 10, scaleTo: BUNNY_SCALE,
+  });
+  report.scenes.bunny = {
+    source: 'art/easter_bunny_NEW_CARTOON.png', size: [W, H],
+    anchors: rig.anchors.map((a) => a.id),
+    earPhases: rig.anchors.filter((a) => a.id.startsWith('ear')).map((a) => a.phase_offset_rad),
+    duration: rig.duration_s,
+  };
+  return frame;
+}
+
+/* --------------------------------- cake ---------------------------------- */
+// Additive light at each flame, not a recolour of the art. The pulse runs at
+// 2x the loop so the brightness joins at the loop boundary.
+function cakeGlow(ctx, t, anchors, omega) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const a of anchors) {
+    const pulse = 0.5 + 0.5 * Math.sin(omega * t * 2 + a.phase_offset_rad);
+    const r = Math.max(a.radius[0], a.radius[1]) * 0.85;
+    const g = ctx.createRadialGradient(a.xy[0], a.xy[1], 0, a.xy[0], a.xy[1], r);
+    g.addColorStop(0, 'rgba(255,214,140,' + (0.10 + pulse * 0.14).toFixed(3) + ')');
+    g.addColorStop(1, 'rgba(255,160,60,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(a.xy[0], a.xy[1], r, 0, TAU);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+async function startCake() {
+  const { frame, rig, W, H } = await rigWarpScene({
+    canvasId: 'c-cake', hashId: 'hash-cake',
+    rigSrc: 'rigs/cake.json', artSrc: 'art/birthday_cake_NEW_CARTOON.png',
+    grid: 10, scaleTo: CAKE_SCALE, after: cakeGlow,
+  });
+  report.scenes.cake = {
+    source: 'art/birthday_cake_NEW_CARTOON.png', size: [W, H],
+    flames: rig.anchors.map((a) => a.id),
+    phases: rig.anchors.map((a) => a.phase_offset_rad),
+    duration: rig.duration_s,
+  };
+  return frame;
+}
+
+/* -------------------------------- lights --------------------------------- */
+let lightState = [];
+async function startLights() {
+  const [rig, img] = await Promise.all([loadJson(BASE + 'rigs/lights.json'), load(BASE + 'art/holiday_lights_NEW_CARTOON.png')]);
+  const [W, H] = rig.canvas;
+  const { canvas, ctx } = canvasOf('c-lights');
+  // Same placement as the dashboard: a small garland in the open band right of
+  // the greeting, hung under the header (68% across, top edge at 10% down). The
+  // card draws it at 55% of its height — the largest that still clears the right
+  // edge at that offset — so the bulbs stay big enough to inspect.
+  const s = (canvas.height * 0.55) / H;
+  const artW = W * s, artH = H * s;
+  const ox = canvas.width * 0.68 - artW / 2;
+  const oy = canvas.height * 0.10;
+  const bulbs = rig.bulb_centers.map((xy, i) => ({
+    xy,
+    period: 2 + rnd(i + 3) * 4,          // 2–6 s, per bulb
+    phase: rnd(i + 17) * TAU,
+  }));
+  setHash('hash-lights', 'art/holiday_lights_NEW_CARTOON.png');
+
+  function frame(t) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(s, 0, 0, s, ox, oy);
+    // The wire is drawn once, with no transform that depends on t. The v4 art
+    // is one flat image, so a localized source-atop shade on each painted bulb
+    // gives it its own off phase; the additive glow follows the same pulse.
+    ctx.drawImage(img, 0, 0);
+    const pulses = bulbs.map((b) => 0.5 + 0.5 * Math.sin((TAU * t) / b.period + b.phase));
+    const frames = bulbs.map((b, i) => ({ pulse: pulses[i], x: b.xy[0], y: b.xy[1] }));
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-atop';
+    for (const b of frames) {
+      // The dashboard's dim: a warm shade at 0.34, the bulb body's radius. A
+      // stronger or near-black disc greys the highlight and reads as a halo.
+      const dim = 0.34 * (1 - b.pulse);
+      if (dim <= 0.01) continue;
+      // Radii are in art units, so they scale with the transform exactly as the
+      // dashboard's 44/211-of-the-art-height radius does.
+      const r = 44;
+      const g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, r);
+      g.addColorStop(0, 'rgba(18,15,14,' + dim.toFixed(3) + ')');
+      g.addColorStop(0.62, 'rgba(18,15,14,' + (dim * 0.7).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(18,15,14,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, r, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const b of frames) {
+      if (b.pulse < 0.03) continue;
+      const r = 26 + b.pulse * 18;
+      const g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, r);
+      g.addColorStop(0, 'rgba(255,244,200,' + (0.06 + b.pulse * 0.44).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(255,220,120,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, r, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+    lightState = frames.map((b, i) => ({ i, xy: [b.x, b.y], period: +bulbs[i].period.toFixed(2), pulse: +b.pulse.toFixed(3) }));
+  }
+  report.scenes.lights = {
+    source: rig.source, size: [W, H],
+    bulbs: bulbs.length,
+    checks: rig.approved_checks,
+    wireStationary: true,
+  };
+  return frame;
+}
+
+/* ------------------------------- fireworks ------------------------------- */
+let fireworksField = null;
+
+async function startFireworks() {
+  const loaded = await loadFireworks({ BASE, load });
+  document.getElementById('hash-fireworks').textContent = 'sha256 ' + loaded.manifestSha;
+  fireworksField = createFireworks({
+    canvas: document.getElementById('c-fireworks'),
+    rockets: loaded.rockets,
+    bursts: loaded.bursts,
+    timing: FIREWORK_PRESETS.checkpoint3,
+  });
+  report.scenes.fireworks = fireworksReport(loaded, FIREWORK_PRESETS.checkpoint3);
+  return fireworksField.frame;
+}
+
+/* --------------------------------- leaves -------------------------------- */
+let leafState = [];
+async function startLeaves() {
+  const imgs = await Promise.all(Array.from({ length: LEAF_COUNT }, (_, i) => load(BASE + leafPath(i))));
+  const { canvas, ctx } = canvasOf('c-leaves');
+  const W = canvas.width, H = canvas.height;
+  const leaves = imgs.map((img, i) => ({
+    img, i,
+    x0: rnd(i + 1) * W,
+    y0: rnd(i + 37) * H,
+    vy: 40 + rnd(i + 61) * 60,          // 40–100 px/s, per the rig guide
+    amp: 12 + rnd(i + 91) * 40,
+    ph: rnd(i + 121) * TAU,
+    spin: (rnd(i + 151) - 0.5) * 2.4,
+    size: (0.20 + rnd(i + 181) * 0.34) * (W / 660),
+    flipRate: 0.5 + rnd(i + 211) * 1.1,
+    drift: 4 + rnd(i + 241) * 10,
+  }));
+
+  function frame(t) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    const span = H + 140;
+    leafState = leaves.map((L) => {
+      const y = ((L.y0 + L.vy * t) % span) - 70;
+      const rawX = L.x0 + Math.sin(t * 0.7 + L.ph) * L.amp + L.drift * t;
+      const x = ((rawX % (W + 160)) + (W + 160)) % (W + 160) - 80;
+      const rot = L.spin * t + L.ph;
+      const flip = Math.cos(t * L.flipRate + L.ph);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.scale(L.size * Math.max(0.18, Math.abs(flip)), L.size);
+      ctx.drawImage(L.img, -L.img.naturalWidth / 2, -L.img.naturalHeight / 2);
+      ctx.restore();
+      return { i: L.i, x: +x.toFixed(1), y: +y.toFixed(1), rot: +rot.toFixed(2), size: +L.size.toFixed(3), vy: +L.vy.toFixed(1) };
+    });
+  }
+  report.scenes.leaves = {
+    sprites: imgs.length, minFall: 40, maxFall: 100,
+    sources: await sourcesOf(Array.from({ length: LEAF_COUNT }, (_, i) => leafPath(i))),
+  };
+  return frame;
+}
+
+/* -------------------------------- weather -------------------------------- */
+let weatherCondition = 'rain_overlay';
+let weatherState = { condition: weatherCondition, particles: 0, flash: 0 };
+
+async function startWeather() {
+  const plates = {};
+  await Promise.all(WEATHER_PLATES.map(async (n) => { plates[n] = await load(BASE + 'art/weather/' + n + '_NEW_CARTOON.png'); }));
+  const { canvas, ctx } = canvasOf('c-weather');
+  const W = canvas.width, H = canvas.height;
+
+  const drops = Array.from({ length: 130 }, (_, i) => ({ x: rnd(i + 1) * W, ph: rnd(i + 51), speed: 320 + rnd(i + 101) * 320, len: 8 + rnd(i + 151) * 14, depth: 0.35 + rnd(i + 201) * 0.65 }));
+  const flakes = Array.from({ length: 90 }, (_, i) => ({ x: rnd(i + 11) * W, ph: rnd(i + 61) * TAU, speed: 26 + rnd(i + 111) * 46, r: 1.2 + rnd(i + 161) * 2.4, depth: 0.4 + rnd(i + 211) * 0.6 }));
+  const pellets = Array.from({ length: 60 }, (_, i) => ({ x: rnd(i + 13) * W, ph: rnd(i + 73), speed: 520 + rnd(i + 131) * 300, r: 1.8 + rnd(i + 191) * 1.6 }));
+
+  // Every v4 plate is a vignette with transparent margins, so it is scaled to
+  // fit rather than cropped. It is only drawn where the plate is the whole
+  // sky; rain, snow and hail never call this, so no painted sheet sits behind
+  // their particles.
+  function drawPlate(alpha = 0.9, dx = 0) {
+    const img = plates[weatherCondition];
+    if (!img) return { w: 0, h: 0 };
+    const s = Math.min(W / img.naturalWidth, H / img.naturalHeight) * 0.94;
+    const w = img.naturalWidth * s, h = img.naturalHeight * s;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(img, (W - w) / 2 + dx, (H - h) / 2, w, h);
+    ctx.restore();
+    return { w, h };
+  }
+
+  function frame(t) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    let particles = 0;
+    let flash = 0;
+    if (weatherCondition === 'fog_bank') {
+      const { w } = drawPlate(0.55, Math.sin(t * 0.12) * 40);
+      for (let layer = 0; layer < 2; layer++) {
+        ctx.save();
+        ctx.globalAlpha = 0.22 - layer * 0.06;
+        const drift = ((t * (10 + layer * 7)) % (w * 1.6)) - w * 0.3;
+        ctx.drawImage(plates.fog_bank, drift, H * 0.35 + layer * 40, w, H * 0.5);
+        ctx.restore();
+        particles += 1;
+      }
+    } else if (weatherCondition === 'rain_overlay') {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(180,214,255,0.55)';
+      for (const d of drops) {
+        const span = H + 60;
+        const y = ((d.ph * span + t * d.speed) % span) - 30;
+        ctx.globalAlpha = 0.25 + d.depth * 0.45;
+        ctx.lineWidth = 0.8 + d.depth * 1.1;
+        ctx.beginPath();
+        ctx.moveTo(d.x, y);
+        ctx.lineTo(d.x - 5 * d.depth, y + d.len);
+        ctx.stroke();
+      }
+      ctx.restore();
+      particles = drops.length;
+    } else if (weatherCondition === 'snowstorm') {
+      ctx.save();
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      for (const f of flakes) {
+        const span = H + 40;
+        const y = ((f.ph / TAU * span + t * f.speed) % span) - 20;
+        const x = f.x + Math.sin(t * 0.6 + f.ph) * 26 * f.depth;
+        ctx.globalAlpha = 0.35 + f.depth * 0.5;
+        ctx.beginPath();
+        ctx.arc(x, y, f.r, 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+      particles = flakes.length;
+    } else if (weatherCondition === 'hail') {
+      ctx.save();
+      for (const p of pellets) {
+        const span = H + 30;
+        const y = ((p.ph * span + t * p.speed) % span) - 15;
+        ctx.fillStyle = 'rgba(226,240,255,0.92)';
+        ctx.beginPath();
+        ctx.arc(p.x, y, p.r, 0, TAU);
+        ctx.fill();
+        if (y > H - 26) {   // short ground bounce splat
+          ctx.strokeStyle = 'rgba(210,232,255,' + clamp01((H - y) / 26).toFixed(2) + ')';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.ellipse(p.x, H - 12, 3 + p.r, 1.4, 0, 0, TAU);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+      particles = pellets.length;
+    } else if (weatherCondition === 'thunderstorm') {
+      drawPlate(0.8, Math.sin(t * 0.13) * 14);   // slow cloud drift
+      const ph = t % THUNDER_PERIOD;
+      if (ph < 0.12) {
+        flash = 1 - ph / 0.12;
+        ctx.save();
+        ctx.fillStyle = 'rgba(226,238,255,' + (flash * 0.35).toFixed(3) + ')';
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      }
+    } else {
+      drawPlate(0.85 + 0.1 * Math.sin(t * 0.6));
+    }
+    weatherState = { condition: weatherCondition, particles, flash: +flash.toFixed(3) };
+  }
+  report.scenes.weather = {
+    plates: WEATHER_PLATES.length, conditions: WEATHER,
+    particleOnly: ['rain_overlay', 'snowstorm', 'hail'],
+    plateModes: WEATHER_PLATES,
+    sources: await sourcesOf(WEATHER_PLATES.map((n) => 'art/weather/' + n + '_NEW_CARTOON.png')),
+  };
+  return frame;
+}
+
+/* --------------------------------- report -------------------------------- */
+const MISSING_ART = [
+  'pilgrims — "two full separate characters and sleeves/forearms (woman carrying pie), hidden torso paint": BLOCKER for independent figures or a walk; v4 parts are REFERENCE_ONLY mask splits',
+  'bunny — "bunny rump behind basket, complete ear bases, foot behind torso, basket as a separate complete sprite": OPTIONAL; without a separate basket a body hop would drag it',
+  'turkey — "unoccluded upper/lower leg parts and head/neck stump behind feathers": OPTIONAL',
+  'cake — v4 art has baked-in flames; the five separate flame sprites live in the v7 corrected birthday folder and are used on checkpoints 4–5, not this historical v4 page',
+  'weather — v4 has no separated snowflake or raindrop sprites, so rain, snow and hail are drawn only as particles; fog, the thunderstorm scene and sunbeams use their v4 plates',
+];
+
+function buildReport() {
+  const s = report.scenes;
+  const t = s.turkey, p = s.pilgrims, b = s.bunny, c = s.cake, l = s.lights, f = s.fireworks, lv = s.leaves, w = s.weather;
+  const sourceLines = (scene) => (scene ? scene.sources.map((x) => '  ' + x.path + ' sha256 ' + x.sha) : []);
+  return [
+    t ? 'turkey: ' + t.source + ' — ' + t.size.join('×') + '; anchors ' + t.anchors.join(', ') + '; feet ' + JSON.stringify(t.footPhases) + ' rad apart, one contact every ' + t.stepMs + 'ms; ' + t.duration + 's loop' : 'turkey: not loaded',
+    p ? 'pilgrims: ' + p.source + ' — ' + p.size.join('×') + '; anchors ' + p.anchors.join(', ') + '; separated parts are ' + p.separated.join(', ') : 'pilgrims: not loaded',
+    b ? 'bunny: ' + b.source + ' — ' + b.size.join('×') + '; anchors ' + b.anchors.join(', ') + '; ear phases ' + JSON.stringify(b.earPhases) : 'bunny: not loaded',
+    c ? 'cake: ' + c.source + ' — ' + c.size.join('×') + '; ' + c.flames.length + ' flames at phases ' + JSON.stringify(c.phases) : 'cake: not loaded',
+    l ? 'lights: ' + l.source + ' — ' + l.size.join('×') + '; ' + l.bulbs + ' bulbs; wire stationary: ' + l.wireStationary : 'lights: not loaded',
+    f ? 'fireworks: ' + f.rockets + ' rockets, ' + f.burstCount + ' bursts (' + f.bursts.join(', ') + '), launches every ' + f.slotSeconds + 's + jitter; ' + f.crops + ' crops from ' + f.sheet + ' ' + f.sheetPx.join('×') + ' (sheet sha256 ' + f.sheetSha + ')' : 'fireworks: not loaded',
+    lv ? 'leaves: ' + lv.sprites + ' separate sprites, fall ' + lv.minFall + '–' + lv.maxFall + ' px/s with per-leaf sway/spin/flip' : 'leaves: not loaded',
+    w ? 'weather: ' + w.plates + ' v4 sky plates loaded; particle-only: ' + w.particleOnly.join('/') + '; plates for ' + w.plateModes.join('/') : 'weather: not loaded',
+    ...sourceLines(f), ...sourceLines(lv), ...sourceLines(w),
+    report.missing.length ? 'LOAD ERRORS: ' + report.missing.join('; ') : 'LOAD ERRORS: none',
+    'MISSING ART: ' + MISSING_ART.join(' | '),
+  ];
+}
+const reportView = createReport(reportEl, buildReport);
+
+window.__cp3Report = () => ({
+  t: loop.t,
+  scenes: report.scenes,
+  leaves: leafState,
+  lights: lightState,
+  fireworks: fireworksField ? fireworksField.state : [],
+  weather: weatherState,
+  missing: report.missing,
+  missingArt: MISSING_ART,
+});
+window.__tickAt = (seconds) => { loop.drawAt(seconds); return { t: loop.t, leaves: leafState, fireworks: fireworksField ? fireworksField.state : [], weather: weatherState }; };
+function setWeatherHash(name) {
+  const el = document.getElementById('hash-weather');
+  if (!WEATHER_PLATES.includes(name)) {
+    if (el) el.textContent = 'no plate — particles only';
+    return;
+  }
+  setHash('hash-weather', 'art/weather/' + name + '_NEW_CARTOON.png');
+}
+window.__cp3Weather = (name) => {
+  weatherCondition = name;
+  const sel = document.getElementById('weather');
+  if (sel) sel.value = name;
+  setWeatherHash(name);
+  loop.drawAt(loop.t);
+  return weatherCondition;
+};
+
+installErrorReport(reportEl);
+
+/* --------------------------------- boot ---------------------------------- */
+function buildWeatherSelect() {
+  const sel = document.createElement('select');
+  sel.id = 'weather';
+  for (const n of WEATHER) {
+    const o = document.createElement('option');
+    o.value = n;
+    o.textContent = n.replace('_overlay', '').replace(/_/g, ' ');
+    sel.appendChild(o);
+  }
+  sel.value = weatherCondition;
+  sel.addEventListener('change', (e) => { window.__cp3Weather(e.target.value); });
+  const label = document.createElement('label');
+  label.textContent = 'weather ';
+  label.appendChild(sel);
+  document.getElementById('controls').appendChild(label);
+  setWeatherHash(weatherCondition);
+}
+
+const STARTERS = [
+  ['turkey', startTurkey],
+  ['pilgrims', startPilgrims],
+  ['bunny', startBunny],
+  ['cake', startCake],
+  ['lights', startLights],
+  ['fireworks', startFireworks],
+  ['leaves', startLeaves],
+  ['weather', startWeather],
+];
+const JOINT_MAPS = ['turkey', 'pilgrims', 'bunny', 'cake', 'lights'];
+
+async function boot() {
+  for (const [name, starter] of STARTERS) {
+    reportEl.textContent = 'loading ' + name + '…';
+    try { loop.add(await starter()); }
+    catch (e) { report.missing.push(name + ': ' + (e && e.message ? e.message : String(e))); }
+  }
+  for (const name of JOINT_MAPS) addMap('joint-maps', 'guides/' + name + '_JOINT_MAP.png', name);
+  buildWeatherSelect();
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const cb = document.getElementById('pause');
+    cb.checked = true;
+    cb.dispatchEvent(new Event('change'));
+  }
+  loop.tick(performance.now());
+  reportView.render();
+  loop.start();
+}
+
+document.getElementById('pause').addEventListener('change', (e) => loop.setPaused(e.target.checked));
+document.getElementById('mesh').addEventListener('change', (e) => { stage.mesh = e.target.checked; });
+document.getElementById('speed').addEventListener('input', (e) => loop.setSpeed(Number(e.target.value)));
+
+boot().catch((e) => { reportEl.textContent = 'FAILED: ' + (e && e.stack ? e.stack : e); });
+</script>
+</body>
+</html>

@@ -1,0 +1,101 @@
+{
+  "source": "art/christmas/elves_NEW_CARTOON.png",
+  "canvas": [
+    545,
+    431
+  ],
+  "duration_s": 3.5,
+  "characters": [
+    {
+      "id": "elf_left",
+      "head": [
+        143,
+        100
+      ],
+      "left_hand": [
+        36,
+        160
+      ],
+      "right_hand": [
+        238,
+        97
+      ],
+      "left_foot": [
+        96,
+        380
+      ],
+      "right_foot": [
+        253,
+        276
+      ],
+      "phase_offset_rad": 0
+    },
+    {
+      "id": "elf_right",
+      "head": [
+        421,
+        100
+      ],
+      "left_hand": [
+        310,
+        158
+      ],
+      "right_hand": [
+        518,
+        95
+      ],
+      "left_foot": [
+        369,
+        331
+      ],
+      "right_foot": [
+        445,
+        374
+      ],
+      "phase_offset_rad": 1.7
+    }
+  ],
+  "separated_parts": [
+    {
+      "part": "elves_01",
+      "file": "separated_parts/elves/elves_01.png",
+      "source_bbox": [
+        0,
+        0,
+        287,
+        403
+      ],
+      "canvas_wh": [
+        545,
+        431
+      ],
+      "registration_offset_px": [
+        0,
+        0
+      ],
+      "status": "source_exact_pixel_cutout"
+    },
+    {
+      "part": "elves_02",
+      "file": "separated_parts/elves/elves_02.png",
+      "source_bbox": [
+        277,
+        0,
+        545,
+        409
+      ],
+      "canvas_wh": [
+        545,
+        431
+      ],
+      "registration_offset_px": [
+        277,
+        0
+      ],
+      "status": "source_exact_pixel_cutout"
+    }
+  ],
+  "warnings": [
+    "Separate elves are source-exact independent sprites; limbs are NOT extracted from behind torso."
+  ]
+}

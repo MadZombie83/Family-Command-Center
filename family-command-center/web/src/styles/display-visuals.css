@@ -1,0 +1,17 @@
+/* Above the page shell, which is its own z-index:1 stacking context: the
+   header, hint strip and action bar inside it cannot rise above this canvas,
+   and only modal dialogs (portaled to the body at z-index 100) cover it. The
+   kiosk screen-off cannot rise above it either, so the canvas hides itself
+   while the screen is asleep; otherwise a paused scene would sit over black.
+   The scenes are painted into this one canvas by
+   web/src/lib/display-effects-canvas.ts. */
+.display-effects {position:fixed;inset:0;z-index:5;pointer-events:none;overflow:hidden;}
+.display-effects[data-sleeping="true"],.display-effects[data-yielded="true"] {visibility:hidden;}
+.display-effects__canvas {display:block;width:100%;height:100%;}
+@media(prefers-reduced-motion:reduce){.display-effects{display:none;}}
+.weather-mini{font-size:18px;color:var(--text-2);padding:10px 0;}.display-visual-settings{margin:20px 0;}.weather-preview{position:relative;width:100%;max-width:640px;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#0b1220;isolation:isolate;}.weather-preview img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}.weather-preview canvas{position:absolute;inset:0;width:100%;height:100%;}.weather-preview__label{position:absolute;left:10px;bottom:8px;font-size:12px;letter-spacing:.02em;color:rgba(240,246,252,.82);text-shadow:0 1px 3px rgba(0,0,0,.65);}.effect-toggles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;}.effect-toggles label{display:flex;gap:8px;align-items:center;}
+
+.weather-credit[data-sleeping="true"]{visibility:hidden;}
+.weather-credit{position:fixed;right:10px;bottom:8px;z-index:2;padding:4px 8px;border-radius:6px;background:rgba(var(--panel-rgb),.9);color:var(--text-2);font-size:12px;pointer-events:auto;}
+html[data-mode='tv'] .weather-credit{font-size:17px;bottom:92px;}
+

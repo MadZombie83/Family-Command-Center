@@ -1,0 +1,73 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { copyFileSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { startServer, setupHousehold, client } from './helpers.js';
+
+test('a backup restores into a clean installation with data intact', async (t) => {
+  const server = await startServer();
+  const { admin } = await setupHousehold(server, { sample: true });
+
+  // Recognisable data created after setup.
+  await admin.post('/api/groceries/items', { name: 'Backup Test Apples', category: 'Produce' });
+  const eventRes = await admin.post('/api/events', {
+    title: 'Backup Test Event',
+    date: new Date().toISOString().slice(0, 10),
+    startTime: '10:00',
+    endTime: '11:00',
+  });
+  assert.equal(eventRes.status, 201);
+  const before = await admin.json<any>(await admin.get('/api/groceries'));
+  const beforeDashboard = await admin.json<any>(await admin.get('/api/dashboard'));
+
+  // Download a snapshot.
+  const backupRes = await admin.get('/api/admin/backup');
+  assert.equal(backupRes.status, 200);
+  const bytes = Buffer.from(await backupRes.arrayBuffer());
+  assert.ok(bytes.length > 10_000, 'backup should contain the whole database');
+
+  const dir = mkdtempSync(path.join(tmpdir(), 'fcc-restore-'));
+  const restored = path.join(dir, 'restored.db');
+  writeFileSync(restored, bytes);
+  // SQLite WAL files are not part of the snapshot; restore from the file alone.
+  await server.close();
+
+  const fresh = await startServer({ dir, dbFile: restored });
+  t.after(async () => fresh.close());
+
+  // The restored database keeps sessions, so the same cookie still works.
+  const restoredClient = client(fresh, admin.cookie);
+  const bootstrap = await restoredClient.json<any>(await restoredClient.get('/api/bootstrap'));
+  assert.equal(bootstrap.setupRequired, false);
+  assert.equal(bootstrap.household.name, 'Test Household');
+  assert.ok(bootstrap.profiles.length >= 4, 'sample family should be restored');
+
+  const groceries = await restoredClient.json<any>(await restoredClient.get('/api/groceries'));
+  assert.ok(groceries.items.some((i: any) => i.name === 'Backup Test Apples'));
+
+  const events = await restoredClient.json<any>(
+    await restoredClient.get(`/api/events?from=${new Date().toISOString().slice(0, 10)}&to=${new Date().toISOString().slice(0, 10)}`),
+  );
+  assert.ok(events.occurrences.some((o: any) => o.title === 'Backup Test Event'));
+
+  const afterDashboard = await restoredClient.json<any>(await restoredClient.get('/api/dashboard'));
+  assert.equal(afterDashboard.choresDueToday, beforeDashboard.choresDueToday);
+  assert.equal(afterDashboard.bills.count, beforeDashboard.bills.count);
+  assert.equal(groceries.items.length, before.items.length);
+});
+
+test('export produces portable JSON without password hashes', async (t) => {
+  const server = await startServer();
+  t.after(async () => server.close());
+  const { admin } = await setupHousehold(server, { sample: true });
+  const res = await admin.get('/api/admin/export');
+  assert.equal(res.status, 200);
+  const text = await res.text();
+  assert.ok(text.includes('"household"'));
+  assert.ok(text.includes('"profiles"'));
+  assert.equal(text.includes('scrypt$'), false, 'password hashes must not be exported');
+  const parsed = JSON.parse(text);
+  assert.ok(Array.isArray(parsed.events));
+  assert.ok(parsed.profiles.length >= 1);
+});

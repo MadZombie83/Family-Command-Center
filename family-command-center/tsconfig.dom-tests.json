@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "noEmit": true,
+    "allowImportingTsExtensions": false
+  },
+  "include": ["tests/kiosk-studio-manager.test.ts", "tests/kiosk-scroll-body.test.ts", "tests/reading-ui.test.ts",     "tests/display-animation-budget.test.ts", "tests/tv-pin-signin.test.ts"]
+}

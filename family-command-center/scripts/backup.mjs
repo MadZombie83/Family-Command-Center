@@ -1,0 +1,58 @@
+#!/usr/bin/env node
+/**
+ * Creates a consistent snapshot of the household database.
+ *
+ *   npm run backup                  # into data/backups
+ *   npm run backup -- --out dir     # somewhere else
+ *   npm run backup -- --keep 30     # prune older snapshots (default 14)
+ *
+ * SQLite's VACUUM INTO writes a complete, defragmented copy even while the
+ * server is running, so a backup never needs downtime and never captures a
+ * half-written file.
+ */
+import { mkdirSync, readdirSync, statSync, unlinkSync } from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { formatBytes, loadConfig, stamp } from './lib/config.mjs';
+
+const config = loadConfig();
+const args = process.argv.slice(2);
+const flag = (name, fallback) => {
+  const index = args.indexOf(`--${name}`);
+  return index >= 0 && args[index + 1] ? args[index + 1] : fallback;
+};
+
+const outDir = path.resolve(flag('out', config.backupDir));
+const keep = Number(flag('keep', '14'));
+
+if (!Number.isFinite(keep) || keep < 1) {
+  console.error('--keep must be a positive number');
+  process.exit(1);
+}
+
+mkdirSync(outDir, { recursive: true });
+const target = path.join(outDir, `family-command-center-${stamp()}.db`);
+
+// VACUUM INTO refuses to overwrite, and the timestamp makes collisions unlikely.
+const db = new DatabaseSync(config.databasePath, { readOnly: true });
+try {
+  const escaped = target.replaceAll("'", "''");
+  db.exec(`VACUUM INTO '${escaped}'`);
+} finally {
+  db.close();
+}
+
+const size = statSync(target).size;
+console.log(`Backup written: ${target} (${formatBytes(size)})`);
+
+const snapshots = readdirSync(outDir)
+  .filter((name) => /^family-command-center-.*\.db$/.test(name))
+  .map((name) => ({ name, time: statSync(path.join(outDir, name)).mtimeMs }))
+  .sort((a, b) => b.time - a.time);
+
+for (const old of snapshots.slice(keep)) {
+  unlinkSync(path.join(outDir, old.name));
+  console.log(`Pruned old backup: ${old.name}`);
+}
+
+console.log(`${Math.min(snapshots.length, keep)} snapshot(s) kept in ${outDir}`);

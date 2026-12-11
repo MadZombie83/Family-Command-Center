@@ -1,0 +1,13 @@
+[Unit]
+Description=FCC OS storage safety check
+After=local-fs.target systemd-tmpfiles-setup.service
+Before=fcc-os-server.service fcc-os-shell.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/fcc-os/bin/storage-check.py
+RemainAfterExit=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

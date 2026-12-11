@@ -1,0 +1,55 @@
+/* Weather badge — reads as part of the dashboard header, not a widget bolted on. */
+.weather-badge{
+  --wx-cloud:#93a7bb;--wx-drop:#5fb0ef;--wx-flake:#e9f5ff;--wx-sun:#f6b93b;--wx-moon:#d6e6f7;--wx-bolt:#ffd166;
+  display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+  margin:2px 0 14px;padding:10px 16px;
+  border:1px solid rgba(var(--panel-rgb),1);
+  border-radius:16px;
+  background:
+    radial-gradient(120% 160% at 0% 0%,rgba(95,176,239,.16),transparent 62%),
+    linear-gradient(180deg,rgba(var(--panel-rgb),.92),rgba(var(--panel-rgb),.72));
+  box-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 8px 24px -18px rgba(0,0,0,.9);
+  color:var(--text);
+}
+.weather-badge[data-condition='clear']{background:radial-gradient(120% 160% at 0% 0%,rgba(246,185,59,.20),transparent 60%),linear-gradient(180deg,rgba(var(--panel-rgb),.94),rgba(var(--panel-rgb),.72));}
+.weather-badge[data-condition='thunder'],.weather-badge[data-condition='hail']{background:radial-gradient(120% 160% at 0% 0%,rgba(129,140,248,.20),transparent 60%),linear-gradient(180deg,rgba(var(--panel-rgb),.94),rgba(var(--panel-rgb),.72));}
+.weather-badge[data-condition='snow'],.weather-badge[data-condition='sleet']{background:radial-gradient(120% 160% at 0% 0%,rgba(226,240,255,.18),transparent 60%),linear-gradient(180deg,rgba(var(--panel-rgb),.94),rgba(var(--panel-rgb),.72));}
+.weather-badge[data-condition='fog']{background:radial-gradient(120% 160% at 0% 0%,rgba(160,174,192,.18),transparent 60%),linear-gradient(180deg,rgba(var(--panel-rgb),.94),rgba(var(--panel-rgb),.72));}
+
+.weather-badge__glyph{flex:0 0 auto;filter:drop-shadow(0 3px 8px rgba(0,0,0,.28));}
+.weather-badge__now{display:flex;flex-direction:column;gap:3px;min-width:0;}
+.weather-badge__reading{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;}
+.weather-badge__temp{font-size:30px;line-height:1;font-weight:650;letter-spacing:-.02em;font-variant-numeric:tabular-nums;}
+.weather-badge__temp--none{color:var(--text-2);}
+.weather-badge__unit{font-size:15px;font-weight:600;color:var(--text-2);margin-left:2px;}
+.weather-badge__label{font-size:15px;font-weight:600;color:var(--text-2);}
+.weather-badge__meta{display:flex;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--text-2);}
+.weather-badge__range,.weather-badge__wind{font-variant-numeric:tabular-nums;}
+.weather-badge__wind::before{content:'·';margin-right:8px;opacity:.6;}
+.weather-badge__wind:first-child::before{content:none;margin:0;}
+.weather-badge__stale{color:#f0b45a;}
+
+.weather-badge__forecast{display:flex;gap:6px;margin:0 0 0 auto;padding:0;list-style:none;flex-wrap:wrap;}
+.weather-chip{display:flex;align-items:center;gap:6px;padding:6px 9px;border-radius:11px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.05);}
+.weather-chip__day{font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--text-2);}
+.weather-chip__temp{font-size:13px;font-variant-numeric:tabular-nums;}
+.weather-chip__low{color:var(--text-2);}
+.weather-badge__credit{font-size:10.5px;color:var(--text-2);opacity:.75;margin-left:auto;}
+.weather-badge__credit a{color:inherit;}
+
+html[data-mode='tv'] .weather-badge{padding:14px 22px;gap:18px;border-radius:20px;}
+html[data-mode='tv'] .weather-badge__glyph{width:64px;height:64px;}
+html[data-mode='tv'] .weather-badge__temp{font-size:42px;}
+html[data-mode='tv'] .weather-badge__label{font-size:21px;}
+html[data-mode='tv'] .weather-badge__meta{font-size:17px;}
+html[data-mode='tv'] .weather-chip{padding:9px 13px;}
+html[data-mode='tv'] .weather-chip__day{font-size:15px;}
+html[data-mode='tv'] .weather-chip__temp{font-size:18px;}
+html[data-mode='tv'] .weather-badge__credit{font-size:14px;}
+
+@media (max-width:720px){
+  .weather-badge{gap:10px;padding:9px 12px;}
+  .weather-badge__temp{font-size:26px;}
+  .weather-badge__forecast{display:none;}
+  .weather-badge__credit{margin-left:0;}
+}

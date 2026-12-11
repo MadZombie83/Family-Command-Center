@@ -1,0 +1,681 @@
+/* ------------------------------------------------------------------------- */
+/* Kiosk wall display                                                        */
+/* ------------------------------------------------------------------------- */
+
+.kiosk-root {
+  min-height: 100vh;
+  overflow: hidden;
+  background: transparent;
+}
+
+.kiosk-canvas {
+  min-height: 100%;
+}
+
+/*
+ * Television kiosk: keep the approved 1920 × 1080 composition and scale the
+ * whole 16:9 canvas. This makes a 1280 × 720 panel show the same picture as a
+ * 1080p panel instead of a zoomed-in crop with oversized fixed text. The
+ * canvas is centred, never stretched; a non-16:9 window gets a letterbox.
+ */
+.kiosk-root.kiosk-root--scaled {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.kiosk-root--scaled .kiosk-canvas {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 1920px;
+  height: 1080px;
+  transform: translate(-50%, -50%) scale(var(--kiosk-scale, 1));
+  transform-origin: center center;
+}
+
+.kiosk-root--scaled .kiosk-page,
+.kiosk-root--scaled .kiosk-page--studio {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.kiosk-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 22px 28px 16px;
+  color: var(--text);
+  background: transparent;
+}
+
+.kiosk-header {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  flex: 0 0 auto;
+}
+
+.kiosk-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  transition: opacity 1.2s ease;
+}
+
+.kiosk-brand__text strong {
+  display: block;
+  font-size: 25px;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.kiosk-brand__text span {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.kiosk-clock {
+  margin-left: auto;
+  text-align: right;
+}
+
+.kiosk-clock strong {
+  display: block;
+  font-size: 46px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.kiosk-clock span {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 17px;
+}
+
+.kiosk-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: 12px;
+  transition: opacity 1.2s ease;
+}
+
+.kiosk-exit {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 56px;
+  padding: 0 20px;
+  border: 1px solid rgba(var(--red-rgb), 0.55);
+  border-radius: 13px;
+  background: rgba(var(--red-rgb), 0.14);
+  color: var(--text);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.kiosk-exit:hover {
+  background: rgba(var(--red-rgb), 0.24);
+}
+
+.kiosk-exit--quiet {
+  border-color: var(--line);
+  background: rgba(var(--panel-2-rgb), 0.75);
+  color: var(--text-2);
+}
+
+.kiosk-exit--quiet:hover {
+  background: rgba(var(--panel-2-rgb), 0.95);
+}
+
+.kiosk-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 18px;
+}
+
+.kiosk-panel {
+  flex: 0 0 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line-soft);
+  border-radius: 20px;
+  background: rgba(var(--panel-rgb), var(--panel-alpha, 0.82));
+  box-shadow: none;
+  transition: opacity 520ms ease, transform 520ms ease;
+  will-change: opacity, transform;
+}
+
+.kiosk-panel--calendar {
+  width: calc(var(--kiosk-calendar-size, 60%) - 9px);
+}
+
+.kiosk-panel--chores {
+  width: calc(var(--kiosk-chores-size, 40%) - 9px);
+}
+
+.kiosk-layout--calendar-first .kiosk-panel--calendar {
+  order: 1;
+}
+
+.kiosk-layout--calendar-first .kiosk-panel--chores {
+  order: 2;
+}
+
+.kiosk-layout--chores-first .kiosk-panel--calendar {
+  order: 2;
+}
+
+.kiosk-layout--chores-first .kiosk-panel--chores {
+  order: 1;
+}
+
+/* The outgoing layout fades before the columns change, so a width change is
+   hidden and the transition stays limited to opacity/transform on Tizen. */
+.kiosk-stage--switching .kiosk-panel {
+  opacity: 0;
+}
+
+.kiosk-stage--slide.kiosk-stage--switching .kiosk-panel {
+  transform: translateY(16px);
+}
+
+.kiosk-stage--none .kiosk-panel {
+  transition: none;
+}
+
+.kiosk-panel__head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--line-soft);
+  background: linear-gradient(180deg, rgba(var(--panel-2-rgb), 0.85), transparent);
+}
+
+.kiosk-panel__icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  flex: 0 0 52px;
+  border-radius: 15px;
+  color: var(--accent-bright);
+  background: rgba(var(--accent-rgb), 0.16);
+  border: 1px solid rgba(var(--accent-rgb), 0.32);
+}
+
+.kiosk-panel__icon--green {
+  color: var(--green);
+  background: rgba(var(--green-rgb), 0.14);
+  border-color: rgba(var(--green-rgb), 0.3);
+}
+
+.kiosk-panel__head h1,
+.kiosk-panel__head h2 {
+  margin: 0;
+  font-size: 29px;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.kiosk-panel__head p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 17px;
+}
+
+.kiosk-count {
+  margin-left: auto;
+  color: var(--text-2);
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.kiosk-panel__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: 12px 18px 16px;
+}
+
+/* Only a body that actually overflows becomes a remote-focusable scroll
+   region. Up/Down scrolls it; Left/Right still changes kiosk pages. */
+.kiosk-panel__body--scroll {
+  cursor: default;
+}
+
+.kiosk-panel__body--scroll:focus {
+  outline: none;
+}
+
+.kiosk-panel__body--scroll:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -4px;
+}
+
+html[data-mode='tv'] .kiosk-panel__body--scroll:focus,
+html[data-mode='tv'] .kiosk-panel__body--scroll:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -4px;
+  border-radius: 0 0 18px 18px;
+  box-shadow: inset 0 0 0 2px rgba(var(--accent-rgb), 0.32);
+  transform: none;
+}
+
+.kiosk-day {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.kiosk-day:last-child {
+  border-bottom: 0;
+}
+
+.kiosk-day__label span {
+  display: block;
+  color: var(--text);
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.kiosk-day__label small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.kiosk-day__events {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.kiosk-event {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  font-size: 19px;
+  line-height: 1.3;
+}
+
+.kiosk-event__time {
+  color: var(--accent-bright);
+  font-size: 16px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.kiosk-event__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+.kiosk-event__where {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.kiosk-person {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.kiosk-person:last-child {
+  border-bottom: 0;
+}
+
+.kiosk-person__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 7px;
+}
+
+.kiosk-person__avatar {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  font-size: 21px;
+  background: var(--surface-2);
+}
+
+.kiosk-person__head strong {
+  font-size: 21px;
+}
+
+.kiosk-person__count {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.kiosk-person__items {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-left: 48px;
+}
+
+.kiosk-chore {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 17px;
+  line-height: 1.3;
+}
+
+.kiosk-chore > span:nth-child(2) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kiosk-chore small {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.kiosk-chore__dot {
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  flex: 0 0 19px;
+  border: 1.5px solid var(--line);
+  border-radius: 50%;
+  color: var(--on-accent);
+}
+
+.kiosk-chore--done {
+  color: var(--muted);
+}
+
+.kiosk-chore--done .kiosk-chore__dot {
+  border-color: var(--green);
+  background: var(--green);
+}
+
+.kiosk-chore--done > span:nth-child(2) {
+  text-decoration: line-through;
+}
+
+.kiosk-more {
+  padding: 2px 0 0 27px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.kiosk-message {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 7px;
+  height: 100%;
+  min-height: 220px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.kiosk-message strong {
+  color: var(--text);
+  font-size: 23px;
+}
+
+.kiosk-message span {
+  font-size: 17px;
+}
+
+.kiosk-footer {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  flex: 0 0 auto;
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 15px;
+  transition: opacity 1.2s ease;
+}
+
+.kiosk-footer span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.kiosk-footer span:nth-child(2) {
+  margin-left: auto;
+}
+
+.kiosk-page--idle .kiosk-brand,
+.kiosk-page--idle .kiosk-footer,
+.kiosk-page--idle .kiosk-actions {
+  opacity: 0.42;
+}
+
+/* Entire-page pixel shifting includes the header, clock, logo and footer. The
+   held keyframes make it a quiet 1–2px nudge rather than continuous motion. */
+.kiosk-page--pixel-shift {
+  animation: kiosk-pixel-shift 160s ease-in-out infinite;
+}
+
+@keyframes kiosk-pixel-shift {
+  0%,
+  24.99% {
+    transform: translate(0, 0);
+  }
+  25%,
+  49.99% {
+    transform: translate(1px, 1px);
+  }
+  50%,
+  74.99% {
+    transform: translate(2px, 0);
+  }
+  75%,
+  100% {
+    transform: translate(1px, -1px);
+  }
+}
+
+.kiosk-dimmer,
+.kiosk-screen-off {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  pointer-events: none;
+}
+
+.kiosk-dimmer {
+  background: #000;
+  opacity: 0.58;
+  animation: kiosk-overlay-in 1.2s ease both;
+}
+
+.kiosk-screen-off {
+  background: #000;
+  pointer-events: auto;
+  cursor: pointer;
+  animation: kiosk-overlay-in 0.9s ease both;
+}
+
+.kiosk-screen-off__hint {
+  position: absolute;
+  right: 0;
+  bottom: 8vh;
+  left: 0;
+  color: #fff;
+  opacity: 0.28;
+  font-size: 16px;
+  text-align: center;
+  animation: kiosk-hint-fade 9s ease forwards;
+}
+
+@keyframes kiosk-overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes kiosk-hint-fade {
+  0%,
+  70% {
+    opacity: 0.28;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Settings → Kiosk Mode → Display Protection */
+.kiosk-settings {
+  transition: opacity 160ms ease;
+}
+
+.kiosk-settings--disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+@media (max-width: 1200px) {
+  .kiosk-header {
+    gap: 16px;
+  }
+
+  .kiosk-clock strong {
+    font-size: 38px;
+  }
+
+  .kiosk-brand__text strong {
+    font-size: 22px;
+  }
+
+  .kiosk-day {
+    grid-template-columns: 104px minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .kiosk-event {
+    grid-template-columns: 82px minmax(0, 1fr);
+  }
+
+  .kiosk-event__where {
+    display: none;
+  }
+}
+
+@media (max-width: 860px) {
+  .kiosk-root {
+    overflow: visible;
+  }
+
+  .kiosk-page {
+    padding: 16px;
+    overflow-y: auto;
+  }
+
+  .kiosk-header {
+    flex-wrap: wrap;
+  }
+
+  .kiosk-clock {
+    order: 3;
+    width: 100%;
+    margin-left: 0;
+    text-align: left;
+  }
+
+  .kiosk-actions {
+    margin-left: auto;
+  }
+
+  .kiosk-stage {
+    flex-direction: column;
+  }
+
+  .kiosk-panel--calendar,
+  .kiosk-panel--chores {
+    width: 100%;
+  }
+
+  .kiosk-footer span:nth-child(2) {
+    margin-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kiosk-panel,
+  .kiosk-brand,
+  .kiosk-footer {
+    transition: none;
+  }
+
+  .kiosk-page--pixel-shift {
+    animation: none;
+  }
+
+  .kiosk-dimmer,
+  .kiosk-screen-off,
+  .kiosk-screen-off__hint {
+    animation: none;
+  }
+}
+
+/* Selected panels fill the display, including a full-width single panel. */
+.kiosk-stage--selectable {
+  display: grid;
+  grid-template-columns: repeat(var(--kiosk-columns, 2), minmax(0, 1fr));
+  grid-auto-rows: minmax(240px, 1fr);
+}
+.kiosk-stage--selectable > .kiosk-panel { width: 100%; }
+@media (max-width: 700px) {
+  .kiosk-stage--selectable { grid-template-columns: minmax(0, 1fr); }
+}

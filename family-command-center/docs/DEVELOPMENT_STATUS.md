@@ -1,0 +1,126 @@
+# Development status — family messaging and official emergency alerts
+
+Source handoff received November 23, 2026 (target 0.7.0+). Release packaging is
+left to the owner: this file records what exists, what was built, and what is
+next so an interrupted session can resume without re-inspecting everything.
+
+## Current status (0.9.8, December 11, 2026)
+
+This is still the November 23 messaging and alerts handoff. FCC 0.9.8 adds the
+wall Cookbook page; 0.9.7 added reading covers and the durable personal
+appearance. The messaging and alert model below is unchanged. Windows, macOS, Linux, Raspberry Pi, Android, Google
+TV, Tizen, Roku and the FCC OS images now ship from this source. The open items
+in "Not in the codebase yet" are still open.
+
+Last updated **December 3, 2026** for the content below; current status checked
+**December 11, 2026** for 0.9.8.
+See [MESSAGING_AND_ALERTS.md](MESSAGING_AND_ALERTS.md) for the data model,
+permission rules, lifecycle guarantees and verification.
+
+## Inspected inventory (what FCC already has)
+
+| Area | Reality in the source |
+| --- | --- |
+| Household, auth | SQLite household row, password/PIN login, sessions table, same-origin checks on mutations, `assertSameOrigin` on every write route |
+| Roles | `admin`, `parent`, `child`, `guest` in `shared/types.ts`; a permission table in `shared/permissions.ts` with per-role defaults and explicit per-profile grants. Server-side `requirePermission` guards every route; UI hiding is never the control |
+| Devices | Phone QR approval plus pairing codes (`server/routes/pairing.ts`, `device-connect.ts`), revocable device grants, TV profiles with adult PIN views |
+| Live sync | Server-Sent Events at `/api/sync/stream`; scope names (`chores`, `bills`, `settings`, …) drive `useResource` refreshes |
+| Notifications | `notifications` table, `server/services/notifications.ts` generates chore/bill/event reminders (quiet hours respected), `GET /api/notifications`, read/read-all, an `admin/test-notification` endpoint. 0.8.0 adds real device delivery (see below) |
+| Calendars | Google and Microsoft OAuth connections, subscribed ICS feeds, guest invitations for one event, all-day support, per-profile visibility |
+| Routine modules | Chores and rewards, groceries, cookbook and meal planner, bills with a finance unlock, trips |
+| Weather | Open-Meteo `current` + 3-day `daily`, 15-minute SQLite cache, local solar phase, 16 local countryside images, and (0.8.0) ten WMO conditions, wind/precipitation/daylight, an icon badge and an animated sky from the supplied weather pack |
+| Display | Canvas renderer for 16 seasonal scenes, kiosk panels and rotation, display protection, TV read-only mode and Exit confirmation |
+| Offline | Device-scoped change queue with safe replay, cached resources, service worker shell (no background push handler) |
+| Ops | One-command backup/restore/export, diagnostics, installers for Linux, Windows and macOS, Raspberry Pi archive and card image, Android and Google TV apps, Tizen widget, Roku sideload package and FCC OS images |
+
+## Not in the codebase yet
+
+- Safety check-ins and preparedness plans (household emergency broadcasts and
+  their confirmations now exist inside messaging).
+- Web Push subscriptions or a push endpoint in the service worker; no FCM/Android
+  background delivery, so a closed app receives nothing.
+- IPAWS or state/local alert feeds beyond what the NWS relays; no alert history
+  view beyond the current lifecycle.
+
+## Milestones
+
+| # | Milestone | Status |
+| --- | --- | --- |
+| 1 | Architecture review and this inventory | Done (this file) |
+| 2 | Family messaging MVP (direct, groups, announcements, permissions, history, live delivery) | Done: conversations, members, messages, receipts, SSE delivery and `/messages` |
+| 3 | Official NWS alerts MVP (server-side ingestion, geo targeting, lifecycle, watch/warning views) | Done: saved places, NWS zone polling, cached lifecycle, banner and `/alerts` |
+| 4 | Unified notification infrastructure (messages + alerts, per-device delivery status) | Done for producers: messages and Severe/Extreme alerts write the shared notification table; per-device status is still the OS's own |
+| 5 | Emergency coordination (broadcasts, acknowledgements, check-ins, plans) | Partial: announcements and emergency broadcasts with per-person confirmations ship; check-ins and preparedness plans do not |
+| 6 | Visual integration of weather/alerts | Done: routine weather art, icons, ambient scenes, and alert-driven tornado, flood and wildfire warnings that pause seasonal showings |
+| 7 | Broader alert sources (IPAWS access, state/local feeds) | Not started; access requirements unverified |
+| 8 | Hardening and regression testing | Ongoing. The 241 of 242 count is the November 23 baseline, not the 0.9.8 result; run `npm test` for the current count. Typecheck passes for 0.9.8. |
+
+## Alert-driven sky (December 2, 2026)
+
+- `web/src/lib/alert-scene.ts` maps the active NWS snapshot to a hazard scene.
+  Only an Extreme or Severe alert whose **event name** is a tornado, flood or
+  wildfire warning (or emergency) selects one. Watches, advisories, Red Flag
+  warnings, severe thunderstorm warnings and unrelated warnings never do, so the
+  artwork cannot imply a hazard the weather service did not publish.
+- `DisplayVisuals` passes that hazard to `weather-scene`, which draws the hazard
+  plate as the sky. Seasonal showings are cleared and none starts while it is
+  active. The scene needs no weather location, so an alert still reaches a
+  display whose ambient weather is switched off; a live reading's real rain or
+  snow keeps falling over the plate.
+- A stale snapshot keeps the last official scene until the alert expires or a
+  successful refresh ends it, matching the banner's rule that an outage is never
+  an all-clear. Reduced motion, low power, a hidden tab and the kiosk screen-off
+  still stop it, and the banner and Alerts page remain the worded source.
+- The banner, the sky and the Alerts page share
+  `web/src/lib/alerts-feed.ts`: one snapshot, one in-flight request and one poll
+  while any reader is mounted. A failed poll keeps the last official copy. A
+  personal TV view does not activate the feed at all, so it still reads only its
+  own display.
+- Decorative showings now wait for `IDLE_WINDOW_MS` (60 seconds) with no
+  pointer, key, wheel or touch input — the kiosk's own inactivity window, now
+  shared from `web/src/lib/idle.ts` so the two cannot drift. `useIdle` owns the
+  effects clock; a showing already on screen finishes, and an official hazard
+  pauses showings regardless of idle time.
+
+## What 0.8.0 changed that the next milestones depend on
+
+- `WeatherCondition` is the single condition vocabulary (ten values) used by the
+  API, badge, icons and renderer; alert severity must stay a separate input, not
+  a new condition.
+- `web/src/lib/weather-scene.ts` accepts an `emergency` field
+  (`flood | tornado | wildfire`) and draws the matching plate.
+  `web/src/lib/alert-scene.ts` now supplies it from the official snapshot (see
+  above), so the caller still owns the claim.
+- The canvas renderer now draws weather beneath seasonal scenes and exposes
+  `setWeather` / `setScenesPaused`, so an alert banner can pause decorations
+  without touching the sky.
+- `web/src/lib/notifications.ts` is the only notification entry point. A future
+  messaging or alert producer should call it instead of touching the Web API
+  directly, because the Android shell routes through a native channel.
+- `useDeviceNotifications` converts new unread household notifications into
+  system alerts while a screen is open. Messaging and alert delivery can reuse
+  the same notification table and stream.
+
+## Rules carried forward (from the handoff)
+
+1. Preserve working behaviour; do not refactor unrelated modules.
+2. Do not regenerate the approved artwork; convert it, do not redraw it.
+3. Do not invent official warnings, and never present household messages as
+   government alerts.
+4. Label cached or stale data honestly; an unreachable source is not a new
+   warning.
+5. Enforce every permission server-side and test privilege escalation.
+6. Keep messaging usable on the LAN when the internet is down.
+7. Do not run release packaging or installers; the owner builds.
+
+## Known limitations to state in the next release notes
+
+- No background push: a device with the app closed receives nothing.
+- Android notifications depend on the runtime permission; the app reports the
+  state but cannot grant it silently.
+- Routine weather ambience is decorative and never asserts a hazard. The
+  alert-driven scene is decoration for an official warning, never the warning
+  itself; the banner and Alerts page carry the text.
+- The alert-driven sky covers NWS tornado, flood and wildfire warnings only.
+  Other warnings remain text in the banner and Alerts page, and the scene is
+  decoration, never the warning itself.

@@ -1,0 +1,22 @@
+# Installed inside the image builder, never on the development host.
+cage
+sway
+chromium
+chromium-sandbox
+plymouth
+wvkbd
+network-manager
+avahi-daemon
+libnss-mdns
+dbus-user-session
+fonts-dejavu-core
+fonts-noto-color-emoji
+mesa-utils
+libgl1-mesa-dri
+python3
+curl
+ca-certificates
+squashfs-tools
+e2fsprogs
+cryptsetup
+nftables

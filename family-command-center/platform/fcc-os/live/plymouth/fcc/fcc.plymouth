@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=FCC OS
+Description=Family Command Center OS artwork while the appliance boots
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/fcc
+ScriptFile=/usr/share/plymouth/themes/fcc/fcc.script

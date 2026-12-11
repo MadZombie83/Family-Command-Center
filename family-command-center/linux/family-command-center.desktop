@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Family Command Center
+GenericName=Household organizer
+Comment=Self-hosted calendar, chores, groceries, bills and trips for your household
+Exec=AppRun
+Icon=family-command-center
+Terminal=false
+Categories=Utility;
+Keywords=family;household;calendar;chores;groceries;budget;
+StartupNotify=false

@@ -1,0 +1,90 @@
+{
+  "source": "art/birthday/birthday_cake_NEW_CARTOON.png",
+  "canvas": [
+    1254,
+    1254
+  ],
+  "duration_s": 3.4,
+  "anchors": [
+    {
+      "id": "flame_1",
+      "xy": [
+        405,
+        173
+      ],
+      "radius": [
+        52,
+        94
+      ],
+      "amplitude_px": [
+        3,
+        8
+      ],
+      "phase_offset_rad": 0
+    },
+    {
+      "id": "flame_2",
+      "xy": [
+        495,
+        121
+      ],
+      "radius": [
+        52,
+        94
+      ],
+      "amplitude_px": [
+        3,
+        10
+      ],
+      "phase_offset_rad": 0.9
+    },
+    {
+      "id": "flame_3",
+      "xy": [
+        619,
+        96
+      ],
+      "radius": [
+        52,
+        94
+      ],
+      "amplitude_px": [
+        3,
+        11
+      ],
+      "phase_offset_rad": 1.8
+    },
+    {
+      "id": "flame_4",
+      "xy": [
+        749,
+        125
+      ],
+      "radius": [
+        52,
+        94
+      ],
+      "amplitude_px": [
+        3,
+        9
+      ],
+      "phase_offset_rad": 2.7
+    },
+    {
+      "id": "flame_5",
+      "xy": [
+        830,
+        163
+      ],
+      "radius": [
+        52,
+        94
+      ],
+      "amplitude_px": [
+        3,
+        8
+      ],
+      "phase_offset_rad": 3.6
+    }
+  ]
+}

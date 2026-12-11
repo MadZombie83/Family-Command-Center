@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FCC frame player — drop-in animation sets</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0d1117; color: #e6edf3; font: 14px/1.45 system-ui, sans-serif; }
+  header { padding: 18px 22px 6px; }
+  h1 { font-size: 19px; margin: 0 0 4px; }
+  p.lead { margin: 0 0 8px; color: #9aa7b4; max-width: 980px; }
+  p.lead b { color: #e6edf3; }
+  nav { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 6px 0 0; font-size: 13px; }
+  nav a { color: #58a6ff; text-decoration: none; }
+  nav a[aria-current="page"] { color: #e6edf3; font-weight: 600; }
+  .controls { display: flex; gap: 10px 16px; align-items: center; padding: 0 22px 12px; flex-wrap: wrap; }
+  .controls button { background: #1f6feb; border: 0; border-radius: 6px; color: #fff; cursor: pointer; font: inherit; padding: 5px 12px; }
+  .controls button.ghost { background: #21262d; border: 1px solid #30363d; }
+  .controls button:hover { filter: brightness(1.15); }
+  .controls button:focus-visible { outline: 2px solid #d29922; outline-offset: 1px; }
+  .controls label { display: flex; gap: 6px; align-items: center; color: #9aa7b4; font-size: 13px; }
+  .controls input[type="number"] { width: 78px; background: #151b23; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px; padding: 3px 6px; font: inherit; }
+  main { display: grid; grid-template-columns: 310px minmax(0, 1fr); gap: 16px; padding: 0 22px 8px; align-items: start; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  aside, section { background: #151b23; border: 1px solid #232c37; border-radius: 10px; padding: 12px 14px; min-width: 0; }
+  h2 { font-size: 15px; margin: 0 0 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .list { display: grid; gap: 6px; }
+  .set { display: grid; grid-template-columns: 46px 1fr auto; gap: 10px; align-items: center; background: #101720; border: 1px solid #212b36; border-radius: 8px; padding: 6px; cursor: pointer; color: inherit; font: inherit; text-align: left; }
+  .set[aria-current="true"] { border-color: #58a6ff; background: #122033; }
+  .set img { width: 46px; height: 46px; object-fit: contain; background: repeating-conic-gradient(#1b2430 0% 25%, #141b23 0% 50%) 50% / 12px 12px; border-radius: 5px; }
+  .set b { display: block; font-size: 13px; }
+  .set span { font: 11px/1.4 ui-monospace, monospace; color: #8b949e; }
+  .tag { font: 10px/1.6 ui-monospace, monospace; letter-spacing: .06em; text-transform: uppercase; color: #1c1400; background: #d29922; border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
+  .tag.ok { background: #2ea043; color: #04150a; }
+  .tag.off { background: #30363d; color: #9aa7b4; }
+  canvas { display: block; width: 100%; height: auto; border-radius: 8px; background: repeating-conic-gradient(#1b2430 0% 25%, #141b23 0% 50%) 50% / 22px 22px; border: 1px solid #232c37; }
+  #scrub { width: 100%; margin: 10px 0 4px; accent-color: #1f6feb; }
+  .film { display: grid; grid-template-columns: repeat(auto-fill, minmax(32px, 1fr)); gap: 4px; margin-top: 4px; }
+  .film button { padding: 0; border: 1px solid #212b36; border-radius: 4px; background: #0d1117; cursor: pointer; line-height: 0; }
+  .film button[aria-current="true"] { border-color: #58a6ff; }
+  .film img { width: 100%; height: auto; border-radius: 3px; background: repeating-conic-gradient(#1b2430 0% 25%, #141b23 0% 50%) 50% / 8px 8px; }
+  .meter { font: 12px/1.5 ui-monospace, monospace; color: #9aa7b4; margin: 8px 0 0; }
+  .meter b { color: #e6edf3; }
+  .note { font-size: 12px; color: #9aa7b4; margin-top: 8px; }
+  .note strong { color: #d29922; font-weight: 600; }
+  .howto { margin: 8px 22px 16px; background: #151b23; border: 1px solid #232c37; border-radius: 10px; padding: 12px 16px; }
+  .howto h2 { margin-bottom: 6px; }
+  .howto ol { margin: 6px 0 0; padding-left: 20px; color: #c9d1d9; }
+  .howto li { margin: 5px 0; }
+  code { font: 12px ui-monospace, monospace; color: #7ee787; background: #0d1117; border-radius: 4px; padding: 1px 5px; }
+  pre { margin: 0 22px 18px; background: #151b23; border: 1px solid #232c37; border-radius: 10px; padding: 12px 14px; font: 12px/1.5 ui-monospace, monospace; white-space: pre-wrap; color: #c9d1d9; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Frame player — drop-in animation sets</h1>
+  <p class="lead">
+    Each set is a folder of numbered frames in <code>web/public/effects/cartoon/frames/</code>, described by
+    <code>manifest.json</code>. These are the art package's own 24-frame loops, unpacked from
+    <code>FCC_Cartoon_Animation_Ready_v4_for_Freebuff/previews/*.gif</code> — <b>24 distinct frames each</b>,
+    framed exactly like the approved art, transparent, not four held poses.
+  </p>
+  <nav>
+    <a href="/">dashboard</a>
+    <a href="./index.html">checkpoint 1</a>
+    <a href="./checkpoint2.html">checkpoint 2</a>
+    <a href="./checkpoint3.html">checkpoint 3</a>
+    <a href="./checkpoint4.html">checkpoint 4</a>
+    <a href="./checkpoint5.html">checkpoint 5</a>
+    <a href="./frames.html" aria-current="page">frame player</a>
+  </nav>
+</header>
+
+<div class="controls">
+  <button id="play" type="button">pause</button>
+  <button id="prev" type="button" class="ghost" title="previous frame (←)">‹</button>
+  <button id="next" type="button" class="ghost" title="next frame (→)">›</button>
+  <label>fps <input id="fps" type="number" min="1" max="30" step="0.01"></label>
+  <label><input type="checkbox" id="onion"> onion: approved still</label>
+  <label><input type="checkbox" id="dash" checked> dashboard stage</label>
+  <span class="meter" id="readout">loading…</span>
+</div>
+
+<main>
+  <aside>
+    <h2>Sets <span class="tag off" id="set-count">—</span></h2>
+    <div class="list" id="list"></div>
+    <p class="note" id="list-note"></p>
+  </aside>
+
+  <section>
+    <h2><span id="stage-title">—</span> <span class="tag" id="stage-tag">—</span></h2>
+    <canvas id="stage" width="960" height="540"></canvas>
+    <input id="scrub" type="range" min="0" max="1" value="0" step="1" aria-label="frame">
+    <div class="film" id="film"></div>
+    <p class="meter" id="meter">—</p>
+    <p class="note" id="note">Space plays and pauses, ← and → step one frame.</p>
+  </section>
+</main>
+
+<div class="howto">
+  <h2>Dropping a new set in</h2>
+  <ol>
+    <li>Make a folder: <code>web/public/effects/cartoon/frames/&lt;name&gt;/</code></li>
+    <li>Save the frames as <code>01.webp</code>, <code>02.webp</code>, … in playback order. Every frame must be the same canvas size and framing as the others, with the character fully inside it.</li>
+    <li>Run <code>npm run frames</code> — or just leave <code>npm run dev</code> running: the dev server rewrites the manifest and this page picks it up within a couple of seconds.</li>
+    <li>The set appears above. Add it to <code>SETTINGS</code> in <code>scripts/frame-manifest.ts</code>: <code>fps</code>, the still to onion-skin against, and <code>scene</code> — the dashboard scene it draws, which is not always the folder name (<code>spider/</code> draws <code>spiders</code>).</li>
+    <li>To put it on the dashboard, add the scene key to <code>FRAMED_SCENES</code> in <code>shared/framed-scenes.ts</code> — that also makes the packaged app ship its frames. The spider's descent and silk, the witch's glide and Santa's fly-by live beside their frames in <code>character-scenes.ts</code>.</li>
+  </ol>
+  <p class="note">
+    Not imported: <strong>bats</strong> (the dashboard already flies three separate bat sprites, so a fixed flock loop would be a downgrade),
+    <strong>bunny</strong> and <strong>cake</strong> (they have no dashboard effect). Their GIFs are still in the art package.
+  </p>
+</div>
+
+<pre id="report">loading manifest…</pre>
+
+<script type="module">
+const BASE = '../effects/cartoon/frames';
+
+/**
+ * Where each scene sits on the dashboard, copied from `share` and the case that
+ * draws it in character-scenes.ts. This is a mirror for the stage here, not a
+ * shared constant: when a scene's staging changes there, change it here too.
+ */
+const PLACEMENT = {
+  elves: { share: 0.46, y: 0.54 },
+  pilgrims: { share: 0.46, y: 0.54, note: 'The dashboard draws this loop in place; the frames supply the walk.' },
+  turkey: { share: 0.46, y: 0.54 },
+  spider: { share: 0.46, y: 0.54, note: 'The dashboard descends the whole framed web with the spider on its silk and continues the thread above the frame; this is the framed fallback position.' },
+  witch: { share: 0.46, y: 0.36, note: 'The dashboard glides her the full width once per showing — a slow fifteen-second pass at the default duration — at this height, facing the way she flies; the frames supply the hair, cape and bristles.' },
+  santa: { share: 0.30, y: 0.28, note: 'The dashboard glides the framed team right to left at this height, mirrored to face the way it travels; the frames supply the gallop.' },
+};
+
+/** Playback order in the rail; anything else is appended alphabetically. */
+const ORDER = ['elves', 'pilgrims', 'turkey', 'spider', 'witch', 'santa'];
+
+const canvas = document.getElementById('stage');
+const ctx = canvas.getContext('2d');
+const readout = document.getElementById('readout');
+const meter = document.getElementById('meter');
+const note = document.getElementById('note');
+const report = document.getElementById('report');
+const scrub = document.getElementById('scrub');
+const film = document.getElementById('film');
+const list = document.getElementById('list');
+const fpsInput = document.getElementById('fps');
+const playButton = document.getElementById('play');
+const onionToggle = document.getElementById('onion');
+const dashToggle = document.getElementById('dash');
+
+let sets = {};
+let current = null;
+let index = 0;
+// Playback phase in frames, kept in [0, count). index is derived from it, so a
+// change of fps changes the rate, never which frame is on screen.
+let phase = 0;
+let playing = true;
+let fps = 8;
+let last = performance.now();
+let lastMeter = 0;
+let filmSet = null;
+const frames = new Map();   // set key -> Array<HTMLImageElement>
+const stills = new Map();   // set key -> HTMLImageElement | null
+const dims = {};            // set key -> [w, h] from frame 1
+const failures = new Map(); // set key -> frames that failed to load
+let manifestWarnings = [];
+
+const setEntry = (key) => sets[key];
+const currentFrame = () => (current && frames.get(current) ? frames.get(current)[index] ?? null : null);
+
+/** The closest frame that did decode, so one bad file shows the loop, not a hole. */
+function nearestFrame() {
+  const list = current ? frames.get(current) : null;
+  if (!list) return null;
+  for (let k = 0; k < list.length; k += 1) {
+    const frame = list[(index + k) % list.length];
+    if (frame) return frame;
+  }
+  return null;
+}
+
+/* -------------------------------- loading -------------------------------- */
+
+function loadImage(src) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+async function loadSet(key) {
+  if (frames.has(key)) return;
+  const set = sets[key];
+  const list = new Array(set.count).fill(null);
+  frames.set(key, list);
+  await Promise.all(set.files.map(async (file, i) => {
+    list[i] = await loadImage(`${BASE}/${set.dir}/${file}`);
+    if (!list[i]) failures.set(key, (failures.get(key) ?? 0) + 1);
+    if (i === 0 && list[i]) { dims[key] = [list[i].naturalWidth, list[i].naturalHeight]; }
+    if (current === key) updateMeter();
+  }));
+}
+
+async function loadStill(key) {
+  const set = sets[key];
+  if (!set || !set.still) return null;
+  if (stills.has(key)) return stills.get(key);
+  const img = await loadImage(set.still);
+  stills.set(key, img);
+  return img;
+}
+
+/* -------------------------------- drawing -------------------------------- */
+
+function applyCanvasSize() {
+  if (dashToggle.checked) {
+    canvas.width = 960;
+    canvas.height = 540;
+  } else {
+    const img = currentFrame();
+    if (img) { canvas.width = img.naturalWidth; canvas.height = img.naturalHeight; }
+  }
+}
+
+function draw() {
+  const W = canvas.width;
+  const H = canvas.height;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const img = currentFrame() ?? nearestFrame();
+  if (!img) return;
+  const place = PLACEMENT[current] ?? { share: 0.46, y: 0.54 };
+  const dash = dashToggle.checked;
+  const height = dash ? H * place.share : H;
+  const width = (height * img.naturalWidth) / img.naturalHeight;
+  const y = dash ? H * place.y : H / 2;
+
+  const still = stills.get(current);
+  if (onionToggle.checked && still) {
+    ctx.globalAlpha = 0.25;
+    ctx.drawImage(still, W / 2 - width / 2, y - height / 2, width, height);
+    ctx.globalAlpha = 1;
+  }
+  ctx.drawImage(img, W / 2 - width / 2, y - height / 2, width, height);
+}
+
+/* --------------------------------- chrome -------------------------------- */
+
+function updateMeter() {
+  const set = setEntry(current);
+  if (!set) { meter.textContent = '—'; return; }
+  const img = currentFrame();
+  const size = img ? `${img.naturalWidth}×${img.naturalHeight}` : dims[current] ? `${dims[current][0]}×${dims[current][1]}` : '—';
+  const loaded = frames.get(current)?.filter(Boolean).length ?? 0;
+  const loop = (set.count / fps).toFixed(2);
+  const failed = failures.get(current) ?? 0;
+  const gap = !currentFrame() && nearestFrame() !== null;
+  meter.innerHTML = `<b>${current}</b> · ${set.count} frames · ${size} · ${fps.toFixed(2)} fps · ${loop} s loop · frame <b>${index + 1}/${set.count}</b> · loaded ${loaded}/${set.count}`
+    + (failed ? ` · <span style="color:#f85149">${failed} failed${gap ? ' — showing the nearest good frame' : ''}</span>` : '');
+  readout.textContent = `${current} · ${index + 1}/${set.count} · ${(phase / fps).toFixed(2)} s`;
+}
+
+function paintFilm() {
+  const set = setEntry(current);
+  if (!set) return;
+  if (filmSet !== current) {
+    film.textContent = '';
+    filmSet = current;
+    for (let i = 0; i < set.count; i += 1) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.title = `frame ${i + 1}`;
+      const img = document.createElement('img');
+      img.alt = '';
+      img.src = frames.get(current)?.[i]?.src ?? `${BASE}/${set.dir}/${set.files[i]}`;
+      button.append(img);
+      button.addEventListener('click', () => { playing = false; syncPlay(); seek(i); });
+      film.append(button);
+    }
+  }
+  [...film.children].forEach((button, i) => button.setAttribute('aria-current', String(i === index)));
+}
+
+function syncPlay() {
+  playButton.textContent = playing ? 'pause' : 'play';
+}
+
+function seek(i) {
+  const set = setEntry(current);
+  if (!set) return;
+  index = ((i % set.count) + set.count) % set.count;
+  phase = index;
+  scrub.value = String(index);
+  paintFilm();
+  updateMeter();
+  draw();
+}
+
+async function select(key) {
+  current = key;
+  index = 0;
+  phase = 0;
+  playing = true;
+  fps = sets[key].fps;
+  fpsInput.value = String(fps);
+  scrub.max = String(sets[key].count - 1);
+  scrub.value = '0';
+  document.getElementById('stage-title').textContent = key;
+  const tag = document.getElementById('stage-tag');
+  const wired = Boolean(sets[key].wired);
+  tag.textContent = wired ? 'on the dashboard' : 'not wired yet';
+  tag.className = `tag ${wired ? 'ok' : 'off'}`;
+  [...list.children].forEach((button) => button.setAttribute('aria-current', String(button.dataset.key === key)));
+  const staging = PLACEMENT[key];
+  note.innerHTML = [
+    sets[key].still
+      ? `Approved still: <code>${sets[key].still}</code>. Turn on the onion skin to check the frames register with it.`
+      : 'No approved still recorded for this set.',
+    staging && staging.note ? staging.note : '',
+  ].filter(Boolean).join(' ');
+  syncPlay();
+  paintFilm();
+  updateMeter();
+  await loadSet(key);
+  await loadStill(key);
+  applyCanvasSize();
+  updateMeter();
+  draw();
+}
+
+/* --------------------------------- build --------------------------------- */
+
+function orderKeys(keys) {
+  const known = ORDER.filter((key) => keys.includes(key));
+  const rest = keys.filter((key) => !ORDER.includes(key)).sort();
+  return [...known, ...rest];
+}
+
+const signature = (set) => `${set.dir}|${set.fps}|${set.files.join(',')}`;
+
+function renderCatalog() {
+  const keys = orderKeys(Object.keys(sets));
+  document.getElementById('set-count').textContent = `${keys.length} sets`;
+  list.textContent = '';
+  for (const key of keys) {
+    const set = sets[key];
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'set';
+    button.dataset.key = key;
+    const thumb = document.createElement('img');
+    thumb.alt = '';
+    thumb.src = `${BASE}/${set.dir}/${set.files[0]}`;
+    thumb.addEventListener('load', () => { dims[key] = [thumb.naturalWidth, thumb.naturalHeight]; printReport(); });
+    const text = document.createElement('div');
+    text.innerHTML = `<b>${key}</b><span>${set.count}f · ${set.fps} fps · ${(set.count / set.fps).toFixed(2)} s</span>`;
+    const badge = document.createElement('span');
+    badge.className = `tag ${set.wired ? 'ok' : 'off'}`;
+    badge.textContent = set.wired ? 'live' : 'lab';
+    button.append(thumb, text, badge);
+    button.addEventListener('click', () => select(key));
+    list.append(button);
+  }
+  document.getElementById('list-note').textContent = `${Object.values(sets).reduce((n, s) => n + s.count, 0)} frames total. Frames are lossless WebP unpacked from the pack's animated previews.`;
+  printReport();
+}
+
+let manifestRaw = '';
+
+async function readManifest() {
+  const response = await fetch(`${BASE}/manifest.json`, { cache: 'no-store' });
+  if (!response.ok) throw new Error(`${response.status} ${BASE}/manifest.json`);
+  return response.text();
+}
+
+/**
+ * Applies a manifest. A page under `public/` never receives the Vite client, so
+ * the dev server's reload cannot reach this one: it polls instead, and a folder
+ * of frames dropped in while it is open appears within a couple of seconds.
+ */
+async function applyManifest(text, { first = false } = {}) {
+  const data = JSON.parse(text);
+  const previous = current;
+  const previousSignature = previous && sets[previous] ? signature(sets[previous]) : null;
+  manifestRaw = text;
+  sets = data.sets ?? {};
+  manifestWarnings = Array.isArray(data.warnings) ? data.warnings : [];
+  renderCatalog();
+
+  if (previous && !sets[previous]) {
+    const keys = orderKeys(Object.keys(sets));
+    if (keys.length) await select(keys[0]);
+    return;
+  }
+  if (previous && sets[previous]) {
+    if (signature(sets[previous]) !== previousSignature) {
+      // The same set, but different frames: drop the cache and start it again.
+      frames.delete(previous);
+      failures.delete(previous);
+      stills.delete(previous);
+      filmSet = null;
+      await select(previous);
+    } else {
+      [...list.children].forEach((button) => button.setAttribute('aria-current', String(button.dataset.key === previous)));
+    }
+    return;
+  }
+  const keys = orderKeys(Object.keys(sets));
+  if (first && keys.length) await select(keys[0]);
+}
+
+async function pollManifest() {
+  try {
+    const text = await readManifest();
+    if (text === manifestRaw) return;
+    await applyManifest(text);
+  } catch {
+    // Keep the last good catalog; the next poll will try again.
+  }
+}
+
+async function boot() {
+  await applyManifest(await readManifest(), { first: true });
+  setInterval(pollManifest, 1800);
+}
+
+function printReport() {
+  const lines = ['frame sets — folders under web/public/effects/cartoon/frames/'];
+  for (const key of orderKeys(Object.keys(sets))) {
+    const set = sets[key];
+    const size = dims[key] ? `${dims[key][0]}×${dims[key][1]}` : 'measuring…';
+    lines.push(
+      `  ${key.padEnd(9)} ${String(set.count).padStart(2)} frames  ${size.padEnd(11)} ${String(set.fps).padStart(5)} fps  ${(set.count / set.fps).toFixed(2)} s  ${set.wired ? 'dashboard' : 'lab only'}`,
+    );
+  }
+  lines.push('');
+  if (manifestWarnings.length) {
+    lines.push('warnings from the manifest:');
+    for (const warning of manifestWarnings) lines.push(`  ! ${warning}`);
+    lines.push('');
+  }
+  lines.push('manifest note: generated from the folders — drop frames in and reload.');
+  report.textContent = lines.join('\n');
+}
+
+/* --------------------------------- loop ---------------------------------- */
+
+/** Advance the timeline. The only place the playhead moves while playing. */
+function advance(dt) {
+  const set = setEntry(current);
+  if (!set || !playing) return false;
+  phase = (phase + dt * fps) % set.count;
+  const next = Math.floor(phase) % set.count;
+  if (next === index) return false;
+  index = next;
+  scrub.value = String(index);
+  paintFilm();
+  updateMeter();
+  return true;
+}
+
+function tick(now) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  if (current) {
+    advance(dt);
+    draw();
+    if (now - lastMeter > 200) { lastMeter = now; updateMeter(); }
+  }
+  requestAnimationFrame(tick);
+}
+
+/* -------------------------------- controls ------------------------------- */
+
+playButton.addEventListener('click', () => { playing = !playing; syncPlay(); });
+document.getElementById('prev').addEventListener('click', () => { playing = false; syncPlay(); seek(index - 1); });
+document.getElementById('next').addEventListener('click', () => { playing = false; syncPlay(); seek(index + 1); });
+scrub.addEventListener('input', () => { playing = false; syncPlay(); seek(Number(scrub.value)); });
+fpsInput.addEventListener('input', () => {
+  const value = Number(fpsInput.value);
+  if (Number.isFinite(value) && value > 0) { fps = Math.min(30, Math.max(1, value)); updateMeter(); }
+});
+onionToggle.addEventListener('change', async () => { if (current) { await loadStill(current); draw(); } });
+dashToggle.addEventListener('change', () => { applyCanvasSize(); draw(); });
+window.addEventListener('keydown', (event) => {
+  if (event.target instanceof HTMLInputElement) return;
+  if (event.code === 'Space') { event.preventDefault(); playing = !playing; syncPlay(); }
+  else if (event.key === 'ArrowRight') { event.preventDefault(); playing = false; syncPlay(); seek(index + 1); }
+  else if (event.key === 'ArrowLeft') { event.preventDefault(); playing = false; syncPlay(); seek(index - 1); }
+});
+window.addEventListener('error', (event) => { report.textContent = `ERROR: ${event.message}\n${event.filename ?? ''}`; });
+window.addEventListener('unhandledrejection', (event) => {
+  report.textContent = `FAILED: ${event.reason && event.reason.stack ? event.reason.stack : event.reason}`;
+});
+
+/* Hooks for checking the page without a mouse. */
+window.__framePlayer = () => ({
+  current, index, phase, clock: phase / fps, fps, playing,
+  count: setEntry(current)?.count ?? 0,
+  loaded: frames.get(current)?.filter(Boolean).length ?? 0,
+  dims: dims[current] ?? null,
+  wired: Boolean(sets[current]?.wired),
+});
+window.__seekFrame = (i) => { playing = false; syncPlay(); seek(i); return window.__framePlayer(); };
+window.__advance = (seconds) => { advance(seconds); draw(); updateMeter(); return window.__framePlayer(); };
+window.__sample = () => {
+  const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  let opaque = 0;
+  let sum = 0;
+  for (let i = 3; i < data.length; i += 4) {
+    if (data[i] > 8) { opaque += 1; sum += data[i - 3] + data[i - 2] + data[i - 1]; }
+  }
+  return { opaque, meanRgb: opaque ? Math.round(sum / (opaque * 3)) : 0 };
+};
+
+requestAnimationFrame(tick);
+boot().catch((error) => { report.textContent = `FAILED: ${error && error.stack ? error.stack : error}`; });
+</script>
+</body>
+</html>

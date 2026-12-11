@@ -1,0 +1,31 @@
+[Unit]
+Description=FCC OS touchscreen session
+After=systemd-user-sessions.service fcc-os-shell.service plymouth-quit.service
+Wants=fcc-os-shell.service plymouth-quit.service
+Conflicts=getty@tty1.service
+ConditionPathExists=!/run/fcc-os/headless
+ConditionKernelCommandLine=!fcc.build=1
+StartLimitIntervalSec=0
+
+[Service]
+User=fcc-kiosk
+Group=fcc-kiosk
+PAMName=login
+Environment=XDG_RUNTIME_DIR=/run/fcc-os-session
+Environment=XDG_SESSION_TYPE=wayland
+Environment=XDG_SEAT=seat0
+Environment=XDG_VTNR=1
+RuntimeDirectory=fcc-os-session
+RuntimeDirectoryMode=0700
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+StandardInput=tty
+ExecStart=/usr/bin/sway --config /etc/fcc-os/sway.conf
+Restart=always
+RestartSec=3
+TimeoutStopSec=15
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

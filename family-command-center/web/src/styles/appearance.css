@@ -1,0 +1,1009 @@
+/* ==========================================================================
+   Device appearance: background, readability scrim, swatches and sliders.
+
+   The background and scrim share one viewport surface outside route content
+   (see base.css). Photos are already downscaled and pre-blurred in
+   lib/appearance.ts, so nothing here uses a live filter or backdrop-filter —
+   one static image is all a Tizen TV has to composite.
+   ========================================================================== */
+
+/* Panels and cards keep their colour coding; only their body opacity changes. */
+.panel {
+  background:
+    linear-gradient(
+      168deg,
+      rgba(var(--panel-rgb), var(--panel-alpha, 0.92)) 0%,
+      rgba(var(--panel-2-rgb), calc(var(--panel-alpha, 0.94) + 0.02)) 52%,
+      rgba(var(--panel-2-rgb), calc(var(--panel-alpha, 0.96) + 0.02)) 100%
+    );
+}
+
+.stat {
+  background: linear-gradient(150deg, rgba(var(--panel-2-rgb), calc(var(--panel-alpha, 0.9) + 0.02)), rgba(var(--panel-2-rgb), var(--panel-alpha, 0.92)));
+}
+
+.app-header {
+  background: linear-gradient(180deg, rgba(var(--panel-2-rgb), var(--chrome-alpha, 0.98)) 0%, rgba(var(--panel-2-rgb), var(--chrome-alpha, 0.97)) 100%);
+}
+
+.sidebar {
+  background: linear-gradient(180deg, rgba(var(--rail-rgb), var(--chrome-alpha, 0.85)), rgba(var(--rail-rgb), calc(var(--chrome-alpha, 0.85) * 0.72)));
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------------------------------- editor -------------------------------- */
+
+.appearance__photo-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.appearance {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 6px;
+}
+
+.appearance__device {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.appearance__presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.appearance__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 232px;
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .appearance__layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Live preview of the backdrop, scrim and panel combination. */
+.appearance__preview {
+  position: relative;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--line);
+  overflow: hidden;
+  min-height: 148px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 12px;
+  background-color: var(--app-bg-color, var(--bg-0));
+  background-image: var(--app-bg-image, none);
+  background-size: var(--app-bg-size, cover);
+  background-position: var(--app-bg-position, center);
+  background-repeat: no-repeat;
+  isolation: isolate;
+}
+
+.appearance__preview-scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--app-scrim, transparent);
+  z-index: -1;
+}
+
+.appearance__preview-panel {
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: linear-gradient(
+    168deg,
+    rgba(var(--panel-rgb), var(--panel-alpha, 0.92)) 0%,
+    rgba(var(--panel-2-rgb), calc(var(--panel-alpha, 0.96) + 0.02)) 100%
+  );
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.appearance__preview-swatch {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: rgba(var(--accent-rgb), 0.22);
+  border: 1px solid rgba(var(--accent-rgb), 0.6);
+  flex: 0 0 auto;
+}
+
+.appearance__preview-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.appearance__preview-sub {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.appearance__caption {
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: var(--muted-2);
+}
+
+.appearance__group-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-2);
+  margin-bottom: 8px;
+}
+
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.swatch {
+  position: relative;
+  width: 58px;
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background-size: cover;
+  background-position: center;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.swatch:hover {
+  transform: translateY(-1px);
+  border-color: rgba(var(--accent-rgb), 0.75);
+}
+
+.swatch--active {
+  border-color: var(--accent-bright);
+  box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.4);
+}
+
+.swatch--active::after {
+  content: '✓';
+  position: absolute;
+  inset: auto 4px 2px auto;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--on-accent);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+
+.swatch--wide {
+  width: 74px;
+}
+
+.swatch:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 2px;
+}
+
+/* Range sliders: chunky enough for a finger, still tidy on a desktop. */
+.slider-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 260px;
+}
+
+.slider-control input[type='range'] {
+  flex: 1;
+  min-width: 90px;
+  height: 26px;
+  accent-color: var(--accent-bright);
+  cursor: pointer;
+}
+
+.slider-control__value {
+  min-width: 52px;
+  text-align: right;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.slider-control .btn--icon {
+  width: 28px;
+  height: 28px;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.appearance__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.appearance__dirty {
+  font-size: 12px;
+  color: var(--amber);
+}
+
+.appearance__warnings {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* TV: larger controls, generous hit areas, no hover-only affordances. */
+html[data-mode='tv'] .appearance__layout {
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 22px;
+}
+
+html[data-mode='tv'] .appearance__preview {
+  min-height: 200px;
+}
+
+html[data-mode='tv'] .appearance__preview-title {
+  font-size: 16px;
+}
+
+html[data-mode='tv'] .appearance__preview-sub {
+  font-size: 13px;
+}
+
+html[data-mode='tv'] .swatch {
+  width: 76px;
+  height: 52px;
+}
+
+html[data-mode='tv'] .swatch--wide {
+  width: 96px;
+}
+
+html[data-mode='tv'] .slider-control {
+  min-width: 420px;
+}
+
+html[data-mode='tv'] .slider-control input[type='range'] {
+  height: 34px;
+}
+
+html[data-mode='tv'] .slider-control .btn--icon {
+  width: 40px;
+  height: 40px;
+  font-size: 19px;
+}
+
+html[data-mode='tv'] .slider-control__value {
+  min-width: 66px;
+  font-size: 16px;
+}
+
+html[data-mode='tv'] .appearance__device,
+html[data-mode='tv'] .appearance__caption,
+html[data-mode='tv'] .appearance__group-label {
+  font-size: 14px;
+}
+
+/* ------------------------------- theme gallery ---------------------------- */
+
+.appearance__section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.appearance__section h3 {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.appearance__section-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.appearance__section-head .muted {
+  font-size: 11.5px;
+}
+
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 10px;
+}
+
+.theme-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  text-align: left;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--surface-1);
+  transition: border-color 120ms ease, transform 120ms ease;
+}
+
+.theme-card:hover {
+  border-color: var(--accent);
+}
+
+.theme-card--active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent) inset;
+}
+
+.theme-card__art {
+  display: flex;
+  align-items: flex-end;
+  height: 86px;
+  padding: 8px;
+  border: 1px solid;
+  border-radius: 10px;
+  background-size: cover;
+  background-position: center;
+}
+
+.theme-card__panel {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px 6px;
+  width: 100%;
+  padding: 7px;
+  border: 1px solid;
+  border-radius: 8px;
+}
+
+.theme-card__line {
+  height: 5px;
+  border-radius: 3px;
+}
+
+.theme-card__line--short {
+  grid-column: 1;
+  width: 60%;
+}
+
+.theme-card__accent {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: end;
+  width: 22px;
+  height: 5px;
+  border-radius: 3px;
+}
+
+.theme-card__chip {
+  grid-column: 2;
+  grid-row: 2;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  opacity: 0.9;
+}
+
+.theme-card__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 2px 2px;
+}
+
+.theme-card__label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.theme-card__desc {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.appearance__auto-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+}
+
+.appearance__base {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.appearance__base .muted {
+  font-size: 11.5px;
+}
+
+/* ------------------------------- custom theme ----------------------------- */
+
+.color-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.color-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: var(--surface-1);
+}
+
+.color-field__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.color-field__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.color-field__value {
+  font-family: var(--font-num);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.color-field__row {
+  display: flex;
+  gap: 8px;
+}
+
+.color-field__picker {
+  width: 42px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.color-field__hex {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-num);
+  text-transform: uppercase;
+}
+
+.color-field__swatches {
+  display: grid;
+  grid-template-columns: repeat(11, 1fr);
+  gap: 4px;
+}
+
+.color-dot {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+}
+
+.color-dot--active {
+  box-shadow: 0 0 0 2px var(--focus);
+  border-color: var(--focus);
+}
+
+.color-field__hint {
+  font-size: 10.5px;
+  color: var(--muted-2);
+}
+
+.appearance__custom-foot {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.appearance__preview-bar {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.appearance__preview-bar span {
+  height: 6px;
+  flex: 1;
+  border-radius: 3px;
+}
+
+/* The TV needs larger targets and a thicker ring than a mouse does. */
+[data-mode='tv'] .theme-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+[data-mode='tv'] .theme-card__art {
+  height: 112px;
+}
+
+[data-mode='tv'] .theme-card__desc {
+  font-size: 12px;
+}
+
+[data-mode='tv'] :focus-visible {
+  outline-width: 4px;
+}
+
+[data-mode='tv'] .color-field__swatches {
+  grid-template-columns: repeat(6, 1fr);
+}
+
+[data-mode='tv'] .color-dot {
+  min-height: 30px;
+  aspect-ratio: auto;
+  border-radius: 8px;
+}
+
+[data-mode='tv'] .appearance__preview {
+  min-height: 200px;
+}
+
+/* ------------------------------- branding -------------------------------- */
+
+.brand__mark--image {
+  padding: 0;
+  overflow: hidden;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+
+.brand__mark--image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.sidebar__credit {
+  display: block;
+  margin-top: 6px;
+  font-size: 10.5px;
+  color: var(--muted-2);
+}
+
+.branding {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.branding__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 1100px) {
+  .branding__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.branding__section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+}
+
+.branding__section h3 {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.brand-asset {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--surface-1);
+  flex-wrap: wrap;
+}
+
+.brand-asset__preview {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-2) center / cover no-repeat;
+  color: var(--muted);
+}
+
+.brand-asset--wide .brand-asset__preview {
+  width: 112px;
+  height: 63px;
+  border-radius: 10px;
+}
+
+.brand-asset__text {
+  flex: 1;
+  min-width: 150px;
+}
+
+.brand-asset__label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.brand-asset__hint {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.brand-asset__actions {
+  display: flex;
+  gap: 6px;
+}
+
+.brand-fonts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px;
+}
+
+.brand-font {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  text-align: left;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--surface-1);
+}
+
+.brand-font--active {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.brand-font:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.brand-font__sample {
+  width: 38px;
+  text-align: center;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--text);
+}
+
+.brand-font__label {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.brand-font__desc {
+  display: block;
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.brand-order {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.brand-order__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--surface-1);
+}
+
+.brand-order__name {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.branding__io {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.branding__preview-column {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.brand-preview {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--panel-1);
+}
+
+.brand-preview__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--panel-2);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.brand-preview__titles {
+  min-width: 0;
+}
+
+.brand-preview__name {
+  font-weight: 800;
+  font-size: 12.5px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.brand-preview__tagline {
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.brand-preview__pill {
+  font-size: 9.5px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.brand-preview__welcome {
+  min-height: 156px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  background: var(--theme-bg-image) center / cover no-repeat;
+}
+
+.brand-preview__welcome-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 12px 14px;
+  text-align: center;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(var(--panel-rgb), 0.86);
+}
+
+.brand-preview__welcome-text {
+  font-size: 9.5px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.brand-preview__profiles {
+  display: flex;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.brand-preview__profiles span {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--surface-3);
+}
+
+.brand-preview__greeting {
+  padding: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text);
+  border-top: 1px solid var(--line-soft);
+}
+
+/* --------------------------- theme-aware artwork --------------------------- */
+
+/* The mark draws its own rounded tile, so the CSS plate must step aside. */
+.brand__mark--art {
+  padding: 0;
+  overflow: hidden;
+  background: none;
+  box-shadow: none;
+}
+
+.brand__mark--art svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The splash scene is painted from the same tokens as the rest of the app. */
+.theme-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.auth-screen--themed {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.auth-screen--themed::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 22%, var(--overlay-veil));
+}
+
+.splash__content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.splash__name {
+  font-weight: 800;
+  font-size: 24px;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.splash__tagline {
+  font-size: 13.5px;
+  color: var(--text-2);
+}
+
+.splash__status {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* Light schemes need a darker key line on cream artwork, and dusk ridges that
+   read against a pale sky. Everything still comes from the theme's own tokens. */
+[data-theme-mode='light'] .brand-glyph__house {
+  stroke: var(--accent-deep);
+}
+
+[data-theme-mode='light'] .splash__ridge--far {
+  fill: var(--line);
+  opacity: 0.55;
+}
+
+[data-theme-mode='light'] .splash__ridge--mid {
+  fill: var(--text);
+  opacity: 0.14;
+}
+
+[data-theme-mode='light'] .splash__ridge--near {
+  fill: var(--text);
+  opacity: 0.26;
+}
+
+[data-theme-mode='light'] .splash__house-wall {
+  fill: var(--text);
+  fill-opacity: 0.12;
+  stroke: var(--line);
+}
+
+[data-theme-mode='light'] .splash__house-roof {
+  stroke: var(--accent-deep);
+  opacity: 0.55;
+}
+
+/* The card carries its own surface; the veil only needs to settle the picture
+   behind it, not hide the dusk. */
+.auth-screen--themed::after {
+  opacity: 0.38;
+}
+
+[data-theme-mode='light'] .splash__ridge--far {
+  fill: var(--muted-2);
+  opacity: 0.5;
+}
+
+[data-theme-mode='light'] .splash__ridge--mid {
+  fill: var(--text);
+  opacity: 0.2;
+}
+
+[data-theme-mode='light'] .splash__ridge--near {
+  fill: var(--text);
+  opacity: 0.32;
+}
+
+[data-theme-mode='light'] .splash__house-wall {
+  fill: var(--text);
+  fill-opacity: 0.22;
+}
+
+[data-theme-mode='light'] .splash__house-roof {
+  opacity: 0.8;
+}
+
+[data-theme-mode='light'] .brand__mark--art > svg > rect:last-of-type {
+  stroke-opacity: 0.8;
+}

@@ -1,0 +1,74 @@
+{
+  "source": "art/easter/easter_bunny_NEW_CARTOON.png",
+  "canvas": [
+    1254,
+    1254
+  ],
+  "duration_s": 4.3,
+  "anchors": [
+    {
+      "id": "ear_left",
+      "xy": [
+        249,
+        146
+      ],
+      "radius": [
+        195,
+        225
+      ],
+      "amplitude_px": [
+        16,
+        11
+      ],
+      "phase_offset_rad": 0
+    },
+    {
+      "id": "ear_right",
+      "xy": [
+        605,
+        106
+      ],
+      "radius": [
+        186,
+        205
+      ],
+      "amplitude_px": [
+        13,
+        12
+      ],
+      "phase_offset_rad": 2
+    },
+    {
+      "id": "basket_bow",
+      "xy": [
+        991,
+        807
+      ],
+      "radius": [
+        111,
+        85
+      ],
+      "amplitude_px": [
+        6,
+        7
+      ],
+      "phase_offset_rad": 1.7
+    },
+    {
+      "id": "front_foot",
+      "xy": [
+        568,
+        1127
+      ],
+      "radius": [
+        160,
+        123
+      ],
+      "amplitude_px": [
+        5,
+        9
+      ],
+      "phase_offset_rad": 3.14
+    }
+  ]
+}

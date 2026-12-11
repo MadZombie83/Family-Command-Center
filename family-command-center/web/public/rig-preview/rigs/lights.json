@@ -1,0 +1,44 @@
+{
+  "source": "art/holiday_lights_NEW_CARTOON.png",
+  "canvas": [
+    712,
+    211
+  ],
+  "duration_s": 5,
+  "approved_checks": [
+    "Wire remains fixed",
+    "Each bulb twinkles individually",
+    "Never bounce whole strand"
+  ],
+  "bulb_centers": [
+    [
+      37,
+      111
+    ],
+    [
+      134,
+      139
+    ],
+    [
+      240,
+      157
+    ],
+    [
+      351,
+      161
+    ],
+    [
+      462,
+      157
+    ],
+    [
+      574,
+      134
+    ],
+    [
+      676,
+      100
+    ]
+  ],
+  "notes": "Render wire and bulbs stationary, use per-bulb localized brightness shifts; never translate complete image. Centres measured on the 712x211 art."
+}

@@ -1,0 +1,224 @@
+{
+  "milestone": "ecosystem-baseline-2026-12-11",
+  "created": "2026-12-11",
+  "notes": "Coordinated baseline manifest. Each application keeps its own version. No version was changed and no package was rebuilt by this baseline work.",
+  "backup_root": "/path/to/user/FCC-Ecosystem-Backups/2026-12-11",
+  "applications": [
+    {
+      "name": "Family Command Center",
+      "role": "household hub",
+      "version": "0.9.7",
+      "git": {
+        "path": "/path/to/family-command-center",
+        "branch": "main",
+        "head_before_baseline": "eeed0e186d5f445ae48665013248d540cb986334",
+        "tag": "ecosystem-baseline-2026-12-11",
+        "remote": null
+      },
+      "database_schema": 25,
+      "integration_api": {
+        "dishweaver": "v1 (implicit; /api/reelcipe/* and /api/app-links/*, no version header)",
+        "carribrary_reading": "v1 (implicit; /api/reading/*; scopes required before a link is saved)"
+      },
+      "compatible_companions": [
+        { "application": "Dishweaver", "versions": "0.2.13 and the tested worker in tests/integration/reelcipe-sync.mjs" },
+        { "application": "Carribrary", "versions": "2.0.67-preview (reader-link progress scope only)" }
+      ],
+      "android": {
+        "phone": { "application_id": "com.familycommandcenter.app", "versionCode": 907, "versionName": "0.9.7" },
+        "tv": { "application_id": "com.familycommandcenter.tv", "versionCode": 907, "versionName": "0.9.7" },
+        "signer_sha256": "0c9231d42d4edcc61ffcf956c716a75c2344c3192b3b450a7e973c78bacdb705",
+        "signer_subject": "CN=Android Debug",
+        "production_ready": false,
+        "finding": "Signed with the shared Android debug key. Replace with a protected release keystore before distribution."
+      },
+      "supported_platforms": [
+        "Windows x86-64", "Linux x86-64 (deb, AppImage, flatpak, tarball)",
+        "macOS universal", "Raspberry Pi 64-bit (ARM64)", "Android 7.0+", "Google TV",
+        "Samsung Tizen TV", "Roku (sideload)", "FCC OS live image"
+      ],
+      "artifacts": {
+        "location": "release/0.9.7",
+        "backup_location": "fcc/artifacts/0.9.7",
+        "checksum_file": "SHA256SUMS",
+        "count": 15,
+        "total_bytes": 9143155604,
+        "known_limitation": "FCC-OS-Live-amd64.iso and FCC-OS-PC-amd64.img have the same SHA-256; the PC image is a byte copy of the live ISO."
+      },
+      "database_backup": {
+        "file": "fcc/db/family-command-center-20261211-113442.db",
+        "bytes": 847872,
+        "sha256": "bcdb468d3fa3e79c8d64f9a3584888f1e0c2f421fbedc9c5b69e8131b67dab1d",
+        "method": "npm run backup (SQLite VACUUM INTO) against the running server",
+        "integrity_check": "ok",
+        "isolated_restore": "passed; server started on port 8125 and answered /api/health with 0.9.7; profiles 4, events 7, chores 6",
+        "encrypted_credentials": "data/integration.key is absent; no encrypted integration credential exists in this snapshot"
+      },
+      "running_instance": {
+        "pid": 183531,
+        "started": "2026-12-11T00:27:40",
+        "reported_version": "0.9.6",
+        "source_version": "0.9.7",
+        "dist_built": "2026-12-11T09:57:32",
+        "database_schema": 25,
+        "finding": "The live process started before the 0.9.7 build. A restart loads 0.9.7 with no migration. Not restarted in this pass."
+      },
+      "regression": {
+        "typecheck": "pass",
+        "unit": { "total": 258, "pass": 257, "fail": 0, "skipped": 1, "skipped_reason": "live Carribrary contract test" },
+        "integration_reelcipe": "pass (real FCC server, real Dishweaver worker)"
+      },
+      "known_limitations": [
+        "No API version negotiation with either companion",
+        "No background push; a closed app receives nothing",
+        "Reading bridge copies progress only, no sessions, notes, goals, loans or holds",
+        "One Carribrary library per FCC profile",
+        "Android allowBackup=false; an uninstall always means a fresh setup",
+        "No automated versionCode downgrade guard",
+        "FCC OS PC image duplicates the live ISO",
+        "No off-machine copy of the Git history"
+      ],
+      "restore": "docs/ECOSYSTEM_RECOVERY.md sections 1-5"
+    },
+    {
+      "name": "Carribrary",
+      "role": "household library",
+      "version": "2.0.67-preview",
+      "git": {
+        "path": "/path/to/carribrary",
+        "repository": null,
+        "tag": null,
+        "note": "No Git repository at the root. Integrity is held by the source archive checksum."
+      },
+      "database_schema": "not verified on this machine; the live library database is not present here",
+      "integration_api": {
+        "family_command_center": "v1 (implicit; /reader-link/code, /claim, /progress, /state, /revoke)"
+      },
+      "compatible_companions": [
+        { "application": "Family Command Center", "versions": "0.9.7 (reading progress scope only)" }
+      ],
+      "android": {
+        "application_id": "com.household.homelibrary",
+        "versionCode": 20067,
+        "versionName": "2.0.67-preview",
+        "signer_sha256": "323e070c7c70edf0f36617466756c5a69a1506d1b521b74e713e18343aa4830a",
+        "signer_subject": "CN=Home Library Household App",
+        "production_ready": "key is a dedicated identity; preview and production share one application ID, so a preview replaces a production install"
+      },
+      "supported_platforms": [
+        "Windows x86-64", "Linux x86-64 (flatpak)", "Raspberry Pi ARM64 (deb)",
+        "Android", "browser/PWA"
+      ],
+      "artifacts": {
+        "location": "release/2.0.67-preview",
+        "backup_location": "carribrary/artifacts/2.0.67-preview",
+        "files": {
+          "Carribrary-Setup-2.0.67-preview.exe": "74784999b2917f9dad0104522f1156a7aaef5a290d623f854332e9a776ade5ea",
+          "Carribrary-Linux-x86_64-2.0.67-preview.flatpak": "a2d352b4bba7e0de071ad05a2529224848ef50938e1019366e2806bfb06c5e2d",
+          "Carribrary-Pi-ARM64-2.0.67-preview.deb": "817173ea4dd7d76e9523cce03cb0237b70407847d3d3b9a7fd5480d866ba28f8",
+          "Carribrary-Android-2.0.67-preview.apk": "a43fea5269e76224e37ba96485ea0f67de69b5a2d9101d49bb7418234d3dbd0a",
+          "Carribrary-Android-2.0.67-preview.aab": "102aa06a20c8726403c7b7b069b36e703a0cc8fd90751a899491aa19502c4bb4"
+        }
+      },
+      "database_backup": {
+        "file": "carribrary/artifacts/Private-Backups/Carribrary-complete-2026-10-28.carribrary-backup",
+        "bytes": 2244557,
+        "dated": "2026-10-28",
+        "integrity_check": "not verified today (encrypted; password not held by this report)",
+        "note": "Six weeks old. Take and verify a new complete backup on the library machine."
+      },
+      "regression": {
+        "unit": "not run today: no .NET runtime on this machine",
+        "last_recorded": ".tools/259-native-result.json exit 0"
+      },
+      "known_limitations": [
+        "No version control; history exists only as full folder copies",
+        "Live library data is not on this machine",
+        "Newest complete backup is dated 2026-10-28",
+        "Preview and production share one application ID"
+      ],
+      "restore": "docs/ECOSYSTEM_RECOVERY.md section 7"
+    },
+    {
+      "name": "Dishweaver",
+      "role": "personal recipe companion",
+      "repository_directory": "/path/to/user/Reelcipe",
+      "version": "0.2.13",
+      "git": {
+        "path": "/path/to/user/Reelcipe",
+        "branch": "main",
+        "head_before_baseline": null,
+        "tag": "ecosystem-baseline-2026-12-11",
+        "note": "Repository had no commits before today; the tag points at the initial baseline commit.",
+        "remote": null
+      },
+      "database_schema": "local app database; not inspected in this pass",
+      "integration_api": {
+        "family_command_center": "v1 (implicit; /api/reelcipe/pair, /state, /push, /pull, /recipes/:id/photo)"
+      },
+      "compatible_companions": [
+        { "application": "Family Command Center", "versions": "0.9.7" }
+      ],
+      "android": {
+        "application_id": "app.reelcipe.cookbook",
+        "versionCode": 58,
+        "versionName": "0.2.13",
+        "signer_sha256": "5b2032e2d087141c3eff53d8a84a4d81b45d9814197292566ef1cac596a86258",
+        "signer_subject": "CN=Android Debug",
+        "production_ready": false,
+        "finding": "Signed with a debug key held only in the local work/android-build folder, which is ignored by Git."
+      },
+      "supported_platforms": ["Android"],
+      "artifacts": {
+        "location": "releases",
+        "backup_location": "reelcipe/artifacts",
+        "files": {
+          "dishweaver-0.2.13-debug.apk": "bcc77ea523288433d5d46b3343154f99140e0e43a99ba42ff3a9b0e6a3ee8ac1"
+        }
+      },
+      "database_backup": {
+        "location": "reelcipe/artifacts/backups",
+        "note": "Local JSON backups and a test backup; the live recipe library is on the phone"
+      },
+      "regression": {
+        "unit": { "total": 231, "pass": 231, "fail": 0, "files": 29 },
+        "browser_suites": "recorded as passing in BUILD-STATUS.md for 0.2.13; not re-run today"
+      },
+      "known_limitations": [
+        "Debug-signed APK",
+        "versionCode is edited by hand, with no guard",
+        "Sync runs only while the app is open, on focus, or on reconnect",
+        "FCC cover images do not travel back to the phone",
+        "No meal editing on the phone"
+      ],
+      "restore": "docs/ECOSYSTEM_RECOVERY.md section 6"
+    }
+  ],
+  "cross_application": {
+    "databases_merged": false,
+    "mandatory_dependencies": "none; FCC, Carribrary and Dishweaver start and work alone",
+    "verified_today": [
+      "FCC 0.9.7 + real Dishweaver 0.2.13 worker: pairing, upload, conflict, Use theirs, meal plan, delete propagation",
+      "FCC database snapshot restores and serves"
+    ],
+    "not_verified_today": [
+      "Live FCC + Carribrary reading sync",
+      "Any physical Android install, upgrade or discovery run",
+      "FCC OS boot from USB",
+      "Carribrary test suite or restore",
+      "Dishweaver browser suites"
+    ]
+  },
+  "accessibility": {
+    "target": "WCAG 2.2 AA (goal, not a claim)",
+    "conformance_claimed": false,
+    "audits_present": ["targeted reading-screen contrast and focus checks", "Dishweaver browser accessibility suite", "Carribrary security/accessibility UI check"],
+    "gaps": ["no axe scan", "no screen-reader or TalkBack session", "no 200% text-scale or touch-target measurement", "no household/device/profile accessibility preferences", "no independent user test with disabilities"]
+  },
+  "connectivity": {
+    "implemented": ["local DNS-SD discovery", "optional Caddy + DuckDNS public origin"],
+    "not_implemented": ["CGNAT-safe remote access", "shared connectivity agent"],
+    "recommendation": "Direct LAN first; evaluate a WireGuard mesh (Tailscale) as the primary remote path and Cloudflare Tunnel as a browser-oriented secondary path; no custom relay until both are measured. Do not describe Cloudflare Tunnel as end-to-end encrypted."
+  },
+  "recovery_procedure": "docs/ECOSYSTEM_RECOVERY.md"
+}

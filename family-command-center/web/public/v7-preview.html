@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FCC v7 — birthday cake, five independent flames</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; font-family: system-ui, "Inter", sans-serif; background: #0f1115; color: #f2f4f8; }
+  header { padding: 18px 24px; border-bottom: 1px solid #2a2f3a; }
+  h1 { font-size: 15px; margin: 0 0 5px; letter-spacing: .02em; font-weight: 600; }
+  p { margin: 0; font-size: 12px; line-height: 1.5; color: #9aa3b2; }
+  main { display: flex; gap: 24px; padding: 24px; flex-wrap: wrap; align-items: flex-start; }
+  figure { margin: 0; }
+  figcaption { font-size: 11px; letter-spacing: .03em; text-transform: uppercase; color: #9aa3b2; margin-top: 8px; }
+  .stage { width: 380px; height: 520px; border-radius: 12px; overflow: hidden; box-shadow: 0 12px 32px #0006; }
+  .stage.dark { background: radial-gradient(circle at 50% 28%, #26222e, #131118 70%); }
+  .stage.light { background: radial-gradient(circle at 50% 28%, #fff7e8, #efe5d4 70%); }
+  canvas, .stage img { display: block; width: 380px; height: 520px; object-fit: contain; }
+  .panel { max-width: 360px; font-size: 12px; line-height: 1.6; color: #c3cad6; }
+  .panel h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: #9aa3b2; margin: 0 0 8px; }
+  .panel ul { margin: 0 0 14px; padding-left: 18px; }
+  code { font-size: 11px; color: #e7c9a0; }
+  #miss { color: #ff8a8a; font-size: 12px; white-space: pre-wrap; }
+  .ok { color: #8fe3a8; }
+</style>
+</head>
+<body>
+<header>
+  <h1>FCC v7 — birthday cake, five independent flames</h1>
+  <p>
+    <code>07_V7_CORRECTED_FINAL_ASSETS/birthday</code> · rig <code>cake_five_candle_rig.json</code> ·
+    5.4 s seamless loop · base entirely stationary · each flame anchored to its own wick
+  </p>
+</header>
+<main>
+  <figure>
+    <div class="stage dark"><canvas id="stage" width="380" height="520"></canvas></div>
+    <figcaption>Live — unlit base + five separate flames</figcaption>
+  </figure>
+  <figure>
+    <div class="stage light"><img id="reference" alt="Approved lit reference for the birthday cake"></div>
+    <figcaption>Lit reference (look only, not animated)</figcaption>
+  </figure>
+  <div class="panel">
+    <h2>Checks</h2>
+    <ul>
+      <li>Five striped wax candles visible at all times</li>
+      <li>Only flames move; the cake body and its position stay fixed</li>
+      <li>Each flame stays pinned to its wick anchor</li>
+      <li>Flames flicker out of phase, loop closes at 5.4 s</li>
+      <li>Scale 0.91–1.09, ±5° tilt, opacity 0.88–1.0</li>
+      <li>Rejects motion entirely under <code>prefers-reduced-motion</code></li>
+    </ul>
+    <h2>Status</h2>
+    <p id="miss">Loading art…</p>
+  </div>
+</main>
+<script type="module">
+const DIR = './effects/cartoon/v7/birthday/';
+const RIG = DIR + 'cake_five_candle_rig.json';
+const BASE = DIR + 'birthday_cake_five_candles_UNLIT_ACTIVE.png';
+const LIT = DIR + 'birthday_cake_five_candles_lit_REFERENCE.png';
+const TAU = Math.PI * 2;
+
+const canvas = document.getElementById('stage');
+const ctx = canvas.getContext('2d');
+const status = document.getElementById('miss');
+document.getElementById('reference').src = LIT;
+
+const image = (src) => new Promise((resolve, reject) => {
+  const img = new Image();
+  img.decoding = 'async';
+  img.onload = () => resolve(img);
+  img.onerror = () => reject(new Error(src));
+  img.src = src;
+});
+
+const say = (text, ok = false) => {
+  status.textContent = text;
+  status.classList.toggle('ok', ok);
+  console.log('[v7 cake]', text);
+};
+
+const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+function drawFlame(img, anchor, t, loop) {
+  // Each flame closes its own loop: integer cycles per 5.4 s, so the animation
+  // is seamless, while the differing multipliers and the rig's phase offsets keep
+  // the five flames from ever moving together.
+  const i = anchor.index;
+  const phase = anchor.phase_offset_seconds;
+  const scale = reduced.matches ? 1
+    : 1 + 0.09 * Math.sin(TAU * t / loop * (3 + i) + phase);
+  const tilt = reduced.matches ? 0
+    : (5 * Math.PI / 180) * Math.sin(TAU * t / loop * (4 + i) + phase * 1.7);
+  const alpha = reduced.matches ? 1
+    : 0.94 + 0.06 * Math.sin(TAU * t / loop * (2 + i) + phase * 0.6);
+
+  const [, , rectW, rectH] = anchor.preview_rect_xywh;
+  const h = rectH * scale;
+  const w = rectW * scale;
+
+  ctx.save();
+  ctx.globalAlpha = Math.max(0.88, Math.min(1, alpha));
+  // The wick is the pivot: the sprite's bottom centre sits on it, so scaling and
+  // tilting can never slide a flame off its candle.
+  ctx.translate(anchor.center_x, anchor.wick_y);
+  ctx.rotate(tilt);
+  ctx.drawImage(img, -w / 2, -h, w, h);
+  ctx.restore();
+}
+
+try {
+  const rig = await fetch(RIG).then((r) => {
+    if (!r.ok) throw new Error(`${RIG} (${r.status})`);
+    return r.json();
+  });
+  const [base, ...flames] = await Promise.all([
+    image(BASE),
+    ...rig.flames.map((f) => image(DIR + f.flame_sprite)),
+  ]);
+
+  const loop = rig.animation.duration_seconds;
+  const started = performance.now();
+  let logged = false;
+
+  const frame = (now) => {
+    const t = ((now - started) / 1000) % loop;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(base, 0, 0, canvas.width, canvas.height);
+    rig.flames.forEach((anchor, i) => drawFlame(flames[i], anchor, t, loop));
+    if (!logged) {
+      logged = true;
+      say(
+        `Ready — ${flames.length} flames, ${loop}s loop, ` +
+        `base ${base.naturalWidth}×${base.naturalHeight}, ` +
+        `rig canvas ${rig.canvas_size_px.join('×')}` +
+        (reduced.matches ? ' (reduced motion: still)' : ''),
+        true,
+      );
+    }
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+} catch (error) {
+  say(`Missing or unreadable art:\n${error.message}`);
+}
+</script>
+</body>
+</html>

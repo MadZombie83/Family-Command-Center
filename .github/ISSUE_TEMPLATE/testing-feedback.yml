@@ -1,0 +1,18 @@
+name: Testing feedback
+description: Share setup, usability or device-testing feedback.
+body:
+  - type: markdown
+    attributes:
+      value: "Use fictional records and redact screenshots. Do not post private household links or credentials."
+  - type: input
+    id: platform
+    attributes:
+      label: FCC version and device/platform
+    validations:
+      required: true
+  - type: textarea
+    id: feedback
+    attributes:
+      label: What you tried and what could improve
+    validations:
+      required: true

@@ -1,0 +1,347 @@
+{
+  "source": "art/halloween/spider_with_web.png",
+  "canvas": [
+    306,
+    437
+  ],
+  "approved_checks": [
+    "8 legs at every single frame",
+    "All 8 legs stay visible",
+    "No new drawn legs",
+    "Web silk remains attached"
+  ],
+  "duration_s": 4.0,
+  "body_center": [
+    154,
+    318
+  ],
+  "web_anchor": [
+    153,
+    0
+  ],
+  "legs": [
+    {
+      "id": "left_upper",
+      "root": [
+        123,
+        267
+      ],
+      "elbow": [
+        84,
+        229
+      ],
+      "tip": [
+        44,
+        238
+      ],
+      "phase_offset_rad": 0.0
+    },
+    {
+      "id": "left_upper_middle",
+      "root": [
+        115,
+        286
+      ],
+      "elbow": [
+        73,
+        261
+      ],
+      "tip": [
+        7,
+        291
+      ],
+      "phase_offset_rad": 0.73
+    },
+    {
+      "id": "left_lower_middle",
+      "root": [
+        110,
+        316
+      ],
+      "elbow": [
+        57,
+        331
+      ],
+      "tip": [
+        8,
+        367
+      ],
+      "phase_offset_rad": 1.46
+    },
+    {
+      "id": "left_lower",
+      "root": [
+        122,
+        347
+      ],
+      "elbow": [
+        69,
+        368
+      ],
+      "tip": [
+        42,
+        413
+      ],
+      "phase_offset_rad": 2.19
+    },
+    {
+      "id": "right_upper",
+      "root": [
+        187,
+        267
+      ],
+      "elbow": [
+        238,
+        233
+      ],
+      "tip": [
+        275,
+        241
+      ],
+      "phase_offset_rad": 2.92
+    },
+    {
+      "id": "right_upper_middle",
+      "root": [
+        193,
+        285
+      ],
+      "elbow": [
+        257,
+        262
+      ],
+      "tip": [
+        297,
+        292
+      ],
+      "phase_offset_rad": 3.65
+    },
+    {
+      "id": "right_lower_middle",
+      "root": [
+        195,
+        321
+      ],
+      "elbow": [
+        252,
+        329
+      ],
+      "tip": [
+        297,
+        368
+      ],
+      "phase_offset_rad": 4.38
+    },
+    {
+      "id": "right_lower",
+      "root": [
+        184,
+        350
+      ],
+      "elbow": [
+        251,
+        372
+      ],
+      "tip": [
+        270,
+        416
+      ],
+      "phase_offset_rad": 5.11
+    }
+  ],
+  "separated_parts": [
+    {
+      "part": "web_with_thread",
+      "file": "separated_parts/spider/web_with_thread.png",
+      "source_bbox": [
+        0,
+        0,
+        306,
+        268
+      ],
+      "canvas_wh": [
+        306,
+        437
+      ],
+      "registration_offset_px": [
+        0,
+        0
+      ],
+      "status": "source_exact_pixel_cutout"
+    },
+    {
+      "part": "torso_and_face",
+      "file": "separated_parts/spider/torso_and_face.png",
+      "source_bbox": [
+        75,
+        245,
+        234,
+        394
+      ],
+      "canvas_wh": [
+        306,
+        437
+      ],
+      "registration_offset_px": [
+        75,
+        245
+      ],
+      "status": "source_exact_pixel_cutout"
+    },
+    {
+      "part": "leg_left_upper",
+      "file": "separated_parts/spider/leg_left_upper.png",
+      "source_bbox": [
+        34,
+        214,
+        149,
+        266
+      ],
+      "canvas_wh": [
+        306,
+        437
+      ],
+      "registration_offset_px": [
+        34,
+        214
+      ],
+      "status": "source_exact_pixel_cutout"
+    },
+    {
+      "part": "leg_left_upper_middle",
+      "file": "separated_parts/spider/leg_left_upper_middle.png",
+      "source_bbox": [
+        0,
+        237,
+        109,
+        322
+      ],
+      "canvas_wh": [
+        306,
+        437
+      ],
+      "registration_offset_px": [
+        0,
+        237
+      ],
+      "status": "source_exact_pixel_cutout"
+    },
+    {
+      "part": "leg_left_lower_middle",
+      "file": "separated_parts/spider/leg_left_lower_middle.png",
+      "source_bbox": [
+        0,
+        285,
+        84,
+        377
+      ],
+      "canvas_wh": [
+        306,
+        437
+      ],
+      "registration_offset_px": [
+        0,
+        285
+      ],
+      "status": "source_exact_pixel_cutout"
+    },
+    {
+      "part": "leg_left_lower",
+      "file": "separated_parts/spider/leg_left_lower.png",
+      "source_bbox": [
+        26,
+        331,
+        156,
+        422
+      ],
+      "canvas_wh": [
+        306,
+        437
+      ],
+      "registration_offset_px": [
+        26,
+        331
+      ],
+      "status": "source_exact_pixel_cutout"
+    },
+    {
+      "part": "leg_right_upper",
+      "file": "separated_parts/spider/leg_right_upper.png",
+      "source_bbox": [
+        159,
+        214,
+        306,
+        269
+      ],
+      "canvas_wh": [
+        306,
+        437
+      ],
+      "registration_offset_px": [
+        159,
+        214
+      ],
+      "status": "source_exact_pixel_cutout"
+    },
+    {
+      "part": "leg_right_upper_middle",
+      "file": "separated_parts/spider/leg_right_upper_middle.png",
+      "source_bbox": [
+        203,
+        239,
+        306,
+        324
+      ],
+      "canvas_wh": [
+        306,
+        437
+      ],
+      "registration_offset_px": [
+        203,
+        239
+      ],
+      "status": "source_exact_pixel_cutout"
+    },
+    {
+      "part": "leg_right_lower_middle",
+      "file": "separated_parts/spider/leg_right_lower_middle.png",
+      "source_bbox": [
+        224,
+        290,
+        306,
+        395
+      ],
+      "canvas_wh": [
+        306,
+        437
+      ],
+      "registration_offset_px": [
+        224,
+        290
+      ],
+      "status": "source_exact_pixel_cutout"
+    },
+    {
+      "part": "leg_right_lower",
+      "file": "separated_parts/spider/leg_right_lower.png",
+      "source_bbox": [
+        150,
+        334,
+        289,
+        430
+      ],
+      "canvas_wh": [
+        306,
+        437
+      ],
+      "registration_offset_px": [
+        150,
+        334
+      ],
+      "status": "source_exact_pixel_cutout"
+    }
+  ],
+  "warnings": [
+    "Cutouts contain source-visible pixels only. Hidden segments require painted underlays for large-range rigging; use limited range without new underpainting."
+  ]
+}

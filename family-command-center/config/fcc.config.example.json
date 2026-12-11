@@ -1,0 +1,23 @@
+{
+  "$comment": "Copy to config/fcc.config.json to override defaults. This file is git-ignored. Environment variables FCC_* win over this file.",
+  "host": "0.0.0.0",
+  "lanAccess": true,
+  "port": 8123,
+  "dataDir": "./data",
+  "backupDir": "./data/backups",
+  "sessionDays": 30,
+  "logLevel": "info",
+  "allowedOrigins": [],
+  "trustProxy": false,
+  "publicUrl": "http://localhost:8123",
+  "httpsDomain": null,
+  "httpsEmail": null,
+  "httpsPort": 8443,
+  "httpPort": 8080,
+  "caddyBinary": null,
+  "googleClientId": null,
+  "googleClientSecret": null,
+  "microsoftClientId": null,
+  "microsoftClientSecret": null,
+  "microsoftTenant": "common"
+}

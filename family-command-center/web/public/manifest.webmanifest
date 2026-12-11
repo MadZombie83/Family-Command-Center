@@ -1,0 +1,23 @@
+{
+  "name": "Family Command Center",
+  "short_name": "Family HQ",
+  "description": "One family. One organized household. Every screen.",
+  "start_url": "./?source=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#08122a",
+  "theme_color": "#08122a",
+  "categories": ["productivity", "lifestyle"],
+  "icons": [
+    { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "./icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Dashboard", "url": "./?view=dashboard" },
+    { "name": "Calendar", "url": "./calendar?view=calendar" },
+    { "name": "Chores", "url": "./chores?view=chores" },
+    { "name": "Groceries", "url": "./groceries?view=groceries" }
+  ]
+}

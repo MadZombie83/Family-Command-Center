@@ -1,0 +1,111 @@
+{
+  "source": "fireworks_user/source_sheet.webp",
+  "source_sha256": "ed9e3d562a728e7e77a7866b738e51495ca5e2f9d9c84da25889745752d6ad4b",
+  "sheet_px": [
+    1448,
+    1086
+  ],
+  "extraction": "direct RGBA crops from source_sheet.webp at each source_bbox_xyxy expanded by 2 px; the 2 px border is transparent and no pixel inside the source rectangle is repainted",
+  "sprites": [
+    {
+      "name": "rocket_red",
+      "file": "rocket_red.png",
+      "source_bbox_xyxy": [
+        234,
+        35,
+        422,
+        519
+      ],
+      "size": [
+        192,
+        488
+      ],
+      "sha256": "c9b8150b839b34ae4fdf5b907a5067e9cf79e7d0ce473b1719d5bd7533624b00",
+      "bytes": 136192
+    },
+    {
+      "name": "rocket_blue",
+      "file": "rocket_blue.png",
+      "source_bbox_xyxy": [
+        621,
+        32,
+        813,
+        511
+      ],
+      "size": [
+        196,
+        483
+      ],
+      "sha256": "983c645f417b699461f3c69f437e3aab451850fd22cedb3b113f60fab06575da",
+      "bytes": 140967
+    },
+    {
+      "name": "rocket_purple",
+      "file": "rocket_purple.png",
+      "source_bbox_xyxy": [
+        1018,
+        38,
+        1206,
+        513
+      ],
+      "size": [
+        192,
+        479
+      ],
+      "sha256": "b5654ad981674679affe6f0155c234a6c1369b7634ec2037ff03c0b5fee1c2f9",
+      "bytes": 138636
+    },
+    {
+      "name": "burst_blue",
+      "file": "burst_blue.png",
+      "source_bbox_xyxy": [
+        27,
+        590,
+        430,
+        1030
+      ],
+      "size": [
+        407,
+        444
+      ],
+      "sha256": "89c71f61d11a70852fdc1b8cd2cf192f0632f0e9f8bf1bfb97560956dafb588f",
+      "bytes": 243638
+    },
+    {
+      "name": "burst_pink",
+      "file": "burst_pink.png",
+      "source_bbox_xyxy": [
+        467,
+        572,
+        932,
+        1030
+      ],
+      "size": [
+        469,
+        462
+      ],
+      "sha256": "0648f3174b8ab9dda0c5b39d45d3fb6f4d7476057d0964053020ee999ac169b6",
+      "bytes": 355795
+    },
+    {
+      "name": "burst_gold",
+      "file": "burst_gold.png",
+      "source_bbox_xyxy": [
+        966,
+        570,
+        1422,
+        1030
+      ],
+      "size": [
+        460,
+        464
+      ],
+      "sha256": "5478dad1917da3d68dbdbf26fb762e9952ef47a9f27f6bf35ff23631a32e521e",
+      "bytes": 291872
+    }
+  ],
+  "source_original": ".cloud-attachments/ed9e3d562a728e7e77a7866b738e51495ca5e2f9d9c84da25889745752d6ad4b.webp",
+  "runtime_note": "source_sheet.webp is provenance only; the runtime draws the six individual PNGs, never the sheet",
+  "source_manifest_relative": "source_sheet.webp",
+  "source_note": "source is the 1448x1086 copy attached in this chat; crops are exact against that copy, not necessarily against an unshared original"
+}

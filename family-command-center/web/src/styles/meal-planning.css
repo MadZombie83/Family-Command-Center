@@ -1,0 +1,18 @@
+.meal-fields { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 14px; }
+.meal-fields:disabled { opacity: .8; }
+.meal-snapshot { margin-top: 20px; overflow-wrap: anywhere; }
+.meal-snapshot li { margin-bottom: 8px; }
+.ingredient-review { display: grid; gap: 12px; }
+.ingredient-review__row { padding: 12px; border: 1px solid var(--line); border-radius: 12px; display: grid; gap: 8px; }
+.ingredient-review__row p { margin: 0; }
+.ingredient-review__inputs { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.meal-plan-entry { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.meal-plan-entry__open.btn { display: block; flex: 1; min-width: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; padding: 7px; }
+.meal-plan-entry__open small { display: block; margin-top: 4px; color: var(--muted); line-height: 1.4; }
+.meal-plan-day { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 8px; padding: 8px 4px; align-items: start; }
+.meal-plan-day__date { font-size: 12px; padding-top: 8px; font-weight: 650; color: var(--muted); }
+.meal-plan-day__date small { display: block; margin-top: 3px; font-weight: 400; }
+@media (max-width: 480px) {
+  .ingredient-review__inputs { grid-template-columns: 1fr 1fr; }
+  .ingredient-review__inputs > :first-child { grid-column: 1 / -1; }
+}

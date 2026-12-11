@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FCC v4 rigging checkpoint 1 — spider, bats, elves</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0d1117; color: #e6edf3; font: 14px/1.45 system-ui, sans-serif; }
+  header { padding: 18px 22px 6px; }
+  h1 { font-size: 19px; margin: 0 0 4px; }
+  p.lead { margin: 0 0 10px; color: #9aa7b4; max-width: 900px; }
+  .controls { display: flex; gap: 16px; align-items: center; padding: 0 22px 12px; flex-wrap: wrap; }
+  .controls label { display: flex; gap: 6px; align-items: center; color: #9aa7b4; }
+  .controls button { background: #1f6feb; border: 0; border-radius: 6px; color: #fff; cursor: pointer; font: inherit; padding: 5px 12px; }
+  .controls button:hover { background: #388bfd; }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; padding: 0 22px 8px; }
+  section { background: #151b23; border: 1px solid #232c37; border-radius: 10px; padding: 12px 14px; }
+  section h2 { font-size: 15px; margin: 0 0 2px; }
+  .path { font: 12px/1.4 ui-monospace, monospace; color: #7ee787; word-break: break-all; }
+  .hash { font: 11px/1.4 ui-monospace, monospace; color: #8b949e; word-break: break-all; }
+  canvas { width: 100%; height: auto; background: repeating-conic-gradient(#1b2430 0% 25%, #141b23 0% 50%) 50% / 22px 22px; border-radius: 8px; margin: 8px 0; }
+  .maps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .maps figure { margin: 0; }
+  .maps img { width: 100%; border-radius: 6px; background: #0d1117; }
+  .maps figcaption { font-size: 11px; color: #8b949e; }
+  .note { font-size: 12px; color: #d29922; margin-top: 8px; }
+  pre { margin: 0 22px 16px; background: #151b23; border: 1px solid #232c37; border-radius: 10px; padding: 12px 14px; font: 12px/1.5 ui-monospace, monospace; white-space: pre-wrap; color: #c9d1d9; }
+  #angle-dump { white-space: pre; overflow-x: auto; color: #7ee787; }
+</style>
+</head>
+<body>
+<header>
+  <h1>v4 rigging checkpoint 1 — 8-leg spider, 3 independent bats, 2 independent elves</h1>
+  <p class="lead">Rendered live from <code>separated_parts/</code> and <code>rigs/*.json</code> of FCC_Cartoon_Animation_Ready_v4_for_Freebuff. Every figure is its own entity; the spider's eight legs rotate about the joint roots recorded in <code>rigs/spider.json</code>, each on its own phase, with the web and torso held still. Source pixels are never redrawn, filtered or restyled. One clock drives one loop and one report.</p>
+</header>
+<div class="controls">
+  <label><input type="checkbox" id="wire"> show rig wireframe</label>
+  <label><input type="checkbox" id="pause"> pause</label>
+  <label>speed <input type="range" id="speed" min="0.25" max="1.75" step="0.05" value="1"></label>
+  <button id="dump" type="button">dump leg angles: t = 1.0 s vs 1.5 s</button>
+  <span class="hash" id="clock">—</span>
+</div>
+<main>
+  <section>
+    <h2>Spider and web</h2>
+    <div class="path">art/halloween/spider_with_web.png (8 legs, corrected from 10)</div>
+    <div class="hash" id="hash-spider">sha256 …</div>
+    <canvas id="spider" width="612" height="874"></canvas>
+    <div class="maps" id="maps-spider"></div>
+    <div class="note" id="note-spider">Legs articulate about their root; the silk never detaches.</div>
+  </section>
+  <section>
+    <h2>Three bats, three paths</h2>
+    <div class="path">art/halloween/bat_flock_NEW_CARTOON.png + separated_parts/bats/bats_0{1,2,3}.png</div>
+    <div class="hash" id="hash-bats">sha256 …</div>
+    <canvas id="bats" width="612" height="420"></canvas>
+    <div class="maps" id="maps-bats"></div>
+    <div class="note">Each bat keeps its own wingbeat phase, speed, depth and bank. Wings are whole-bat pixels: the fold is a squash about the body, not a rebuilt wing.</div>
+  </section>
+  <section>
+    <h2>Two elves, two dances</h2>
+    <div class="path">art/christmas/elves_NEW_CARTOON.png + separated_parts/elves/elves_0{1,2}.png</div>
+    <div class="hash" id="hash-elves">sha256 …</div>
+    <canvas id="elves" width="612" height="484"></canvas>
+    <div class="maps" id="maps-elves"></div>
+    <div class="note">Each elf bounces and leans on its own clock, offset by a quarter cycle. Limbs are one flattened drawing, so arms and knees do not articulate.</div>
+  </section>
+</main>
+<pre id="report">loading…</pre>
+<pre id="angle-dump">press the dump button to print the eight leg angles at two times</pre>
+
+<script type="module">
+import { BASE, load, loadJson, setHash, addMap, createLoop, createReport, installErrorReport } from './preview-core.js';
+
+const stage = { wireframe: false, paused: false, speed: 1, freezeT: 0 };
+const clockEl = document.getElementById('clock');
+const reportEl = document.getElementById('report');
+const dumpEl = document.getElementById('angle-dump');
+
+const report = { spider: null, bats: null, elves: null, missing: [] };
+let lastLegAngles = [];
+const loop = createLoop({ stage, clockEl, sceneWord: 'rigs' });
+/* Source pixels per part, counted once at load: an empty part would show up here. */
+function opaquePixels(img) {
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth; c.height = img.naturalHeight;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.drawImage(img, 0, 0);
+  const d = x.getImageData(0, 0, c.width, c.height).data;
+  let on = 0;
+  for (let i = 3; i < d.length; i += 4) if (d[i] > 20) on += 1;
+  return on;
+}
+
+/* ------------------------------- spider -------------------------------- */
+/* The one definition of leg motion: the renderer and the probes both call it. */
+function spiderLegAngleRad(id, phase, index, t) {
+  const side = id.startsWith('right') ? -1 : 1;
+  const group = index % 2 === 0 ? 0 : Math.PI;
+  const lift = Math.max(0, Math.sin(t * 3.1 + phase + group));
+  return Math.sin(t * 1.7 + phase) * 0.075 + lift * 0.05 * side;
+}
+
+async function startSpider() {
+  const rig = await loadJson(BASE + 'rigs/spider.json');
+  const manifest = await loadJson(BASE + 'rigs/parts_manifest.json');
+  const rigLegs = new Map(rig.legs.map((l) => [l.id, l]));
+  const legMeta = manifest.spider.filter((p) => p.part.startsWith('leg_'));
+  const torsoMeta = manifest.spider.find((p) => p.part === 'torso_and_face');
+  const [web, torso, ...legImages] = await Promise.all([
+    load(BASE + 'parts/web_with_thread.png'),
+    load(BASE + 'parts/torso_and_face.png'),
+    ...legMeta.map((p) => load(BASE + p.file.replace('separated_parts/spider/', 'parts/'))),
+  ]);
+  const legs = legMeta.map((meta, index) => {
+    // parts_manifest names legs 'leg_left_upper'; the rig uses 'left_upper'.
+    const rigLeg = rigLegs.get(meta.part.replace(/^leg_/, ''));
+    return {
+      id: meta.part,
+      img: legImages[index],
+      reg: meta.registration_offset_px,
+      root: rigLeg ? rigLeg.root : [rig.canvas[0] / 2, rig.canvas[1] / 2],
+      tip: rigLeg ? rigLeg.tip : [rig.canvas[0] / 2, rig.canvas[1] / 2],
+      phase: rigLeg ? rigLeg.phase_offset_rad : 0,
+      srcPixels: opaquePixels(legImages[index]),
+    };
+  });
+  setHash('hash-spider', 'art/spider_with_web.png');
+  addMap('maps-spider', 'guides/spider_JOINT_MAP.png', 'joint map');
+  addMap('maps-spider', 'parts/torso_and_face.png', 'torso + face');
+  addMap('maps-spider', 'parts/web_with_thread.png', 'web + silk');
+
+  const canvas = document.getElementById('spider');
+  const ctx = canvas.getContext('2d');
+  const scale = canvas.width / rig.canvas[0];
+  const body = rig.body_center;
+
+  function frame(t) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    ctx.save();
+    ctx.translate(body[0], body[1] + Math.sin(t * 1.3) * 4);
+    ctx.rotate(Math.sin(t * 0.9) * 0.052);
+    ctx.translate(-body[0], -body[1]);
+    ctx.drawImage(web, 0, 0);
+
+    lastLegAngles = legs.map((leg, index) => {
+      const rad = spiderLegAngleRad(leg.id, leg.phase, index, t);
+      const dx = leg.tip[0] - leg.root[0];
+      const dy = leg.tip[1] - leg.root[1];
+      ctx.save();
+      ctx.translate(leg.root[0], leg.root[1]);
+      ctx.rotate(rad);
+      ctx.translate(-leg.root[0], -leg.root[1]);
+      ctx.drawImage(leg.img, leg.reg[0], leg.reg[1]);
+      ctx.restore();
+      return {
+        id: leg.id,
+        phaseDeg: +(leg.phase * 180 / Math.PI).toFixed(2),
+        angleDeg: +(rad * 180 / Math.PI).toFixed(3),
+        tipX: +(leg.root[0] + dx * Math.cos(rad) - dy * Math.sin(rad)).toFixed(1),
+        tipY: +(leg.root[1] + dx * Math.sin(rad) + dy * Math.cos(rad)).toFixed(1),
+      };
+    });
+
+    ctx.drawImage(torso, torsoMeta.registration_offset_px[0], torsoMeta.registration_offset_px[1]);
+    if (stage.wireframe) {
+      ctx.lineWidth = 1.2;
+      for (const leg of rig.legs) {
+        ctx.strokeStyle = 'rgba(88,166,255,0.9)';
+        ctx.beginPath();
+        ctx.moveTo(leg.root[0], leg.root[1]);
+        ctx.lineTo(leg.elbow[0], leg.elbow[1]);
+        ctx.lineTo(leg.tip[0], leg.tip[1]);
+        ctx.stroke();
+        ctx.fillStyle = '#7ee787';
+        for (const p of [leg.root, leg.elbow, leg.tip]) { ctx.beginPath(); ctx.arc(p[0], p[1], 3, 0, Math.PI * 2); ctx.fill(); }
+      }
+      ctx.fillStyle = '#f778ba';
+      ctx.beginPath(); ctx.arc(rig.web_anchor[0], rig.web_anchor[1], 4, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+  report.spider = {
+    legParts: legs.length,
+    chains: rig.legs.length,
+    legs: legs.map((l) => ({ id: l.id, phaseDeg: +(l.phase * 180 / Math.PI).toFixed(2), srcPixels: l.srcPixels })),
+  };
+  return frame;
+}
+
+/* -------------------------------- bats --------------------------------- */
+async function startBats() {
+  const rig = await loadJson(BASE + 'rigs/bats.json');
+  const manifest = await loadJson(BASE + 'rigs/parts_manifest.json');
+  const sprites = await Promise.all(manifest.bats.map((p) => load(BASE + p.file.replace('separated_parts/bats/', 'parts/'))));
+  setHash('hash-bats', 'art/bat_flock_NEW_CARTOON.png');
+  addMap('maps-bats', 'guides/bats_JOINT_MAP.png', 'joint map');
+  manifest.bats.forEach((p) => addMap('maps-bats', p.file.replace('separated_parts/bats/', 'parts/'), p.part));
+  const canvas = document.getElementById('bats');
+  const ctx = canvas.getContext('2d');
+  const scale = canvas.width / rig.canvas[0];
+
+  function frame(t) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    manifest.bats.forEach((meta, index) => {
+      const character = rig.characters[index];
+      const [bx, by] = character.body;
+      const speed = 0.42 + index * 0.17;
+      const px = bx + Math.sin(t * speed + character.phase_offset_rad) * (70 + index * 22);
+      const py = by + Math.cos(t * speed * 0.8 + character.phase_offset_rad) * (26 + index * 10);
+      const flap = Math.sin(t * (6.6 - index * 0.7) + character.phase_offset_rad);
+      const bank = Math.sin(t * 0.7 + index) * 0.11;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(bank);
+      ctx.scale(1 - flap * 0.06, 1 - flap * 0.16);
+      ctx.translate(-bx, -by);
+      ctx.drawImage(sprites[index], meta.registration_offset_px[0], meta.registration_offset_px[1]);
+      ctx.restore();
+      if (stage.wireframe) {
+        ctx.strokeStyle = 'rgba(88,166,255,0.9)'; ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(character.left_wingtip[0], character.left_wingtip[1]);
+        ctx.lineTo(character.left_wing_root[0], character.left_wing_root[1]);
+        ctx.lineTo(character.body[0], character.body[1]);
+        ctx.lineTo(character.right_wing_root[0], character.right_wing_root[1]);
+        ctx.lineTo(character.right_wingtip[0], character.right_wingtip[1]);
+        ctx.stroke();
+      }
+    });
+  }
+  report.bats = { sprites: sprites.length, phases: rig.characters.map((c) => c.phase_offset_rad) };
+  return frame;
+}
+
+/* -------------------------------- elves -------------------------------- */
+async function startElves() {
+  const rig = await loadJson(BASE + 'rigs/elves.json');
+  const manifest = await loadJson(BASE + 'rigs/parts_manifest.json');
+  const sprites = await Promise.all(manifest.elves.map((p) => load(BASE + p.file.replace('separated_parts/elves/', 'parts/'))));
+  setHash('hash-elves', 'art/elves_NEW_CARTOON.png');
+  addMap('maps-elves', 'guides/elves_JOINT_MAP.png', 'joint map');
+  manifest.elves.forEach((p) => addMap('maps-elves', p.file.replace('separated_parts/elves/', 'parts/'), p.part));
+  const canvas = document.getElementById('elves');
+  const ctx = canvas.getContext('2d');
+  const scale = canvas.width / rig.canvas[0];
+
+  function frame(t) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    manifest.elves.forEach((meta, index) => {
+      const character = rig.characters[index];
+      const phase = character.phase_offset_rad + t * (2.0 + index * 0.55);
+      const hop = Math.abs(Math.sin(phase));
+      const lean = Math.sin(phase * 0.5) * 0.05;
+      const foot = character.left_foot;
+      ctx.save();
+      ctx.translate(foot[0], foot[1]);
+      ctx.rotate(lean);
+      ctx.scale(1.03 - hop * 0.02, 0.985 + hop * 0.035);
+      ctx.translate(-foot[0], -foot[1] - hop * 6);
+      ctx.drawImage(sprites[index], meta.registration_offset_px[0], meta.registration_offset_px[1]);
+      ctx.restore();
+      if (stage.wireframe) {
+        ctx.strokeStyle = 'rgba(88,166,255,0.9)'; ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(character.left_hand[0], character.left_hand[1]);
+        ctx.lineTo(character.head[0], character.head[1]);
+        ctx.lineTo(character.right_hand[0], character.right_hand[1]);
+        ctx.moveTo(character.left_foot[0], character.left_foot[1]);
+        ctx.lineTo(character.right_foot[0], character.right_foot[1]);
+        ctx.stroke();
+      }
+    });
+  }
+  report.elves = { sprites: sprites.length, phases: rig.characters.map((c) => c.phase_offset_rad) };
+  return frame;
+}
+
+/* The single report: one builder, printed once, plus the probe hooks. */
+function buildReport() {
+  const s = report.spider;
+  const legs = s ? s.legs : [];
+  return [
+    s ? 'spider: ' + s.legParts + ' leg parts, ' + s.chains + ' control chains from rigs/spider.json' : 'spider: not loaded',
+    legs.length ? 'spider legs, own rig phase and source pixels: ' + legs.map((l) => l.id.replace('leg_', '') + ' ' + l.phaseDeg + '° ' + l.srcPixels + 'px').join(' · ') : '',
+    legs.length ? 'spider angles are printed per leg by the dump button (t = 1.0 s vs 1.5 s).' : '',
+    report.bats ? 'bats: ' + report.bats.sprites + ' separate sprites, phases ' + JSON.stringify(report.bats.phases) : 'bats: not loaded',
+    report.elves ? 'elves: ' + report.elves.sprites + ' separate sprites, phases ' + JSON.stringify(report.elves.phases) : 'elves: not loaded',
+    report.missing.length ? 'MISSING: ' + report.missing.join('; ') : 'MISSING: none',
+  ];
+}
+
+const reportView = createReport(reportEl, buildReport);
+
+function angleTable(snapshot) {
+  const head = 'leg'.padEnd(24) + 'phase°'.padStart(9) + 'angle°'.padStart(10) + '   tip (x, y)';
+  const rows = snapshot.legs.map((l) => l.id.padEnd(24) + l.phaseDeg.toFixed(2).padStart(9) + l.angleDeg.toFixed(3).padStart(10) + '   ' + l.tipX + ', ' + l.tipY);
+  return 't = ' + snapshot.t.toFixed(3) + ' s\n' + head + '\n' + '-'.repeat(head.length) + '\n' + rows.join('\n');
+}
+
+function dumpAngles() {
+  const a = window.__legAngles(1.0);
+  const b = window.__legAngles(1.5);
+  const deltas = a.legs.map((leg, i) => +(b.legs[i].angleDeg - leg.angleDeg).toFixed(3));
+  const distinct = new Set(deltas.map((d) => d.toFixed(2)));
+  dumpEl.textContent = [
+    angleTable(a), '', angleTable(b), '',
+    'change over the 0.5 s between the two tables:',
+    a.legs.map((leg, i) => leg.id.replace('leg_', '') + ' ' + (deltas[i] >= 0 ? '+' : '') + deltas[i] + '°').join('   '),
+    'distinct per-leg changes: ' + distinct.size + '/8',
+  ].join('\n');
+  return { a, b, deltas, distinctChanges: distinct.size };
+}
+
+window.__legAngles = (seconds) => {
+  if (typeof seconds === 'number') loop.drawAt(seconds);
+  return { t: loop.t, legs: lastLegAngles.map((leg) => ({ ...leg })) };
+};
+window.__rigReport = () => ({
+  t: loop.t,
+  spider: report.spider,
+  bats: report.bats,
+  elves: report.elves,
+  legAngles: lastLegAngles,
+  missing: report.missing,
+});
+window.__dumpAngles = dumpAngles;
+window.__tickAt = (seconds) => { loop.drawAt(seconds); return lastLegAngles.map((leg) => leg.angleDeg); };
+
+installErrorReport(reportEl);
+
+async function boot() {
+  for (const [name, starter] of [['spider', startSpider], ['bats', startBats], ['elves', startElves]]) {
+    reportEl.textContent = 'loading ' + name + '…';
+    try { loop.add(await starter()); }
+    catch (e) { report.missing.push(name + ': ' + (e && e.message ? e.message : String(e))); }
+  }
+  loop.tick(performance.now());
+  reportView.render();
+  loop.start();
+}
+
+document.getElementById('wire').addEventListener('change', (e) => { stage.wireframe = e.target.checked; });
+document.getElementById('pause').addEventListener('change', (e) => loop.setPaused(e.target.checked));
+document.getElementById('speed').addEventListener('input', (e) => loop.setSpeed(Number(e.target.value)));
+document.getElementById('dump').addEventListener('click', () => { dumpAngles(); });
+
+boot().catch((e) => { reportEl.textContent = 'FAILED: ' + (e && e.stack ? e.stack : e); });
+</script>
+</body>
+</html>

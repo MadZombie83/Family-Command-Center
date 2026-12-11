@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="FccScene" extends="Scene">
+ <interface><field id="exitRequested" type="boolean" value="false"/></interface>
+ <script type="text/brightscript" uri="pkg:/source/Utils.brs"/>
+ <script type="text/brightscript" uri="pkg:/components/FccScene.brs"/>
+ <children>
+  <Rectangle id="background" width="1280" height="720" color="0x202832ff"/>
+  <Label id="title" translation="[60,38]" width="1160" height="58" text="Family Command Center" font="font:LargeBoldSystemFont"/>
+  <Label id="status" translation="[60,100]" width="1160" height="82" wrap="true" font="font:SmallSystemFont"/>
+  <LabelList id="list" translation="[60,200]" itemSize="[1120,60]" numRows="7" wrapDividerHeight="0"/>
+  <Poster id="qr" translation="[900,220]" width="280" height="280" loadDisplayMode="scaleToFit" visible="false"/>
+  <Label id="footer" translation="[60,657]" width="1160" height="40" text="OK selects · Back returns · Options switches profile/server" font="font:SmallSystemFont"/>
+  <Timer id="timer" repeat="true" duration="4"/>
+ </children>
+</component>

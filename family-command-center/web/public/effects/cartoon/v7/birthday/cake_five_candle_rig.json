@@ -1,0 +1,108 @@
+{
+  "name": "birthday_cake_five_candles",
+  "status": "cartoon_components_ready_for_flicker",
+  "base": "birthday_cake_five_candles_UNLIT_ACTIVE.png",
+  "lit_reference": "birthday_cake_five_candles_lit_REFERENCE.png",
+  "canvas_size_px": [
+    380,
+    520
+  ],
+  "flames": [
+    {
+      "index": 1,
+      "candle_color": "red",
+      "center_x": 97,
+      "wick_y": 118,
+      "flame_sprite": "flame_01_red_TRANSPARENT.png",
+      "preview_rect_xywh": [
+        73,
+        50,
+        48,
+        76
+      ],
+      "phase_offset_seconds": 0.43
+    },
+    {
+      "index": 2,
+      "candle_color": "yellow",
+      "center_x": 145,
+      "wick_y": 101,
+      "flame_sprite": "flame_02_yellow_TRANSPARENT.png",
+      "preview_rect_xywh": [
+        120,
+        29,
+        50,
+        80
+      ],
+      "phase_offset_seconds": 0.86
+    },
+    {
+      "index": 3,
+      "candle_color": "green",
+      "center_x": 198,
+      "wick_y": 91,
+      "flame_sprite": "flame_03_green_TRANSPARENT.png",
+      "preview_rect_xywh": [
+        170,
+        5,
+        56,
+        94
+      ],
+      "phase_offset_seconds": 1.29
+    },
+    {
+      "index": 4,
+      "candle_color": "blue",
+      "center_x": 248,
+      "wick_y": 103,
+      "flame_sprite": "flame_04_blue_TRANSPARENT.png",
+      "preview_rect_xywh": [
+        223,
+        31,
+        50,
+        80
+      ],
+      "phase_offset_seconds": 1.72
+    },
+    {
+      "index": 5,
+      "candle_color": "purple",
+      "center_x": 295,
+      "wick_y": 124,
+      "flame_sprite": "flame_05_purple_TRANSPARENT.png",
+      "preview_rect_xywh": [
+        272,
+        57,
+        47,
+        75
+      ],
+      "phase_offset_seconds": 2.15
+    }
+  ],
+  "animation": {
+    "duration_seconds": 5.4,
+    "loop": true,
+    "each_flame_independent": true,
+    "scale_range": [
+      0.91,
+      1.09
+    ],
+    "rotation_degrees": [
+      -5,
+      5
+    ],
+    "opacity_range": [
+      0.88,
+      1.0
+    ],
+    "keep_base_stationary": true,
+    "preserve_candle_bodies": true,
+    "ease": "smooth sinusoidal plus deterministic bounded noise"
+  },
+  "QA": [
+    "Five visible striped wax candles at all times",
+    "Only flames move; candle wax stays fixed",
+    "Flames must remain anchored to corresponding wick",
+    "No transparent holes through cake or missing sprinkles"
+  ]
+}

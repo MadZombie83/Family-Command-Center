@@ -1,0 +1,15 @@
+.connection-panel { display: grid; gap: 16px; padding: 14px; }
+.connection-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 10px; }
+.connection-choice { display: grid; gap: 6px; padding: 14px; min-width: 0; text-align: left; color: var(--text); background: var(--surface-1); border: 1px solid var(--line); border-radius: 12px; cursor: pointer; overflow-wrap: anywhere; }
+.connection-choice span { font-variant-numeric: tabular-nums; }
+.connection-choice small { color: var(--muted); line-height: 1.5; }
+.connection-choice--selected { border-color: var(--teal); box-shadow: inset 0 0 0 1px var(--teal); }
+.connection-choice:disabled { cursor: default; opacity: .6; }
+.connection-choice:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.connection-share { display: grid; grid-template-columns: minmax(0, 264px) minmax(0, 1fr); gap: 20px; align-items: center; }
+@media (max-width: 640px) { .connection-share { grid-template-columns: minmax(0, 1fr); } .connection-share > .invitation-qr { justify-self: center; } }
+
+/* Settings → Devices → Reelcipe: paired phones. */
+.app-link-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.app-link { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-1); }
+.app-link p { margin: 4px 0 0; }

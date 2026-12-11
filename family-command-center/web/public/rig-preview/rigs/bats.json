@@ -1,0 +1,144 @@
+{
+  "source": "art/halloween/bat_flock_NEW_CARTOON.png",
+  "canvas": [
+    439,
+    352
+  ],
+  "duration_s": 2.2,
+  "characters": [
+    {
+      "id": "bat_large",
+      "body": [
+        245,
+        114
+      ],
+      "left_wingtip": [
+        6,
+        102
+      ],
+      "right_wingtip": [
+        432,
+        141
+      ],
+      "left_wing_root": [
+        190,
+        98
+      ],
+      "right_wing_root": [
+        308,
+        98
+      ],
+      "phase_offset_rad": 0
+    },
+    {
+      "id": "bat_small_left",
+      "body": [
+        151,
+        293
+      ],
+      "left_wingtip": [
+        8,
+        257
+      ],
+      "right_wingtip": [
+        240,
+        341
+      ],
+      "left_wing_root": [
+        122,
+        297
+      ],
+      "right_wing_root": [
+        181,
+        301
+      ],
+      "phase_offset_rad": 1.5
+    },
+    {
+      "id": "bat_small_right",
+      "body": [
+        316,
+        241
+      ],
+      "left_wingtip": [
+        197,
+        214
+      ],
+      "right_wingtip": [
+        426,
+        262
+      ],
+      "left_wing_root": [
+        282,
+        238
+      ],
+      "right_wing_root": [
+        352,
+        239
+      ],
+      "phase_offset_rad": 3.0
+    }
+  ],
+  "separated_parts": [
+    {
+      "part": "bats_01",
+      "file": "separated_parts/bats/bats_01.png",
+      "source_bbox": [
+        0,
+        0,
+        439,
+        186
+      ],
+      "canvas_wh": [
+        439,
+        352
+      ],
+      "registration_offset_px": [
+        0,
+        0
+      ],
+      "status": "source_exact_pixel_cutout"
+    },
+    {
+      "part": "bats_02",
+      "file": "separated_parts/bats/bats_02.png",
+      "source_bbox": [
+        191,
+        188,
+        430,
+        291
+      ],
+      "canvas_wh": [
+        439,
+        352
+      ],
+      "registration_offset_px": [
+        191,
+        188
+      ],
+      "status": "source_exact_pixel_cutout"
+    },
+    {
+      "part": "bats_03",
+      "file": "separated_parts/bats/bats_03.png",
+      "source_bbox": [
+        0,
+        234,
+        251,
+        352
+      ],
+      "canvas_wh": [
+        439,
+        352
+      ],
+      "registration_offset_px": [
+        0,
+        234
+      ],
+      "status": "source_exact_pixel_cutout"
+    }
+  ],
+  "warnings": [
+    "Source-exact standalone bats can each take a different flight path. Large-angle wing folds require filled hidden anatomy; limited mesh flap is safe."
+  ]
+}

@@ -1,0 +1,471 @@
+/* ==========================================================================
+   Television mode (Samsung Tizen and other 10-foot UIs)
+   Enabled by ?tv=1 (or when the Tizen shell sets data-mode="tv").
+   Larger type, generous spacing, and focus that is obvious from across a room.
+   ========================================================================== */
+
+html[data-mode='tv'] {
+  font-size: 24px;
+  --sidebar-w: 250px;
+  /* Keep focused rows clear of the fixed action footer when scrolled. */
+  scroll-padding-bottom: 140px;
+}
+
+html[data-mode='tv'] .app-main {
+  padding: 22px 32px 150px;
+  max-width: 2200px;
+}
+
+html[data-mode='tv'] .app-header {
+  height: 88px;
+  padding: 0 32px;
+}
+
+html[data-mode='tv'] .tv-header-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: 4px;
+}
+
+html[data-mode='tv'] .tv-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid rgba(var(--accent-rgb), 0.45);
+  border-radius: 999px;
+  color: var(--accent-bright);
+  background: rgba(var(--accent-rgb), 0.12);
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+html[data-mode='tv'] .tv-exit-button {
+  height: 42px;
+  border-color: rgba(var(--red-rgb), 0.45);
+  color: var(--text);
+  background: rgba(var(--red-rgb), 0.12);
+}
+
+html[data-mode='tv'] .tv-exit-button:hover {
+  border-color: var(--red);
+  background: rgba(var(--red-rgb), 0.22);
+}
+
+html[data-mode='tv'] .header__date {
+  font-size: 18px;
+}
+
+html[data-mode='tv'] .home-pill {
+  height: 44px;
+  font-size: 16px;
+}
+
+html[data-mode='tv'] .family-chip__name {
+  font-size: 16px;
+}
+
+html[data-mode='tv'] .family-chip__meta {
+  font-size: 14px;
+}
+
+html[data-mode='tv'] .page-head__title {
+  font-size: 34px;
+}
+
+html[data-mode='tv'] .page-head__sub {
+  font-size: 18px;
+}
+
+html[data-mode='tv'] .page-head__icon {
+  width: 50px;
+  height: 50px;
+}
+
+html[data-mode='tv'] .context-help {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+}
+
+html[data-mode='tv'] .section-title {
+  font-size: 16px;
+}
+
+html[data-mode='tv'] .tv-hint {
+  flex-wrap: wrap;
+}
+
+html[data-mode='tv'] .cal-toolbar__month {
+  font-size: 27px;
+}
+
+html[data-mode='tv'] .cal-weekday {
+  padding: 10px 4px;
+  font-size: 15px;
+}
+
+html[data-mode='tv'] .cal-cell {
+  min-height: 96px;
+  padding: 7px;
+}
+
+html[data-mode='tv'] .cal-cell__num {
+  width: 30px;
+  height: 30px;
+  font-size: 16px;
+}
+
+html[data-mode='tv'] .cal-event {
+  gap: 6px;
+  padding: 3px 7px 3px 6px;
+  font-size: 14px;
+  border-left-width: 6px;
+}
+
+/*
+ * Week columns were about 90 px wide on a 1363 px screen, so a title such as
+ * "School trip forms due" had to break inside a word or spill out of the card.
+ * At ten-foot type the day panel moves below the week, which gives every column
+ * enough width to wrap a title on word boundaries and keeps the whole name on
+ * screen.
+ */
+html[data-mode='tv'] .week-event {
+  padding-left: 7px;
+  border-left-width: 7px;
+  font-size: 14px;
+  overflow-wrap: break-word;
+}
+
+html[data-mode='tv'] .week-event > div {
+  white-space: normal;
+}
+
+html[data-mode='tv'] .row-item__bar {
+  width: 8px;
+  border-radius: 3px;
+}
+
+html[data-mode='tv'] .cal-legend {
+  font-size: 14px;
+}
+
+html[data-mode='tv'] .agenda-day__head {
+  font-size: 16px;
+}
+
+html[data-mode='tv'] .brand__title {
+  font-size: 34px;
+}
+
+html[data-mode='tv'] .brand__mark {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+}
+
+html[data-mode='tv'] .sidebar {
+  width: 250px;
+  flex-basis: 250px;
+  padding: 20px 16px;
+}
+
+html[data-mode='tv'] .nav-item {
+  height: 60px;
+  font-size: 22px;
+  border-radius: 14px;
+}
+
+html[data-mode='tv'] .stat-row {
+  gap: 18px;
+}
+
+html[data-mode='tv'] .stat {
+  padding: 18px 20px;
+  border-radius: 18px;
+}
+
+html[data-mode='tv'] .stat__value {
+  font-size: 32px;
+}
+
+html[data-mode='tv'] .stat__label {
+  font-size: 17px;
+}
+
+html[data-mode='tv'] .stat__sub {
+  font-size: 15.5px;
+}
+
+html[data-mode='tv'] .dashboard-grid {
+  gap: 18px;
+}
+
+html[data-mode='tv'] .panel {
+  border-radius: 20px;
+}
+
+html[data-mode='tv'] .panel__head {
+  padding: 18px 20px;
+}
+
+html[data-mode='tv'] .panel__title {
+  font-size: 26px;
+}
+
+html[data-mode='tv'] .panel__sub {
+  font-size: 16px;
+}
+
+html[data-mode='tv'] .panel__body {
+  padding: 14px 16px 18px;
+  gap: 10px;
+}
+
+html[data-mode='tv'] .row-item {
+  padding: 12px 14px;
+  border-radius: 14px;
+}
+
+html[data-mode='tv'] .row-item__title {
+  font-size: 21px;
+}
+
+html[data-mode='tv'] .row-item__meta,
+html[data-mode='tv'] .row-item__time {
+  font-size: 16.5px;
+}
+
+/*
+ * The remote needs the page actions in the same place on every screen. Keeping
+ * the bar in normal flow pushed it below the 1080px fold on taller pages; the
+ * fixed footer is always visible, and the extra app-main padding above keeps
+ * the last row of content scrollable and clear of it.
+ */
+html[data-mode='tv'] .action-bar {
+  position: fixed;
+  left: var(--sidebar-w);
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  gap: 18px;
+  margin: 0;
+  padding: 18px 32px 20px;
+  background: linear-gradient(180deg, transparent, var(--bg-0) 38%);
+}
+
+html[data-mode='tv'] .action-bar__btn {
+  height: 78px;
+  font-size: 24px;
+  border-radius: 16px;
+}
+html[data-mode='tv'] .action-bar__btn[disabled] {
+  opacity: 0.38;
+  filter: saturate(0.55);
+}
+
+html[data-mode='tv'] .pill {
+  height: 32px;
+  font-size: 15px;
+  padding: 0 12px;
+}
+
+/* Hide things that only make sense with a mouse. */
+html[data-mode='tv'] .mouse-only {
+  display: none !important;
+}
+
+html[data-mode='tv'] .btn {
+  height: 54px;
+  font-size: 20px;
+  border-radius: 12px;
+}
+
+/*
+ * Strong, unmistakable focus for remote navigation. The ring is drawn on :focus,
+ * not only :focus-visible, because a re-render can drop the helper class and a
+ * television has no mouse to reveal a hover state. The glow is the enhancement.
+ */
+html[data-mode='tv'] :focus {
+  outline: 4px solid var(--focus);
+  outline-offset: 3px;
+  border-color: var(--accent-bright) !important;
+  z-index: 5;
+}
+
+html[data-mode='tv'] .tv-focused,
+html[data-mode='tv'] :focus-visible {
+  box-shadow: 0 0 0 3px var(--accent-bright), 0 0 0 7px rgba(var(--accent-rgb), 0.28), 0 22px 40px -22px rgba(var(--accent-rgb), 0.9) !important;
+  border-color: var(--accent-bright) !important;
+  border-radius: 14px;
+  z-index: 5;
+  transform: scale(1.012);
+  transition: transform 90ms ease;
+}
+
+html[data-mode='tv'] .nav-item.tv-focused {
+  background: linear-gradient(90deg, var(--accent-deep), var(--panel-2));
+}
+
+/* A hint strip explains the remote controls once, in the TV layout. */
+.tv-hint {
+  display: none;
+}
+html[data-mode='tv'] .tv-hint {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 12px 18px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(var(--panel-2-rgb), 0.7);
+  font-size: 17px;
+  color: var(--muted);
+}
+.tv-hint span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+html[data-mode='tv'] .tv-hint .tv-hint__readonly {
+  margin-left: auto;
+  padding: 4px 10px;
+  border: 1px solid rgba(var(--amber-rgb), 0.45);
+  border-radius: 999px;
+  background: rgba(var(--amber-rgb), 0.12);
+  color: var(--amber);
+  font-size: 14px;
+  font-weight: 700;
+}
+html[data-mode='tv'] .tv-hint__readonly + .btn {
+  margin-left: 0 !important;
+}
+.kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--panel-1);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+@media (min-width: 1600px) {
+  html[data-mode='tv'] {
+    font-size: 26px;
+  }
+}
+
+/* ---------------------- Tizen compositing and movement --------------------- */
+
+/*
+ * The only things here that cost real frames on a television are live blurs and
+ * animated overlays. The header is sticky, so a backdrop-filter there repaints
+ * on every scroll; panels carry large shadows. On TV they are switched off and
+ * replaced with solid equivalents, which look the same at ten feet.
+ */
+html[data-mode='tv'] .app-header,
+html[data-mode='tv'] .modal-backdrop {
+  backdrop-filter: none;
+}
+
+html[data-mode='tv'] .app-header {
+  background: linear-gradient(180deg, rgba(var(--panel-2-rgb), 0.99), rgba(var(--panel-2-rgb), 0.99));
+  box-shadow: none;
+}
+
+html[data-mode='tv'] .modal-backdrop {
+  background: rgba(var(--panel-2-rgb), 0.88);
+}
+
+html[data-mode='tv'] .panel,
+html[data-mode='tv'] .stat,
+html[data-mode='tv'] .sidebar {
+  box-shadow: none;
+}
+
+html[data-mode='tv'] .page,
+html[data-mode='tv'] .page > *,
+html[data-mode='tv'] .modal,
+html[data-mode='tv'] .toast {
+  animation: none !important;
+}
+
+/* Loading shimmer is a perpetual repaint; on TV a flat placeholder is enough. */
+html[data-mode='tv'] .skeleton {
+  animation: none !important;
+  background: var(--surface-2);
+}
+
+/* Pairing screen is read from the sofa, so the code is enormous. */
+html[data-mode='tv'] .pair-code__digit {
+  width: 108px;
+  height: 130px;
+  font-size: 78px;
+  border-radius: 22px;
+}
+
+html[data-mode='tv'] .pair-lead {
+  font-size: 22px;
+}
+
+html[data-mode='tv'] .pair-hint {
+  font-size: 18px;
+}
+
+html[data-mode='tv'] .pair-status {
+  font-size: 20px;
+}
+
+html[data-mode='tv'] .pair-fallback {
+  font-size: 18px;
+  padding: 14px;
+}
+
+/*
+ * Televisions that report 1280–1500 CSS pixels still run at ten-foot type.
+ * Four dashboard columns at 22px would break words mid-syllable, so they get
+ * two wide columns instead of four cramped ones.
+ */
+@media (max-width: 1500px) {
+  html[data-mode='tv'] .dashboard-grid,
+  html[data-mode='tv'] .stat-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  html[data-mode='tv'] .calendar-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/*
+ * A television around 1363 px wide cannot hold the party name, the date and the
+ * exit controls side by side at ten-foot type. Squeezing them makes the date
+ * paint over the name, so the header keeps one row while it fits and drops the
+ * date to its own line when it does not. The date keeps its own size either way.
+ */
+@media (max-width: 1500px) {
+  html[data-mode='tv'] .app-header {
+    flex-wrap: wrap;
+    align-content: center;
+    row-gap: 0;
+    height: auto;
+    min-height: 88px;
+    padding: 8px 32px 10px;
+  }
+  html[data-mode='tv'] .brand {
+    flex: 0 0 auto;
+  }
+  html[data-mode='tv'] .header__date {
+    order: 10;
+    flex: 0 0 100%;
+    padding-left: 68px;
+    line-height: 1.25;
+  }
+}

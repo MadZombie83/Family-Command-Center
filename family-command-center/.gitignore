@@ -1,0 +1,32 @@
+node_modules/
+dist/
+web-dist/
+data/
+.env
+.env.*
+!.env.example
+config/fcc.config.json
+*.log
+logs/
+backups/
+tizen/build/
+android/build/
+android/local.properties
+release/
+.temp/
+.DS_Store
+coverage/
+*.tsbuildinfo
+
+# Household data never belongs in history. `data/` is ignored above; this also
+# catches a stray database copied to the project root.
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Local Android SDK and JDK used by the packaging scripts
+.tools/
+android/build-google-tv/
+__pycache__/

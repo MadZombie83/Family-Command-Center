@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Samsung Tizen TV application manifest for Family Command Center.
+
+  The packaged app is a small, remote-friendly shell: it finds the household
+  server on the local network and opens the command center in TV mode. All
+  household data stays on the server; the app stores only the server address.
+
+  The package ID is exactly 10 alphanumeric characters, and the application
+  ID must begin with that package ID followed by a dot. Tizen rejects a
+  package whose package ID breaks that rule (usually as "Load archive info
+  fail"). Replace the IDs before publishing if your certificate requires it.
+-->
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"
+        id="http://family-command-center.local/tv" version="0.9.8"
+        viewmodes="maximized" required_version="6.0">
+  <tizen:application id="FamCmdCtr1.FamilyCommandCenter" package="FamCmdCtr1"
+                     required_version="6.0" />
+  <content src="index.html" />
+  <feature name="http://tizen.org/feature/network.internet" />
+  <name>Family Command Center</name>
+  <description>Shared household dashboard for the whole family.</description>
+  <icon src="icon.png" />
+  <author href="http://family-command-center.local" email="household@localhost">Household</author>
+
+  <tizen:profile name="tv-samsung" />
+  <tizen:privilege name="http://tizen.org/privilege/internet" />
+  <tizen:privilege name="http://tizen.org/privilege/application.launch" />
+
+  <!-- The household server runs on the home LAN over plain HTTP. -->
+  <access origin="*" subdomains="true" />
+  <tizen:allow-navigation>*</tizen:allow-navigation>
+
+  <tizen:setting screen-orientation="landscape" context-menu="disable"
+                 background-support="disable" encryption="disable"
+                 install-location="auto" />
+
+  <tizen:content-security-policy>
+    default-src * 'unsafe-inline' 'unsafe-eval' data: blob:;
+    connect-src *;
+    img-src * data: blob:;
+  </tizen:content-security-policy>
+</widget>

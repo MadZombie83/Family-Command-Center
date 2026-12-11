@@ -1,0 +1,1106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FCC v6/v7 preview — weather particles, separation candidates, corrected cake</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0d1117; color: #e6edf3; font: 14px/1.45 system-ui, sans-serif; }
+  header { padding: 18px 22px 6px; }
+  h1 { font-size: 19px; margin: 0 0 4px; }
+  p.lead { margin: 0 0 8px; color: #9aa7b4; max-width: 1000px; }
+  nav { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 6px 0 0; font-size: 13px; }
+  nav a { color: #58a6ff; text-decoration: none; }
+  nav a[aria-current="page"] { color: #e6edf3; font-weight: 600; }
+  .controls { display: flex; gap: 16px; align-items: center; padding: 0 22px 12px; flex-wrap: wrap; }
+  .controls label { display: flex; gap: 6px; align-items: center; color: #9aa7b4; }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(430px, 100%), 1fr)); gap: 16px; padding: 0 22px 8px; align-items: start; }
+  section { background: #151b23; border: 1px solid #232c37; border-radius: 10px; padding: 12px 14px; }
+  section.wide { grid-column: 1 / -1; }
+  section h2 { font-size: 15px; margin: 0 0 2px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .path { font: 12px/1.4 ui-monospace, monospace; color: #7ee787; word-break: break-all; }
+  .hash { font: 11px/1.4 ui-monospace, monospace; color: #8b949e; word-break: break-all; }
+  canvas { display: block; width: 100%; height: auto; background: radial-gradient(circle at 50% 20%, #14202e, #0b121a 70%); border-radius: 8px; margin: 8px 0; }
+  canvas.checker { background: repeating-conic-gradient(#1b2430 0% 25%, #141b23 0% 50%) 50% / 22px 22px; }
+  .tag { font: 10px/1.6 ui-monospace, monospace; letter-spacing: .06em; text-transform: uppercase; color: #1c1400; background: #d29922; border-radius: 999px; padding: 1px 9px; white-space: nowrap; }
+  .tag.ok { background: #2ea043; color: #04150a; }
+  .tag.warn { background: #f0883e; color: #211002; }
+  .tag.bad { background: #f85149; color: #200504; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 6px; }
+  .chips button { font: inherit; font-size: 12px; color: #c9d1d9; background: #1b2430; border: 1px solid #303b48; border-radius: 999px; padding: 3px 11px; cursor: pointer; }
+  .chips button[aria-pressed="true"] { background: #1f6feb; border-color: #58a6ff; color: #fff; }
+  .chips button:focus-visible { outline: 2px solid #d29922; outline-offset: 1px; }
+  .inline { display: inline-flex; gap: 6px; align-items: center; color: #9aa7b4; font-size: 12px; margin-left: 6px; }
+  .meter { font: 12px/1.5 ui-monospace, monospace; color: #9aa7b4; margin: 2px 0 4px; }
+  .meter b { color: #e6edf3; font-weight: 600; }
+  .note { font-size: 12px; color: #d29922; margin-top: 8px; }
+  .note strong { color: #f0883e; }
+  .note.ok { color: #9aa7b4; }
+  .note.ok strong { color: #3fb950; }
+  .note.blocker { border-left: 3px solid #f85149; padding-left: 9px; color: #ffb4ae; }
+  .note.blocker strong { color: #ff7b72; }
+  @media (max-width: 560px) {
+    header { padding: 14px 12px 6px; }
+    .controls { padding: 0 12px 10px; gap: 10px; }
+    main { padding: 0 12px 8px; gap: 12px; }
+    pre { margin: 0 12px 16px; }
+  }
+  pre { margin: 0 22px 16px; background: #151b23; border: 1px solid #232c37; border-radius: 10px; padding: 12px 14px; font: 12px/1.5 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; color: #c9d1d9; }
+  .split { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-top: 8px; }
+  .split figure { margin: 0; }
+  .split img { width: 100%; border-radius: 6px; background: #0f151c; }
+  .split figcaption { font-size: 11px; color: #8b949e; }
+</style>
+</head>
+<body>
+<header>
+  <h1>v6/v7 preview — weather particles, separation candidates, corrected cake</h1>
+  <p class="lead">Built from the v6 handoff, with one v7 correction: the cake card now uses the v7 five-candle unlit cake, its five separate flame sprites and its wick rig, replacing the candleless v6 candidate that could not be animated. The fireworks card uses the owner-supplied six-component sheet instead of the v4 rockets and the gold candidate. <b>No weather plate is loaded anywhere on this page</b>: every drop, flake, stone, wisp, swirl and bolt is an individual v5 sprite with its own position, velocity, scale, rotation and phase. The new separation drawings are shown as <b>candidates</b>, never as silently approved replacements — the v4 approved art in <code>art/</code> is unchanged. The nine-reindeer full gallop, spider upper-leg underpaint, and jointed limbs for every flattened character remain blocked; nothing here fabricates them.</p>
+  <nav>
+    <a href="index.html">checkpoint 1 · spider, bats, elves</a>
+    <a href="checkpoint2.html">checkpoint 2 · reindeer, witch</a>
+    <a href="checkpoint3.html">checkpoint 3 · v4 characters</a>
+    <a href="checkpoint4.html" aria-current="page">checkpoint 4 · v6 + v7 cake</a>
+  </nav>
+</header>
+<div class="controls" id="controls">
+  <label><input type="checkbox" id="pause"> pause</label>
+  <label><input type="checkbox" id="reduce"> reduced motion (static)</label>
+  <label>speed <input type="range" id="speed" min="0.25" max="1.75" step="0.05" value="1"></label>
+  <span class="hash" id="clock">—</span>
+</div>
+<main>
+  <section class="wide" id="weather-card">
+    <h2>Weather lab — v5 independent sprites <span class="tag ok">13 sprites · 0 plates</span></h2>
+    <div class="path">v6/weather/{rain_long, rain_thin, rain_round, rain_splash, snow_crystal_ornate, snow_crystal_simple, snow_puff, ice_shard, hail_round, hail_jagged, lightning_bolt, wind_swirl, fog_wisp}.png — 128 × 128</div>
+    <div class="hash" id="hash-weather">sha256 …</div>
+    <div class="chips" id="mode-chips"></div>
+    <label class="inline"><input type="checkbox" id="light"> light dashboard</label>
+    <label class="inline">intensity <input type="range" id="intensity" min="0.25" max="1.7" step="0.05" value="1"></label>
+    <label class="inline">wind <select id="wind" aria-label="wind direction"><option value="1">→ right</option><option value="0">calm</option><option value="-1">← left</option></select></label>
+    <canvas id="c-weather" width="980" height="520" role="img" aria-label="Sample family dashboard with decorative weather particles drawn over it; not a forecast or alert"></canvas>
+    <div class="meter" id="weather-metrics">loading…</div>
+    <div class="note" id="weather-note"></div>
+    <div class="note">The dashboard's text zones are re-drawn over the particles at 85%, so appointments stay legible; on the light dashboard, white snow over white panels is a contrast limit of the artwork itself, not a blend error. This replaces the v4 behaviour where a whole illustrated plate was composited under the particles. The pack is explicit: no <code>art/weather/*_NEW_CARTOON.png</code> plate may sit behind procedural precipitation, because its painted drops stay frozen while the real ones move. The page therefore references the v5 kit only; the old plates still exist for the v4 checkpoint and are never requested here.</div>
+  </section>
+
+  <section id="pilgrim-card">
+    <h2>Pilgrims <span class="tag">candidate · needs approval</span></h2>
+    <div class="path">v6/candidates/thanksgiving/pilgrim_man_standalone.png — 304 × 507<br>v6/candidates/thanksgiving/pilgrim_woman_standalone.png — 332 × 467</div>
+    <div class="hash" id="hash-pilgrim-man">sha256 …</div>
+    <div class="hash" id="hash-pilgrim-woman">sha256 …</div>
+    <canvas id="c-pilgrims" class="checker" width="660" height="440" role="img" aria-label="Candidate pilgrim man and woman standing apart, each moving on its own phase"></canvas>
+    <div class="meter" id="pilgrim-metrics">—</div>
+    <div class="note">Two genuinely separate drawings, so each figure now has its own root motion and weight shift. <strong>Still blocked:</strong> a greeting wave and alternating planted steps need separated sleeves/forearms and foot layers; these are single flattened drawings, so only the whole figure moves. Approving these replaces the approved v4 joined pair on checkpoint 3.</div>
+  </section>
+
+  <section id="bunny-card">
+    <h2>Easter bunny + basket <span class="tag">candidate · needs approval</span></h2>
+    <div class="path">v6/candidates/easter/easter_bunny_no_basket.png — 353 × 533<br>v6/candidates/easter/easter_basket_with_eggs.png — 275 × 358</div>
+    <div class="hash" id="hash-bunny">sha256 …</div>
+    <div class="hash" id="hash-basket">sha256 …</div>
+    <canvas id="c-bunny" class="checker" width="640" height="460" role="img" aria-label="Candidate bunny hopping beside a stationary basket"></canvas>
+    <div class="meter" id="bunny-metrics">—</div>
+    <div class="note">The basket is now its own sprite: it stays planted while the bunny hops beside it, instead of being dragged by the body as in the fused v4 drawing. <strong>Still blocked:</strong> independent ear sway, paw bends and a blink need separated ear and foot art; the hop here is whole-sprite squash/stretch.</div>
+  </section>
+
+  <section id="cake-card">
+    <h2>Birthday cake + five flames <span class="tag ok">v7 cake · 5 anchored flames</span> <span class="tag warn">owner approval pending</span></h2>
+    <div class="path">v7/birthday/birthday_cake_five_candles_UNLIT_ACTIVE.png — 380 × 520<br>v7/birthday/flame_01_red…flame_05_purple_TRANSPARENT.png — 5 separate sprites<br>v7/birthday/cake_five_candle_rig.json — 5 wick anchors, 5.4 s loop</div>
+    <div class="hash" id="hash-cake">sha256 …</div>
+    <canvas id="c-cake" class="checker" width="640" height="420" role="img" aria-label="Birthday cake with five striped candles and five separately flickering flames; the cake itself stays still"></canvas>
+    <div class="meter" id="cake-metrics">—</div>
+    <div class="note ok"><strong>Fixed with the v7 corrected assets.</strong> The v6 candleless candidate is retired on this card. The base has five real striped candles; each flame is drawn from its own v7 sprite and transformed about the wick anchor from <code>cake_five_candle_rig.json</code> (8 design px above the preview rect's bottom edge, on the rig's <code>wick_y</code> line). Only the flames move — the cake body is a fixed transform, so it cannot bob, drift or scale.</div>
+    <div class="note">The flame silhouettes are the v7 components, not a pixel copy of the baked flames in <code>birthday_cake_five_candles_lit_REFERENCE.png</code>; the lit reference stays beside the base in the v7 folder for comparison. The rig, lit reference and measured QA probes are on <a href="checkpoint5.html">checkpoint 5</a>. Owner approval of the v7 cake is still required before any FCC app change.</div>
+  </section>
+
+  <section id="firework-card">
+    <h2>Fireworks — three rockets, three bursts <span class="tag ok">owner-supplied sheet</span></h2>
+    <div class="path">fireworks_user/rocket_{red,blue,purple}.png + burst_{pink,blue,gold}.png — six exact crops from the 1448 × 1086 copy attached in this chat</div>
+    <div class="hash" id="hash-fireworks">sha256 … (manifest)</div>
+    <canvas id="c-fireworks" width="660" height="400" role="img" aria-label="Fireworks with three rockets and blue, pink and gold bursts"></canvas>
+    <div class="meter" id="firework-metrics">—</div>
+    <div class="note">Red bursts pink, blue bursts blue, purple bursts gold — each rocket now has a matching burst, and all six drawings are exact crops from the 1448 × 1086 copy attached in this chat; the sheet itself is never drawn. The gold v6 candidate is retired. The radial expansion and fade are still a Canvas animation of the flattened sprites, not particle art.</div>
+  </section>
+
+  <section id="turkey-card">
+    <h2>Turkey <span class="tag">alternate only</span></h2>
+    <div class="path">v6/candidates/thanksgiving/turkey_standalone.png — 456 × 495</div>
+    <div class="hash" id="hash-turkey">sha256 …</div>
+    <div class="split" id="turkey-split"></div>
+    <div class="note">A different, independent turkey drawing — <strong>not</strong> a rigging fix. It has no hidden leg or neck anatomy, so the v4 turkey stays the active source and its four-step strut remains the honest limit. Shown here only so the owner can compare before deciding whether the new look is wanted at all.</div>
+  </section>
+</main>
+<pre id="report">loading…</pre>
+
+<script type="module">
+import { BASE, load, loadJson, installErrorReport, sha256 } from './preview-core.js';
+import { loadFireworks, createFireworks, fireworksReport, FIREWORK_PRESETS } from './fireworks.js';
+
+const TAU = Math.PI * 2;
+const SPRITES = [
+  'rain_long', 'rain_thin', 'rain_round', 'rain_splash',
+  'snow_crystal_ornate', 'snow_crystal_simple', 'snow_puff',
+  'ice_shard', 'hail_round', 'hail_jagged',
+  'lightning_bolt', 'wind_swirl', 'fog_wisp',
+];
+const MODES = ['clear', 'drizzle', 'rain', 'thunderstorm', 'snow', 'blizzard', 'hail', 'sleet', 'wind', 'fog'];
+const SEED = 0x6a09e667;
+
+const reportEl = document.getElementById('report');
+const clockEl = document.getElementById('clock');
+const report = { scenes: {}, missing: [] };
+let hashByPath = {};
+let t = 0;
+let fps = 60;
+let weatherMode = 'rain';
+let intensity = 1;
+let windDir = 1;
+const stage = { paused: false, speed: 1, reduced: false };
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const wrap = (v, min, max) => { const span = max - min; return (((v - min) % span) + span) % span + min; };
+
+/* Seeded RNG: every mode builds the same field on every reload and every QA
+   scrub, so a screenshot can be reproduced from the reported time alone. */
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let x = Math.imul(a ^ (a >>> 15), 1 | a);
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const seedFor = (mode) => (SEED ^ [...mode].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 0)) >>> 0;
+const hash01 = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+
+const sourcesOf = (paths) => Promise.all(paths.map(async (path) => ({ path, sha: await sha256(BASE + path) })));
+
+const imgs = {};
+async function loadSprite(name) {
+  imgs[name] = await load(BASE + 'v6/weather/' + name + '.png');
+  return imgs[name];
+}
+
+/* ------------------------------ weather field ---------------------------- */
+const BASE_COUNT = {
+  clear: {},
+  drizzle: { rain: 42, fog: 2 },
+  rain: { rain: 80, fog: 2 },
+  thunderstorm: { rain: 86, fog: 3 },
+  snow: { snow: 40, fog: 2 },
+  blizzard: { snow: 72, wind: 5, fog: 2 },
+  hail: { hail: 46, rain: 10 },
+  sleet: { sleet: 38, rain: 16 },
+  wind: { wind: 9, fog: 2 },
+  fog: { fog: 11 },
+};
+
+const RAIN_MIX = [['rain_thin', 0.55], ['rain_long', 0.30], ['rain_round', 0.15]];
+const SNOW_MIX = [['snow_crystal_simple', 0.50], ['snow_crystal_ornate', 0.25], ['snow_puff', 0.25]];
+
+function pickWeighted(rng, mix) {
+  let r = rng();
+  for (const [name, w] of mix) { if (r < w) return name; r -= w; }
+  return mix[mix.length - 1][0];
+}
+
+function makeSpec(kind, rng, W, H, mode) {
+  const base = {
+    kind, sprite: null, x0: rng() * (W + 80) - 40, y0: rng(),
+    speed: 0, size: 0, alpha: 0, rot: 0, spin: 0, phase: rng() * TAU,
+    amp: 0, splash: false, t0: rng(),
+  };
+  if (kind === 'rain') {
+    // Drizzle and sleet use rain_thin only, per the v5 recipe; full rain mixes
+    // thin/long/round so the field has depth instead of one repeated sprite.
+    const thinOnly = mode === 'drizzle' || mode === 'sleet';
+    base.sprite = thinOnly ? 'rain_thin' : pickWeighted(rng, RAIN_MIX);
+    if (mode === 'drizzle') {
+      base.speed = 170 + rng() * 130;
+      base.size = 17 + rng() * 9;
+      base.alpha = 0.40 + rng() * 0.30;
+    } else if (mode === 'sleet') {
+      base.speed = 260 + rng() * 170;
+      base.size = 12 + rng() * 15;
+      base.alpha = 0.55 + rng() * 0.35;
+    } else {
+      base.speed = 370 + rng() * 290;
+      base.size = base.sprite === 'rain_long' ? 24 + rng() * 12
+        : base.sprite === 'rain_round' ? 20 + rng() * 10
+        : 18 + rng() * 8;
+      base.alpha = 0.45 + rng() * 0.45;
+      base.splash = rng() < 0.34;
+    }
+    base.rot = 0.14 + rng() * 0.08;
+  } else if (kind === 'snow') {
+    base.sprite = pickWeighted(rng, SNOW_MIX);
+    const blizzard = mode === 'blizzard';
+    base.speed = blizzard ? 70 + rng() * 110 : 16 + rng() * 49;
+    base.size = 12 + rng() * 26;
+    base.alpha = 0.65 + rng() * 0.30;
+    base.rot = rng() * TAU;
+    base.spin = (rng() - 0.5) * 2.2;
+    base.amp = 8 + rng() * 18;
+  } else if (kind === 'hail') {
+    base.sprite = rng() < 0.5 ? 'hail_round' : 'hail_jagged';
+    base.speed = 380 + rng() * 270;
+    base.size = 12 + rng() * 12;
+    base.alpha = 0.80 + rng() * 0.18;
+    base.rot = rng() * TAU;
+  } else if (kind === 'sleet') {
+    base.sprite = rng() < 0.65 ? 'ice_shard' : 'rain_thin';
+    base.speed = 260 + rng() * 170;
+    base.size = 12 + rng() * 15;
+    base.alpha = 0.55 + rng() * 0.35;
+    base.rot = 0.2 + rng() * 0.2;
+  } else if (kind === 'wind') {
+    base.sprite = 'wind_swirl';
+    base.speed = 90 + rng() * 110;
+    base.size = 110 + rng() * 150;
+    base.alpha = 0.22 + rng() * 0.16;
+  } else if (kind === 'fog') {
+    base.sprite = 'fog_wisp';
+    base.speed = 7 + rng() * 13;
+    base.size = 320 + rng() * 380;
+    // fog_wisp art peaks at alpha 74/255: the fog mode needs 0.45-0.80 to reach
+    // 33-59 effective alpha, but the same sprite is only ambient haze in the
+    // precipitation modes, where it must stay near 0.10-0.20.
+    base.alpha = (mode === 'fog' ? 0.45 : 0.16) + rng() * (mode === 'fog' ? 0.35 : 0.12);
+    base.y0 = 0.35 + rng() * 0.6;
+  }
+  return base;
+}
+
+function buildField(mode, W, H, amount) {
+  const rng = mulberry32(seedFor(mode));
+  const area = clamp((W * H) / (900 * 500), 0.5, 1.5);
+  const field = [];
+  for (const [kind, base] of Object.entries(BASE_COUNT[mode])) {
+    const cap = kind === 'fog' ? 14 : kind === 'wind' ? 14 : 150;
+    const n = clamp(Math.round(base * amount * area), 0, cap);
+    for (let i = 0; i < n; i++) field.push(makeSpec(kind, rng, W, H, mode));
+  }
+  return field;
+}
+
+/* One field per mode; rebuild only when the mode or intensity changes. */
+let field = [];
+let particleState = [];
+let splashState = [];
+let flashState = null;
+
+function frameRain(p, W, H) {
+  const span = H + 120;
+  const y = ((p.y0 * span + p.speed * t) % span) - 60;
+  const x = wrap(p.x0 + windDir * 34 * t, -60, W + 60);
+  return { x, y, rot: p.rot * windDir, alpha: p.alpha };
+}
+
+function frameSnow(p, W, H) {
+  const span = H + 100;
+  const y = ((p.y0 * span + p.speed * t) % span) - 50;
+  const x = wrap(p.x0 + windDir * 26 * t + Math.sin(t * 0.8 + p.phase) * p.amp, -40, W + 40);
+  return { x, y, rot: p.rot + p.spin * t, alpha: p.alpha };
+}
+
+function frameHail(p, W, H) {
+  // Stop the fall exactly at the floor (H - 10) so the bounce neither teleports
+  // the stone upwards nor lets it sink through the boundary.
+  const tFall = (H + 30) / p.speed;
+  const period = tFall + 0.34;
+  const ph = (p.t0 * period + t) % period;
+  if (ph < tFall) {
+    return { x: wrap(p.x0 + windDir * 26 * ph, -30, W + 30), y: -40 + p.speed * ph, rot: p.rot, alpha: p.alpha };
+  }
+  const b = (ph - tFall) / 0.34;
+  return {
+    x: wrap(p.x0 + windDir * 26 * tFall + windDir * 6 * b, -30, W + 30),
+    y: H - 10 - 34 * Math.sin(Math.PI * b),
+    rot: p.rot + b * 2.2,
+    alpha: p.alpha * (1 - b * 0.65),
+  };
+}
+
+function computeField(W, H) {
+  const out = [];
+  const splashes = [];
+  for (const p of field) {
+    if (p.kind === 'fog') {
+      const w = p.size, h = w * 0.42;
+      const x = wrap(p.x0 + windDir * p.speed * t, -w, W + w);
+      const y = p.y0 * H + Math.sin(t * 0.3 + p.phase) * 4;
+      out.push({ kind: p.kind, id: p.sprite, x, y, w, h, rot: 0, alpha: p.alpha * (0.75 + 0.25 * Math.sin(t * 0.25 + p.phase)) });
+    } else if (p.kind === 'wind') {
+      const w = p.size, h = w * 0.42;
+      const x = wrap(p.x0 + windDir * p.speed * t, -w - 40, W + w + 40);
+      out.push({ kind: p.kind, id: p.sprite, x, y: p.y0 * H, w, h, rot: 0, alpha: p.alpha });
+    } else if (p.kind === 'hail') {
+      const f = frameHail(p, W, H);
+      out.push({ kind: p.kind, id: p.sprite, x: f.x, y: f.y, w: p.size, h: p.size, rot: f.rot, alpha: f.alpha });
+    } else if (p.kind === 'snow') {
+      const f = frameSnow(p, W, H);
+      out.push({ kind: p.kind, id: p.sprite, x: f.x, y: f.y, w: p.size, h: p.size, rot: f.rot, alpha: f.alpha });
+    } else {
+      const f = frameRain(p, W, H);
+      out.push({ kind: p.kind, id: p.sprite, x: f.x, y: f.y, w: p.size, h: p.size, rot: f.rot, alpha: f.alpha });
+      if (p.splash) {
+        const span = H + 120;
+        const floorPhase = H + 52;
+        const k = Math.floor((p.y0 * span + p.speed * t - floorPhase) / span);
+        const hit = (floorPhase + k * span - p.y0 * span) / p.speed;
+        const age = t - hit;
+        if (k >= 0 && age >= 0 && age <= 0.25) {
+          splashes.push({
+            x: wrap(p.x0 + windDir * 34 * hit, -60, W + 60),
+              y: H - 12,
+            w: 16 + p.size * 0.5,
+            alpha: 0.55 * (1 - age / 0.25),
+            age,
+          });
+        }
+      }
+    }
+  }
+  particleState = out;
+  splashState = splashes;
+
+  flashState = null;
+  if (weatherMode === 'thunderstorm' && !stage.reduced) {
+    // Bounded search: the bolt list is generated from the same seeded schedule,
+    // so only the few flashes around the current time can be visible.
+    let at = 2.6, k = 0;
+    while (at < t - 0.14) { at += 6.5 + hash01(k * 13.1) * 3; k++; }
+    if (at <= t) {
+      const age = t - at;
+      flashState = {
+        x: W * (0.14 + hash01(k * 7.7) * 0.72),
+        y: H * 0.32,
+        w: 92,
+        h: 188,
+        alpha: 0.85 * (1 - age / 0.14),
+        age,
+        k,
+      };
+    }
+  }
+  return out;
+}
+
+const weatherCanvas = document.getElementById('c-weather');
+const wx = weatherCanvas.getContext('2d');
+const DW = 980, DH = 520;              // design space every particle is authored in
+let WW = weatherCanvas.width, WH = weatherCanvas.height, SS = 1;
+
+/* Back the canvas with its real display size (DPR capped at 1.5) while all
+   drawing stays in 980x520 design units, so TV-scale text and sprites are
+   rendered sharp instead of upscaled from a 980 px buffer. */
+function fitWeatherCanvas() {
+  const cssW = weatherCanvas.clientWidth || DW;
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  const w = Math.max(280, Math.round(cssW * dpr));
+  const h = Math.round((w * DH) / DW);
+  if (weatherCanvas.width === w && weatherCanvas.height === h) return;
+  weatherCanvas.width = w;
+  weatherCanvas.height = h;
+  WW = w; WH = h; SS = w / DW;
+  dashboardCache = null;
+}
+
+let theme = 'dark';
+
+function roundRect(c, x, y, w, h, r) {
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+
+/* A sample family dashboard painted into the canvas, so the particles are
+   tested over the kind of text and panels FCC actually shows instead of over a
+   blank transparency grid. Preview chrome only - it is not FCC markup. */
+let dashboardCache = null;
+let dashboardTextCache = null;
+let dashboardTheme = null;
+function drawDashboard() {
+  if (!dashboardCache || dashboardTheme !== theme) {
+    dashboardCache = renderDashboard();
+    dashboardTextCache = renderTextProtection(dashboardCache);
+    dashboardTheme = theme;
+  }
+  wx.setTransform(1, 0, 0, 1, 0, 0);
+  wx.drawImage(dashboardCache, 0, 0);
+  wx.setTransform(SS, 0, 0, SS, 0, 0);
+}
+
+/* The pack requires effects to clamp over text. This mask covers the sample
+   dashboard's labels; the same pixels are re-drawn over the particles at 85%,
+   so appointments and chores stay readable while the weather runs. */
+function renderMask() {
+  const m = document.createElement('canvas');
+  m.width = DW; m.height = DH;
+  const c = m.getContext('2d');
+  c.fillStyle = '#fff';
+  const zone = (x, y, w, h) => { roundRect(c, x, y, w, h, 6); c.fill(); };
+  zone(24, 18, 430, 30);      // header
+  zone(24, 46, 400, 20);      // header subtitle
+  zone(38, 112, 210, 44);     // big time
+  zone(38, 150, 320, 22);     // time subtitle
+  zone(38, 180, 532, 116);    // three event rows
+  zone(606, 100, 330, 150);   // chore labels
+  zone(606, 296, 140, 18);    // progress caption
+  zone(40, 384, 910, 70);     // week chips text
+  return m;
+}
+
+function renderTextProtection(full) {
+  const out = document.createElement('canvas');
+  out.width = WW; out.height = WH;
+  const c = out.getContext('2d');
+  c.drawImage(full, 0, 0);
+  c.globalCompositeOperation = 'destination-in';
+  c.drawImage(renderMask(), 0, 0, WW, WH);
+  return out;
+}
+
+/* Cache the dashboard: it only changes with the theme, so painting its text
+   once per frame would waste the same budget the particles need. */
+function renderDashboard() {
+  const out = document.createElement('canvas');
+  out.width = WW; out.height = WH;
+  const c = out.getContext('2d');
+  c.setTransform(SS, 0, 0, SS, 0, 0);
+  const W = DW, H = DH;
+  const dark = theme === 'dark';
+  const pal = dark ? {
+    top: '#0a1422', bottom: '#101d2e', panel: '#132135', edge: '#22374f',
+    ink: '#eaf2ff', mute: '#9db2c9', soft: '#1b2c44', accent: '#58a6ff', good: '#3fb950',
+  } : {
+    top: '#e6eef9', bottom: '#d3e1f2', panel: '#fbfdff', edge: '#c1d2e6',
+    ink: '#0f2033', mute: '#5a708a', soft: '#eef4fc', accent: '#1f6feb', good: '#1a7f37',
+  };
+  const g = c.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, pal.top); g.addColorStop(1, pal.bottom);
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+
+  c.fillStyle = pal.ink;
+  c.font = '600 20px system-ui, -apple-system, Segoe UI, sans-serif';
+  c.fillText('Family Command Center', 26, 42);
+  c.fillStyle = pal.mute;
+  c.font = '12px system-ui, -apple-system, Segoe UI, sans-serif';
+  c.fillText('sample dashboard · preview only · not FCC application markup', 26, 62);
+
+  const panel = (x, y, w, h, label) => {
+    c.fillStyle = pal.panel; c.strokeStyle = pal.edge; c.lineWidth = 1;
+    roundRect(c, x, y, w, h, 10); c.fill(); c.stroke();
+    c.fillStyle = pal.mute;
+    c.font = '600 11px system-ui, -apple-system, Segoe UI, sans-serif';
+    c.fillText(label.toUpperCase(), x + 16, y + 22);
+  };
+
+  panel(26, 80, 552, 254, 'Today · Wednesday');
+  c.fillStyle = pal.ink;
+  c.font = '600 34px system-ui, -apple-system, Segoe UI, sans-serif';
+  c.fillText('4:32', 42, 146);
+  c.fillStyle = pal.mute;
+  c.font = '13px system-ui, -apple-system, Segoe UI, sans-serif';
+  c.fillText('PM · 3 events · 2 chores left', 42, 168);
+  const events = [['5:30', 'Family dinner', pal.accent], ['6:15', 'Soccer practice', pal.good], ['8:00', 'Bedtime routine', pal.mute]];
+  events.forEach(([time, label, tint], i) => {
+    const y = 202 + i * 40;
+    c.fillStyle = pal.soft; roundRect(c, 42, y - 18, 520, 32, 7); c.fill();
+    c.fillStyle = pal.ink; c.font = '600 12px system-ui, sans-serif'; c.fillText(time, 54, y + 3);
+    c.fillStyle = tint; c.font = '13px system-ui, sans-serif'; c.fillText(label, 104, y + 3);
+  });
+
+  panel(594, 80, 360, 254, 'Household');
+  const chores = ['Trash out', 'Dishes', 'Laundry', 'Vacuum'];
+  chores.forEach((label, i) => {
+    const y = 122 + i * 34;
+    c.strokeStyle = pal.edge; c.lineWidth = 1.4; roundRect(c, 610, y - 11, 14, 14, 3); c.stroke();
+    if (i < 2) { c.fillStyle = pal.good; c.fillRect(612, y - 9, 10, 10); }
+    c.fillStyle = i < 2 ? pal.mute : pal.ink;
+    c.font = '13px system-ui, sans-serif'; c.fillText(label, 636, y);
+  });
+  c.fillStyle = pal.soft; roundRect(c, 610, 284, 320, 8, 4); c.fill();
+  c.fillStyle = pal.accent; roundRect(c, 610, 284, 160, 8, 4); c.fill();
+  c.fillStyle = pal.mute; c.font = '11px system-ui, sans-serif'; c.fillText('2 of 4 done', 610, 312);
+
+  panel(26, 348, 928, 148, 'Week ahead');
+  const days = ['Thu', 'Fri', 'Sat', 'Sun', 'Mon', 'Tue', 'Wed'];
+  const temps = ['42°', '45°', '51°', '48°', '44°', '40°', '43°'];
+  const cond = ['Rain', 'Sun', 'Sun', 'Cloud', 'Wind', 'Snow', 'Sun'];
+  days.forEach((d, i) => {
+    const x = 44 + i * 128;
+    c.fillStyle = pal.soft; roundRect(c, x, 378, 112, 100, 8); c.fill();
+    c.fillStyle = pal.ink; c.font = '600 12px system-ui, sans-serif'; c.fillText(d, x + 12, 398);
+    c.fillStyle = pal.mute; c.font = '11px system-ui, sans-serif'; c.fillText(temps[i], x + 12, 422);
+    c.fillStyle = pal.accent; c.font = '11px system-ui, sans-serif'; c.fillText(cond[i], x + 12, 446);
+  });
+  return out;
+}
+
+function drawWeather() {
+  wx.setTransform(SS, 0, 0, SS, 0, 0);
+  wx.clearRect(0, 0, DW, DH);
+  drawDashboard();
+  const parts = computeField(DW, DH);
+  for (const p of parts) {
+    if (p.kind !== 'fog') continue;
+    if (!imgs[p.id]) continue;
+    wx.save();
+    wx.globalAlpha = clamp(p.alpha, 0, 1);
+    wx.drawImage(imgs[p.id], p.x - p.w / 2, p.y - p.h / 2, p.w, p.h);
+    wx.restore();
+  }
+  for (const p of parts) {
+    if (p.kind === 'fog') continue;
+    const img = imgs[p.id];
+    if (!img) continue;
+    wx.save();
+    wx.globalAlpha = clamp(p.alpha, 0, 1);
+    wx.translate(p.x, p.y);
+    if (p.rot) wx.rotate(p.rot);
+    wx.drawImage(img, -p.w / 2, -p.h / 2, p.w, p.h);
+    wx.restore();
+  }
+  for (const s of splashState) {
+    if (!imgs.rain_splash) break;
+    wx.save();
+    wx.globalAlpha = clamp(s.alpha, 0, 1);
+    wx.drawImage(imgs.rain_splash, s.x - s.w / 2, s.y - s.w * 0.34, s.w, s.w * 0.68);
+    wx.restore();
+  }
+  if (flashState && imgs.lightning_bolt) {
+    wx.save();
+    wx.globalAlpha = clamp(flashState.alpha, 0, 1);
+    wx.drawImage(imgs.lightning_bolt, flashState.x - flashState.w / 2, flashState.y - flashState.h / 2, flashState.w, flashState.h);
+    wx.restore();
+  }
+  if (dashboardTextCache) {
+    wx.setTransform(1, 0, 0, 1, 0, 0);
+    wx.globalAlpha = 0.85;
+    wx.drawImage(dashboardTextCache, 0, 0);
+    wx.globalAlpha = 1;
+    wx.setTransform(SS, 0, 0, SS, 0, 0);
+  }
+}
+
+const MODE_NOTE = {
+  clear: 'Nothing is drawn: a clear sky is not an effect. The underlying dashboard scene stays as it is.',
+  drizzle: 'rain_thin only at 170–300 px/s, 17–26 px bodies, alpha 0.40–0.70, individual x and spawn phase.',
+  rain: 'A 55/30/15 thin/long/round mix at 370–660 px/s; about a third of the drops land a 0.25 s splash at the floor, then the splash is gone.',
+  thunderstorm: 'The rain recipe plus one bolt for 0.14 s every 6.5–9.5 s. No full-screen white wash and no strobe; the bolt is a single sprite.',
+  snow: 'simple + ornate crystals with a few soft puffs at 16–65 px/s, independent sway, spin and size (12–38 px).',
+  blizzard: 'The snow recipe at 70–180 px/s plus independently drifting wind_swirl trails.',
+  hail: 'hail_round and hail_jagged fall at 380–650 px/s, bounce once 34 px off the floor, fade and recycle; a few rain drops accompany them.',
+  sleet: 'ice_shard mixed with rain_thin on independent diagonal paths — not one frozen rain plate.',
+  wind: 'wind_swirl trails cross at 90–200 px/s on staggered launches; the wind control flips their entry side.',
+  fog: 'fog_wisp layers at 7–20 px/s with different widths and opacities; no single giant fog plate.',
+};
+
+function currentSpritePath() {
+  return field.length ? 'v6/weather/' + field[0].sprite + '.png' : null;
+}
+
+let drawMs = 0;
+let weatherVisible = true;
+if (window.IntersectionObserver) {
+  new IntersectionObserver((entries) => { weatherVisible = entries[0].isIntersecting; }, { rootMargin: '140px' })
+    .observe(document.getElementById('weather-card'));
+}
+let lastMetricsAt = 0;
+function windLabel() { return windDir > 0 ? '→' : windDir < 0 ? '←' : 'calm'; }
+function updateWeatherMeter(now, force = false) {
+  const el = document.getElementById('weather-metrics');
+  if (!force && now - lastMetricsAt < 200) return;
+  lastMetricsAt = now;
+  const sprites = new Set(particleState.map((p) => p.id));
+  el.innerHTML = 'mode <b>' + weatherMode + '</b> · <b>' + particleState.length + '</b> particles · <b>' +
+    sprites.size + '</b> sprites in use · <b>0</b> plates · <b>' + Math.round(fps) +
+    '</b> rAF fps · draw <b>' + drawMs.toFixed(1) + '</b> ms · intensity <b>' + intensity.toFixed(2) + '</b> · wind <b>' + windLabel() + '</b> · ' + theme;
+  document.getElementById('weather-note').textContent = MODE_NOTE[weatherMode];
+}
+
+function recomputeCounts() {
+  if (!report.scenes.weather) return;
+  report.scenes.weather.counts = Object.fromEntries(MODES.map((m) => [m, buildField(m, DW, DH, intensity).length]));
+}
+
+function setMode(mode) {
+  weatherMode = mode;
+  field = buildField(mode, DW, DH, intensity);
+  recomputeCounts();
+  for (const b of document.querySelectorAll('#mode-chips button')) {
+    b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
+  }
+  const src = currentSpritePath();
+  const hash = src ? hashByPath[src] : null;
+  document.getElementById('hash-weather').textContent = src ? 'sha256 ' + (hash || '…') : 'no sprite loaded';
+  if (report.scenes.weather) {
+    report.scenes.weather.intensity = intensity;
+    report.scenes.weather.wind = windLabel();
+    report.scenes.weather.backdrop = theme;
+  }
+  drawAt(t);
+  updateWeatherMeter(0, true);
+}
+
+/* ------------------------------- pilgrims -------------------------------- */
+let pilgrimsState = [];
+const pilgrimCanvas = document.getElementById('c-pilgrims');
+const pg = pilgrimCanvas.getContext('2d');
+let pilgrimImgs = null;
+
+function drawPilgrims() {
+  if (!pilgrimImgs) return;
+  const W = pilgrimCanvas.width, H = pilgrimCanvas.height;
+  pg.setTransform(1, 0, 0, 1, 0, 0);
+  pg.clearRect(0, 0, W, H);
+  const ground = H - 22;
+  const sway = Math.sin((t * TAU) / 5.2);
+  // The woman stands on the left and the man on the right: both drawings hold
+  // their greeting hand outward, so this makes them face each other. Each gets
+  // its own bob phase, so the pair never moves as one body.
+  const people = [
+    { id: 'woman', img: pilgrimImgs.woman, x: 208 + sway * 26, h: 292, phase: Math.PI, bobPhase: 0 },
+    { id: 'man', img: pilgrimImgs.man, x: 464 - sway * 26, h: 300, phase: 0, bobPhase: 2.1 },
+  ];
+  pilgrimsState = [];
+  for (const p of people) {
+    const h = p.h, w = p.img.naturalWidth * (h / p.img.naturalHeight);
+    const lean = Math.sin((t * TAU) / 5.2 + p.phase) * 0.012;
+    const bob = 1.6 * Math.abs(Math.sin((t * TAU) / 1.1 + p.bobPhase));
+    pg.save();
+    pg.translate(p.x, ground - bob);
+    pg.rotate(lean);
+    pg.drawImage(p.img, -w / 2, -h, w, h);
+    pg.restore();
+    pilgrimsState.push({ id: p.id, x: +p.x.toFixed(1), y: +(ground - bob).toFixed(1), w: Math.round(w), h });
+  }
+  document.getElementById('pilgrim-metrics').textContent =
+    'woman x ' + pilgrimsState[0].x + ' · man x ' + pilgrimsState[1].x +
+    ' · separation ' + Math.round(Math.abs(pilgrimsState[1].x - pilgrimsState[0].x)) + ' px · two independent sprites';
+}
+
+/* -------------------------------- bunny ---------------------------------- */
+let bunnyState = null;
+const bunnyCanvas = document.getElementById('c-bunny');
+const bx = bunnyCanvas.getContext('2d');
+let bunnyImgs = null;
+
+function drawBunny() {
+  if (!bunnyImgs) return;
+  const W = bunnyCanvas.width, H = bunnyCanvas.height, ground = H - 18;
+  bx.setTransform(1, 0, 0, 1, 0, 0);
+  bx.clearRect(0, 0, W, H);
+
+  const basketH = 250, basketW = bunnyImgs.basket.naturalWidth * (basketH / bunnyImgs.basket.naturalHeight);
+  const basketX = W - basketW / 2 - 36;
+  bx.drawImage(bunnyImgs.basket, basketX - basketW / 2, ground - basketH, basketW, basketH);
+
+  const cycle = 0.95;
+  const u = (t % cycle) / cycle;
+  const air = Math.sin(Math.PI * u);
+  const hopH = 22;   // 6.7% of the 330 px body, inside the pack's 4-8% hop
+  const bunnyH = 330, bunnyW = bunnyImgs.bunny.naturalWidth * (bunnyH / bunnyImgs.bunny.naturalHeight);
+  const bunnyX = basketX - basketW / 2 - bunnyW / 2 - 24;
+  const squash = 1 - 0.05 * Math.cos(TAU * u);
+  bx.save();
+  bx.translate(bunnyX, ground - hopH * air);
+  bx.rotate(0.012 * Math.sin(TAU * u));
+  bx.scale(1 / Math.sqrt(squash), squash);
+  bx.drawImage(bunnyImgs.bunny, -bunnyW / 2, -bunnyH, bunnyW, bunnyH);
+  bx.restore();
+
+  bunnyState = {
+    bunny: { x: +bunnyX.toFixed(1), y: +(ground - hopH * air).toFixed(1), hopAir: +air.toFixed(3) },
+    basket: { x: +basketX.toFixed(1), y: ground, w: Math.round(basketW), h: basketH },
+  };
+  document.getElementById('bunny-metrics').textContent =
+    'bunny hop ' + (hopH * bunnyState.bunny.hopAir).toFixed(1) + ' px · air ' + bunnyState.bunny.hopAir.toFixed(2) + ' · basket x ' + Math.round(basketX) +
+    ' (planted) · separate sprites';
+}
+
+/* --------------------------------- cake ---------------------------------- */
+const cakeCanvas = document.getElementById('c-cake');
+const ck = cakeCanvas.getContext('2d');
+let cakeImg = null;
+let cakeRig = null;
+const flameImgs = [];
+let flameState = [];
+const CAKE_HEIGHT = 360;
+
+/* The v7 pack's flame jitter: smooth sinusoids plus deterministic bounded
+   noise, inside the rig's scale/rotation/opacity bounds. Only the flames use
+   it; the cake base is drawn with no time-dependent transform. */
+function flameJitter(i, time) {
+  const f = cakeRig.flames[i];
+  const w = TAU / cakeRig.animation.duration_seconds;
+  const p = (f.phase_offset_seconds / cakeRig.animation.duration_seconds) * TAU;
+  const n1 = Math.sin(8 * w * time + p);
+  const n2 = Math.sin(12 * w * time + 1.7 * p + i * 0.9);
+  const n3 = Math.sin(16 * w * time + 2.3 * p + i * 1.7);
+  const n4 = Math.sin(5 * w * time + 0.6 * p);
+  return {
+    sx: 1 + 0.045 * n1 + 0.025 * n2 + 0.015 * n4,
+    sy: 1 + 0.055 * n2 + 0.025 * n1,
+    rot: 3.4 * n1 + 1.4 * n2,
+    alpha: 0.94 + 0.032 * n3 + 0.018 * n4,
+  };
+}
+
+function drawCake() {
+  if (!cakeImg || !cakeRig) return;
+  const W = cakeCanvas.width, H = cakeCanvas.height;
+  ck.setTransform(1, 0, 0, 1, 0, 0);
+  ck.clearRect(0, 0, W, H);
+
+  const [dw, dh] = cakeRig.canvas_size_px;
+  const s = CAKE_HEIGHT / dh;
+  const ox = (W - dw * s) / 2, oy = (H - CAKE_HEIGHT) / 2;
+  ck.drawImage(cakeImg, ox, oy, dw * s, dh * s);
+
+  flameState = [];
+  for (let i = 0; i < cakeRig.flames.length; i++) {
+    const f = cakeRig.flames[i];
+    const img = flameImgs[i];
+    if (!img) continue;
+    const [rx, ry, rw, rh] = f.preview_rect_xywh;
+    const seatX = ox + (rx + rw / 2) * s;
+    const seatY = oy + f.wick_y * s;
+    const lift = (f.wick_y - ry) * s;
+    const j = flameJitter(i, t);
+    ck.save();
+    ck.translate(seatX, seatY);              // pivot = wick anchor, not sprite centre
+    ck.rotate((j.rot * Math.PI) / 180);
+    ck.scale(j.sx, j.sy);
+    ck.globalAlpha = j.alpha;
+    ck.drawImage(img, -(rw * s) / 2, -lift, rw * s, rh * s);
+    ck.restore();
+    flameState.push({
+      i: i + 1, candle: f.candle_color,
+      x: +seatX.toFixed(1), y: +seatY.toFixed(1),
+      scale: +j.sx.toFixed(3), rot: +j.rot.toFixed(2), alpha: +j.alpha.toFixed(3),
+      phase: f.phase_offset_seconds,
+    });
+  }
+  if (!flameState.length) return;
+
+  const scaleLo = Math.min(...flameState.map((f) => f.scale));
+  const scaleHi = Math.max(...flameState.map((f) => f.scale));
+  const rotLo = Math.min(...flameState.map((f) => f.rot));
+  const rotHi = Math.max(...flameState.map((f) => f.rot));
+  document.getElementById('cake-metrics').textContent =
+    'cake static · ' + flameState.length + ' anchored flames · live scale ' + scaleLo.toFixed(2) + '–' + scaleHi.toFixed(2) +
+    ' · rot ' + rotLo.toFixed(1) + '°…' + rotHi.toFixed(1) + '° · ' + cakeRig.animation.duration_seconds + ' s loop';
+}
+
+/* ------------------------------- fireworks -------------------------------- */
+const fwCanvas = document.getElementById('c-fireworks');
+let fwField = null;
+let fwReport = null;
+
+function drawFireworks() {
+  if (!fwField) return;
+  const live = fwField.frame(t);
+  document.getElementById('firework-metrics').textContent =
+    live.length + ' live shot(s): ' + (live.map((s) => s.burst + ' ' + s.phase).join(', ') || 'none') + ' · three rocket-matched bursts';
+}
+
+/* --------------------------------- clock ---------------------------------- */
+function drawAt(seconds) {
+  t = seconds;
+  if (weatherVisible) drawWeather();
+  drawPilgrims();
+  drawBunny();
+  drawCake();
+  drawFireworks();
+  clockEl.textContent = 't = ' + t.toFixed(2) + ' s · ' + stage.speed.toFixed(2) + '×' + (stage.reduced ? ' · reduced' : '');
+}
+
+let last = performance.now();
+function loopFrame(now) {
+  const dt = clamp((now - last) / 1000, 0, 0.05);
+  last = now;
+  if (!stage.paused && !stage.reduced && !document.hidden) t += dt * stage.speed;
+  fps = fps * 0.92 + (1 / Math.max(0.001, dt)) * 0.08;
+  const t0 = performance.now();
+  drawAt(t);
+  drawMs = drawMs * 0.9 + (performance.now() - t0) * 0.1;
+  updateWeatherMeter(now);
+  requestAnimationFrame(loopFrame);
+}
+
+/* --------------------------------- report --------------------------------- */
+const WEATHER_PATHS = SPRITES.map((n) => 'v6/weather/' + n + '.png');
+const CANDIDATE_PATHS = [
+  'v6/candidates/thanksgiving/pilgrim_man_standalone.png',
+  'v6/candidates/thanksgiving/pilgrim_woman_standalone.png',
+  'v6/candidates/thanksgiving/turkey_standalone.png',
+  'v6/candidates/easter/easter_bunny_no_basket.png',
+  'v6/candidates/easter/easter_basket_with_eggs.png',
+];
+const APPROVED_PATHS = [
+  'art/turkey_NEW_CARTOON.png',
+];
+const cakePaths = [];
+
+const HASH_IDS = [
+  ['hash-pilgrim-man', 'v6/candidates/thanksgiving/pilgrim_man_standalone.png'],
+  ['hash-pilgrim-woman', 'v6/candidates/thanksgiving/pilgrim_woman_standalone.png'],
+  ['hash-bunny', 'v6/candidates/easter/easter_bunny_no_basket.png'],
+  ['hash-basket', 'v6/candidates/easter/easter_basket_with_eggs.png'],
+  ['hash-fireworks', 'fireworks_user/manifest.json'],
+  ['hash-turkey', 'v6/candidates/thanksgiving/turkey_standalone.png'],
+];
+
+const BLOCKERS = [
+  'nine reindeer — 36 jointed legs and hidden underpaint do not exist; full gallop stays BLOCKED (checkpoint 2)',
+  'spider — upper-leg underpaint for large steps does not exist; small warp only, and the v4 eight-leg spider remains the only authorised source',
+  'pilgrims — separate roots now exist as candidates, but sleeves/forearms and foot layers for a wave or walk do not',
+  'bunny — separate basket now exists as a candidate, but ear and paw layers do not',
+  'turkey — the alternate standalone drawing has no leg or neck anatomy; the v4 strut remains the limit',
+];
+
+function buildReport() {
+  const s = report.scenes;
+  const w = s.weather;
+  const lines = [
+    'PACK: FCC_FREEBUFF_UNIFIED_CARTOON_ASSETS_RIGS_WEATHER_v6 + 07_V7_CORRECTED_FINAL_ASSETS/birthday — preview only; FCC application source untouched',
+    'ACTIVE OVERRIDE: birthday cake uses the v7 five-candle base, five separate flame sprites and the wick rig — owner approval pending before any FCC app change',
+    'APPROVED SOURCE: 01_APPROVED_CARTOON_AND_RIGS_V4/art/ (v4) — unchanged; this page adds v5 particles, v6 candidates and the v7 corrected cake',
+    'SOURCE ROOTS: art/* = 01_APPROVED_CARTOON_AND_RIGS_V4/art/ · v6/weather/* = 02_INDEPENDENT_WEATHER_PARTICLES_V5/sprites/runtime_128/ · v6/candidates/* = 03_NEW_CARTOON_COMPONENT_CANDIDATES/extracted_transparent_pngs/<category>/ · v7/birthday/* = 07_V7_CORRECTED_FINAL_ASSETS/birthday/ (copies are byte-identical to the pack)',
+    'PIPELINE: weather particles have no rig JSON (13 static sprites moved in code); candidate scenes are whole-sprite transforms, not rigs; the v7 cake uses its own wick rig; v4 rig JSON applies to checkpoints 1–3 only',
+    'EFFECT IDS: cp4/weather · cp4/pilgrims · cp4/bunny · cp4/cake · cp4/fireworks · cp4/turkey',
+    w ? 'weather: ' + w.modes.length + ' modes, ' + w.sprites + ' independent v5 sprites, ' + w.plateCount + ' weather plates referenced' : 'weather: not loaded',
+    w ? '  modes: ' + Object.entries(w.counts).map(([m, n]) => m + '(' + n + ')').join(' ') : '',
+    w ? '  lightning: one 0.14 s bolt every 6.5–9.5 s, never a full-screen flash' : '',
+    w ? '  wind ' + w.wind + ' · intensity ' + w.intensity.toFixed(2) + ' · dashboard ' + w.backdrop + ' · seed 0x' + SEED.toString(16) : '',
+    s.pilgrims ? 'pilgrims: man ' + s.pilgrims.man.join('×') + ' + woman ' + s.pilgrims.woman.join('×') + ' — two separate candidate sprites; whole-figure motion only' : 'pilgrims: not loaded',
+    s.bunny ? 'bunny: ' + s.bunny.bunny.join('×') + ' + basket ' + s.bunny.basket.join('×') + ' — basket planted, bunny hops; ears/paws still blocked' : 'bunny: not loaded',
+    s.cake ? 'cake: ' + s.cake.cake.join('×') + ' v7 five-candle base + ' + s.cake.flames + ' anchored flames — cake static; wick anchors from cake_five_candle_rig.json' : 'cake: not loaded',
+    s.fireworks ? 'fireworks: ' + s.fireworks.rockets + ' rockets, bursts ' + s.fireworks.bursts.join(' + ') + '; ' + s.fireworks.crops + ' exact crops from ' + s.fireworks.sheet + ' ' + s.fireworks.sheetPx.join('×') + ' (sheet sha256 ' + s.fireworks.sheetSha + ')' : 'fireworks: not loaded',
+    'CANDIDATE STATUS: approval required for pilgrims, bunny/basket, turkey alternate; the gold fireworks candidate is retired from this page — the owner sheet is authoritative',
+    'NOT SELECTED: bat/elf alternates, alternate seven-bulb string and 30 alternate leaves stay candidates — v4 approved sprites remain the active art',
+    'LOAD ERRORS: ' + (report.missing.length ? report.missing.join('; ') : 'none'),
+    'MISSING / BLOCKED: ' + BLOCKERS.join(' | '),
+  ];
+  for (const src of (s.sources || [])) lines.push('  ' + src.path + ' sha256 ' + src.sha);
+  return lines;
+}
+
+function renderReport() {
+  reportEl.textContent = buildReport().join('\n');
+}
+
+/* ---------------------------------- boot ---------------------------------- */
+function chips() {
+  const host = document.getElementById('mode-chips');
+  for (const mode of MODES) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.mode = mode;
+    b.textContent = mode;
+    b.setAttribute('aria-pressed', String(mode === weatherMode));
+    b.addEventListener('click', () => setMode(mode));
+    host.appendChild(b);
+  }
+}
+
+function addTurkeySplit() {
+  const host = document.getElementById('turkey-split');
+  const fig = document.createElement('figure');
+  fig.innerHTML = '<img src="' + BASE + 'v6/candidates/thanksgiving/turkey_standalone.png" alt="candidate turkey drawing">' +
+    '<figcaption>candidate turkey (456 × 495) — not approved, not rigged</figcaption>';
+  host.appendChild(fig);
+  const fig2 = document.createElement('figure');
+  fig2.innerHTML = '<img src="' + BASE + 'art/turkey_NEW_CARTOON.png" alt="approved v4 turkey">' +
+    '<figcaption>approved v4 turkey (401 × 410) — still the active source</figcaption>';
+  host.appendChild(fig2);
+}
+
+async function boot() {
+  fitWeatherCanvas();
+  chips();
+  addTurkeySplit();
+
+  reportEl.textContent = 'loading v5 weather sprites…';
+  for (const name of SPRITES) {
+    try { await loadSprite(name); }
+    catch (e) { report.missing.push('weather/' + name + '.png'); }
+  }
+
+  reportEl.textContent = 'loading v6 candidates…';
+  try {
+    const [man, woman] = await Promise.all([
+      load(BASE + 'v6/candidates/thanksgiving/pilgrim_man_standalone.png'),
+      load(BASE + 'v6/candidates/thanksgiving/pilgrim_woman_standalone.png'),
+    ]);
+    pilgrimImgs = { man, woman };
+  } catch (e) { report.missing.push('pilgrim candidates'); }
+
+  try {
+    const [bunny, basket] = await Promise.all([
+      load(BASE + 'v6/candidates/easter/easter_bunny_no_basket.png'),
+      load(BASE + 'v6/candidates/easter/easter_basket_with_eggs.png'),
+    ]);
+    bunnyImgs = { bunny, basket };
+  } catch (e) { report.missing.push('bunny candidates'); }
+
+  try {
+    cakePaths.push('v7/birthday/cake_five_candle_rig.json');
+    cakeRig = await loadJson(BASE + 'v7/birthday/cake_five_candle_rig.json');
+    cakePaths.push('v7/birthday/' + cakeRig.base);
+    cakeImg = await load(BASE + 'v7/birthday/' + cakeRig.base);
+    for (const f of cakeRig.flames) {
+      cakePaths.push('v7/birthday/' + f.flame_sprite);
+      flameImgs.push(await load(BASE + 'v7/birthday/' + f.flame_sprite));
+    }
+  } catch (e) { report.missing.push('v7 cake'); }
+
+  try {
+    const loaded = await loadFireworks({ BASE, load });
+    fwField = createFireworks({
+      canvas: fwCanvas,
+      rockets: loaded.rockets,
+      bursts: loaded.bursts,
+      timing: FIREWORK_PRESETS.checkpoint4,
+    });
+    fwReport = fireworksReport(loaded, FIREWORK_PRESETS.checkpoint4);
+  } catch (e) { report.missing.push('fireworks assets'); }
+
+  // Candidate alternates kept out of the preview on purpose: the pack marks the
+  // v4 bat/elf sprites, the seven-bulb light string and the 30 v4 leaves as the
+  // preferred active art, so only the five checkpoint fixes are wired here.
+
+  reportEl.textContent = 'hashing sources…';
+  const sources = await sourcesOf([...WEATHER_PATHS, ...CANDIDATE_PATHS, ...APPROVED_PATHS, ...cakePaths]);
+  if (fwReport) sources.push(...fwReport.sources);
+  hashByPath = Object.fromEntries(sources.map((s) => [s.path, s.sha]));
+  for (const [id, path] of HASH_IDS) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = 'sha256 ' + (hashByPath[path] || 'unavailable');
+  }
+  const cakeHash = cakeRig ? hashByPath['v7/birthday/' + cakeRig.base] : null;
+  document.getElementById('hash-cake').textContent = 'sha256 ' + (cakeHash || 'unavailable');
+
+  report.scenes.sources = sources;
+  report.scenes.weather = {
+    sprites: SPRITES.length,
+    modes: MODES,
+    counts: Object.fromEntries(MODES.map((m) => [m, buildField(m, DW, DH, intensity).length])),
+    plateCount: 0,
+    wind: windLabel(),
+    intensity,
+    backdrop: theme,
+  };
+  if (pilgrimImgs) report.scenes.pilgrims = {
+    man: [pilgrimImgs.man.naturalWidth, pilgrimImgs.man.naturalHeight],
+    woman: [pilgrimImgs.woman.naturalWidth, pilgrimImgs.woman.naturalHeight],
+  };
+  if (bunnyImgs) report.scenes.bunny = {
+    bunny: [bunnyImgs.bunny.naturalWidth, bunnyImgs.bunny.naturalHeight],
+    basket: [bunnyImgs.basket.naturalWidth, bunnyImgs.basket.naturalHeight],
+  };
+  if (cakeImg && cakeRig && flameImgs.length === cakeRig.flames.length) report.scenes.cake = {
+    cake: [cakeImg.naturalWidth, cakeImg.naturalHeight],
+    flames: flameImgs.length,
+    phases: cakeRig.flames.map((f) => f.phase_offset_seconds),
+    colors: cakeRig.flames.map((f) => f.candle_color),
+    anchored: true,
+    duration: cakeRig.animation.duration_seconds,
+  };
+  if (fwReport) report.scenes.fireworks = fwReport;
+
+  field = buildField(weatherMode, DW, DH, intensity);
+  setMode(weatherMode);
+  drawAt(0);
+  renderReport();
+  updateWeatherMeter(0, true);
+
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const rb = document.getElementById('reduce');
+    rb.checked = true;
+    rb.dispatchEvent(new Event('change'));
+  }
+  requestAnimationFrame(loopFrame);
+}
+
+installErrorReport(reportEl);
+
+document.getElementById('pause').addEventListener('change', (e) => { stage.paused = e.target.checked; });
+document.getElementById('reduce').addEventListener('change', (e) => { stage.reduced = e.target.checked; drawAt(t); });
+document.getElementById('speed').addEventListener('input', (e) => { stage.speed = Number(e.target.value); });
+window.addEventListener('resize', () => { fitWeatherCanvas(); drawAt(t); });
+document.getElementById('light').addEventListener('change', (e) => {
+  theme = e.target.checked ? 'light' : 'dark';
+  if (report.scenes.weather) report.scenes.weather.backdrop = theme;
+  renderReport();
+  drawAt(t);
+  updateWeatherMeter(0, true);
+});
+document.getElementById('intensity').addEventListener('input', (e) => {
+  intensity = clamp(Number(e.target.value), 0.25, 1.7);
+  field = buildField(weatherMode, DW, DH, intensity);
+  recomputeCounts();
+  if (report.scenes.weather) report.scenes.weather.intensity = intensity;
+  renderReport();
+  drawAt(t);
+  updateWeatherMeter(0, true);
+});
+document.getElementById('wind').addEventListener('change', (e) => {
+  windDir = Number(e.target.value);
+  if (report.scenes.weather) report.scenes.weather.wind = windLabel();
+  renderReport();
+  drawAt(t);
+  updateWeatherMeter(0, true);
+});
+
+window.__cp4Report = () => ({
+  t,
+  mode: weatherMode,
+  intensity,
+  windDir,
+  particles: particleState.length,
+  splashes: splashState.length,
+  flash: flashState,
+  scenes: report.scenes,
+  missing: report.missing,
+  blockers: BLOCKERS,
+});
+window.__cp4Particles = () => particleState.map((p) => ({ id: p.id, kind: p.kind, x: +p.x.toFixed(1), y: +p.y.toFixed(1), w: p.w, alpha: +p.alpha.toFixed(2) }));
+window.__cp4Weather = (mode, amount, wind) => {
+  if (mode !== undefined) {
+    if (!MODES.includes(mode)) throw new Error('unknown mode ' + mode);
+    if (amount !== undefined) {
+      intensity = clamp(Number(amount), 0.25, 1.7);
+      const slider = document.getElementById('intensity');
+      if (slider) slider.value = intensity;
+    }
+    if (wind !== undefined) {
+      windDir = Math.max(-1, Math.min(1, Number(wind)));
+      const sel = document.getElementById('wind');
+      if (sel) sel.value = String(windDir);
+    }
+    setMode(mode);
+  }
+  return { mode: weatherMode, count: particleState.length, particles: window.__cp4Particles() };
+};
+window.__cp4Candidates = () => ({
+  pilgrims: pilgrimsState,
+  bunny: bunnyState,
+  flames: flameState,
+  fireworks: fwField ? fwField.state : [],
+});
+window.__tickAt = (seconds) => { drawAt(seconds); return { t, particles: particleState.length, splashes: splashState.length, flash: flashState }; };
+
+boot().catch((e) => { reportEl.textContent = 'FAILED: ' + (e && e.stack ? e.stack : e); });
+</script>
+</body>
+</html>

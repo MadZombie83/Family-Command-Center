@@ -1,0 +1,42 @@
+# FCC OS boot splash: keep the boot-menu artwork on screen while the kernel,
+# initramfs and systemd come up. The image is fitted without distortion, so a
+# 4:3 panel gets letterbox bands in the artwork's own border colour. Plymouth
+# can change mode when the DRM driver takes over, so the refresh callback
+# refits whenever the window size changes.
+splash_image = Image("splash.png");
+splash_sprite = Sprite();
+splash_sprite.SetZ(-10000);
+splash_screen_width = -1;
+splash_screen_height = -1;
+
+fun fit_splash ()
+  {
+    splash_window_width = Window.GetWidth();
+    splash_window_height = Window.GetHeight();
+    if (splash_window_width <= 0 || splash_window_height <= 0)
+      return;
+    if (splash_window_width == splash_screen_width && splash_window_height == splash_screen_height)
+      return;
+    splash_screen_width = splash_window_width;
+    splash_screen_height = splash_window_height;
+    # Compare ratios by cross-multiplying: this language divides integers.
+    if (splash_window_height * splash_image.GetWidth() > splash_window_width * splash_image.GetHeight())
+      {
+        splash_draw_width = splash_window_width;
+      }
+    else
+      {
+        splash_draw_width = splash_image.GetWidth() * splash_window_height / splash_image.GetHeight();
+      }
+    splash_draw_height = splash_image.GetHeight() * splash_draw_width / splash_image.GetWidth();
+    splash_scaled = splash_image.Scale(splash_draw_width, splash_draw_height);
+    splash_sprite.SetImage(splash_scaled);
+    splash_sprite.SetX(Window.GetX() + (splash_window_width - splash_draw_width) / 2);
+    splash_sprite.SetY(Window.GetY() + (splash_window_height - splash_draw_height) / 2);
+  }
+
+# Border colour of the artwork, so letterbox bands do not read as black bars.
+Window.SetBackgroundTopColor(0.082, 0.078, 0.165);
+Window.SetBackgroundBottomColor(0.082, 0.078, 0.165);
+fit_splash();
+Plymouth.SetRefreshFunction(fit_splash);

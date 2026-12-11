@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Connect to your household</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #202832;
+        --panel: #283440;
+        --line: #3c4b54;
+        --text: #dde7e8;
+        --muted: #9fb0b4;
+        --accent: #46ada7;
+        --focus: #8fe3dc;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        padding: 28px 20px calc(28px + env(safe-area-inset-bottom));
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background:
+          radial-gradient(700px 420px at 75% -10%, rgba(70, 173, 167, 0.22), transparent 62%),
+          linear-gradient(180deg, #26313b, #202832 60%, #1b222b);
+        color: var(--text);
+        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        font-size: 16px;
+        line-height: 1.5;
+      }
+      main {
+        width: min(460px, 100%);
+        padding: 22px;
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        background: rgba(40, 52, 64, 0.94);
+        box-shadow: 0 24px 50px -30px rgba(0, 0, 0, 0.9);
+      }
+      .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+      .brand img { width: 48px; height: 48px; border-radius: 14px; }
+      h1 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
+      .sub { margin: 0 0 18px; color: var(--muted); font-size: 13.5px; }
+      label { display: block; font-size: 12.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+      input {
+        width: 100%;
+        padding: 14px 12px;
+        font-size: 17px;
+        font-family: inherit;
+        color: var(--text);
+        background: #232e38;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        outline: none;
+      }
+      input:focus { border-color: var(--focus); box-shadow: 0 0 0 3px rgba(143, 227, 220, 0.22); }
+      button {
+        width: 100%;
+        margin-top: 14px;
+        padding: 15px;
+        font: inherit;
+        font-weight: 800;
+        color: #0e2624;
+        background: linear-gradient(160deg, #7fcfc8, #46ada7);
+        border: 0;
+        border-radius: 12px;
+      }
+      button:active { transform: translateY(1px); }
+      button:disabled { opacity: .65; }
+      .nearby { margin-bottom: 20px; }
+      .nearby p { margin: 8px 0; color: var(--muted); font-size: 13px; }
+      .server-choice { text-align: left; color: var(--text); background: #232e38; border: 1px solid var(--line); }
+      .server-choice small { display: block; font-weight: 400; overflow-wrap: anywhere; }
+      [hidden] { display: none !important; }
+      .error { min-height: 20px; margin: 10px 0 0; color: #f3a19a; font-size: 13px; }
+      .hint { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid rgba(60, 75, 84, 0.8); color: var(--muted); font-size: 12.5px; }
+      .hint code { color: var(--text); background: rgba(255, 255, 255, 0.06); padding: 1px 5px; border-radius: 5px; }
+      .hint ol { margin: 8px 0 0; padding-left: 18px; }
+      .hint li { margin-bottom: 4px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="brand">
+        <img src="icon.png" alt="" />
+        <div>
+          <h1>Family Command Center</h1>
+          <p class="sub">Your household, on this phone.</p>
+        </div>
+      </div>
+
+      <section class="nearby" id="nearby" hidden aria-label="Nearby household servers">
+        <button type="button" id="find-servers">Find servers on this Wi-Fi</button>
+        <p id="discovery-status" role="status" aria-live="polite"></p>
+        <div id="discovered-servers"></div>
+      </section>
+      <button type="button" id="scan-qr">Scan QR code</button>
+      <p class="sub" style="text-align:center;margin-top:14px">Or paste an address or invitation</p>
+      <form id="connect" novalidate>
+        <label for="server">Server address or invitation link</label>
+        <input
+          id="server"
+          name="server"
+          type="url"
+          inputmode="url"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          placeholder="Paste an address or private invitation"
+        />
+        <button type="submit">Connect</button>
+        <p class="error" id="error" role="alert"></p>
+      </form>
+
+      <div class="hint">
+        <p><strong>Have a QR code?</strong> Tap Scan QR code above. The app connects to the server or opens your invitation here.</p>
+        Use your household's HTTPS address, such as <code>https://family.example.org</code>,
+        or its LAN address, such as <code>http://192.168.1.20:8123</code>.
+        A LAN address without a port gets the default <code>8123</code> added.
+        <ol>
+          <li>A local IP address works on the same home Wi-Fi as the server.</li>
+          <li>The public HTTPS address works at home or away.</li>
+          <li>To change the address later: Settings → This device → Change server address.</li>
+        </ol>
+      </div>
+    </main>
+
+    <script>
+      (function () {
+        var form = document.getElementById('connect');
+        var input = document.getElementById('server');
+        var error = document.getElementById('error');
+        var bridge = window.FCCAndroid;
+        var scan = document.getElementById('scan-qr');
+        if (scan) {
+          scan.hidden = !bridge || typeof bridge.scanQr !== 'function';
+          scan.addEventListener('click', function () { if (bridge && typeof bridge.scanQr === 'function') bridge.scanQr(); });
+        }
+        var button = form.querySelector('button');
+        var nearby = document.getElementById('nearby');
+        var find = document.getElementById('find-servers');
+        var discoveryStatus = document.getElementById('discovery-status');
+        var choices = document.getElementById('discovered-servers');
+        var found = Object.create(null);
+        var count = 0;
+        if (nearby && bridge && typeof bridge.findServers === 'function') {
+          nearby.hidden = false;
+          window.fccDiscoveryUpdate = function (state) {
+            if (typeof state.searching === 'boolean') {
+              find.disabled = state.searching;
+              find.textContent = state.searching ? 'Searching this Wi-Fi…' : 'Search again';
+              discoveryStatus.textContent = state.searching ? 'Looking for Family Command Center servers…'
+                : state.message || (count ? 'Choose your server to connect.'
+                : 'No servers found. Check that FCC is running on the same Wi-Fi with LAN access enabled. Guest Wi-Fi, VPNs or a firewall can block discovery. You can still scan a QR code or paste an address.');
+            }
+            if (!state.origin || found[state.origin]) return;
+            found[state.origin] = true; count += 1;
+            var choice = document.createElement('button');
+            choice.type = 'button'; choice.className = 'server-choice';
+            var name = document.createElement('span'); name.textContent = state.name || 'Family Command Center';
+            var address = document.createElement('small'); address.textContent = state.origin;
+            choice.appendChild(name); choice.appendChild(address);
+            choice.addEventListener('click', function () { input.value = state.origin; connect(state.origin); });
+            choices.appendChild(choice);
+            discoveryStatus.textContent = count === 1 ? 'Found a server. Tap it to connect.' : 'Found ' + count + ' servers. Choose your household’s server.';
+          };
+          function search() {
+            found = Object.create(null); count = 0; choices.textContent = '';
+            try { bridge.findServers(); }
+            catch (failure) { window.fccDiscoveryUpdate({searching:false, message:'Search is unavailable. Scan a QR code or paste an address.'}); }
+          }
+          find.addEventListener('click', search);
+          search();
+        }
+        window.fccConnectionError = function (message) {
+          error.textContent = message;
+          button.disabled = false;
+          button.textContent = 'Connect';
+        };
+
+        if (bridge && typeof bridge.savedServer === 'function') {
+          var saved = bridge.savedServer();
+          // After a restart or an address change the saved server no longer
+          // answers. Show the address that was tried so it can be corrected.
+          if (!saved && typeof bridge.lastServer === 'function') saved = bridge.lastServer();
+          if (saved) input.value = saved;
+        }
+
+        function normalise(raw) {
+          var value = String(raw || '').trim();
+          if (!value) return '';
+          if (!/^(?:https?|fcc):\/\//i.test(value)) value = (/^(?:\d{1,3}\.|localhost\b|\[)/i.test(value) || /:8123(?:\/|$)/.test(value) ? 'http://' : 'https://') + value;
+          // A plain-HTTP server answers only on its configured port, so a bare
+          // address such as http://192.168.1.20 is rejected by the server.
+          try {
+            var url = new URL(value);
+            if (url.protocol === 'http:' && !url.port) { url.port = '8123'; value = url.href; }
+          } catch (invalid) { /* the check below rejects unusable input */ }
+          return value.replace(/\/+$/, '');
+        }
+
+        function connect(raw) {
+          if (button.disabled) return;
+          error.textContent = '';
+          var server = normalise(raw);
+          if (!/^(?:https?|fcc):\/\/[^\s]+$/i.test(server)) {
+            error.textContent = 'Paste the server address or the private invitation link.';
+            return;
+          }
+          if (!bridge || typeof bridge.saveServer !== 'function') {
+            error.textContent = 'This screen only works inside the Family Command Center app.';
+            return;
+          }
+          button.disabled = true;
+          button.textContent = 'Connecting…';
+          try {
+            if (!bridge.saveServer(server)) window.fccConnectionError('This is not an FCC server or invitation link. Check the copied link and try again.');
+          } catch (failure) {
+            window.fccConnectionError('The app could not save the address. Close and reopen FCC, then try again.');
+          }
+        }
+        form.addEventListener('submit', function (event) {
+          event.preventDefault(); connect(input.value);
+        });
+      })();
+    </script>
+  </body>
+</html>

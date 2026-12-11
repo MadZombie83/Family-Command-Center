@@ -1,0 +1,461 @@
+/* ------------------------------------------------------------------------- */
+/* Family Frame: a full-screen photo slideshow for a television              */
+/* ------------------------------------------------------------------------- */
+
+.frame-view {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  color: #f4f7ff;
+  background: #04060b;
+  outline: none;
+  overflow: hidden;
+}
+
+.frame-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #04060b;
+}
+
+/* The photo fills the stage box and letterboxes inside it. Sizing by flex/grid
+   percentages would leave a tall photo at its natural height, so the image is
+   pinned to the stage and `object-fit` does the fitting. */
+.frame-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  animation: frame-fade-in 700ms ease both;
+}
+
+@keyframes frame-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.frame-bar {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex: 0 0 auto;
+  padding: 20px 34px 26px;
+  background: linear-gradient(180deg, rgba(4, 6, 11, 0), rgba(4, 6, 11, 0.92) 55%);
+}
+
+.frame-caption {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.frame-caption strong {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.frame-caption span {
+  color: rgba(244, 247, 255, 0.68);
+  font-size: 22px;
+}
+
+.frame-dots {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  max-width: 40vw;
+  overflow: hidden;
+}
+
+.frame-dots span {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  border-radius: 50%;
+  background: rgba(244, 247, 255, 0.28);
+}
+
+.frame-dots span.is-active {
+  background: rgba(244, 247, 255, 0.92);
+}
+
+.frame-position {
+  margin-left: auto;
+  color: rgba(244, 247, 255, 0.72);
+  font-size: 22px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.frame-dots + .frame-position {
+  margin-left: 0;
+}
+
+.frame-empty {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 12px;
+  color: rgba(244, 247, 255, 0.62);
+  text-align: center;
+  padding: 40px;
+}
+
+.frame-empty strong {
+  color: #f4f7ff;
+  font-size: 32px;
+  letter-spacing: -0.02em;
+}
+
+.frame-empty span {
+  font-size: 22px;
+  max-width: 40ch;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .frame-photo {
+    animation: none;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Household settings panel and guest upload page                             */
+/* -------------------------------------------------------------------------- */
+
+.frame-settings-empty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-1);
+}
+
+.frame-settings-empty > div {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.frame-album-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.frame-album-pick {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.frame-section-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.frame-section-head > div {
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.frame-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: 10px;
+}
+
+.frame-tile {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-1);
+}
+
+.frame-tile img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: var(--bg-1);
+}
+
+.frame-tile figcaption {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: space-between;
+  padding: 6px 8px;
+  flex-wrap: wrap;
+}
+
+.frame-tile--pending {
+  border-color: var(--amber);
+}
+
+.frame-tile__meta {
+  font-size: 12px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.frame-tile__actions {
+  display: flex;
+  gap: 4px;
+}
+
+.frame-file {
+  position: relative;
+  cursor: pointer;
+}
+
+.frame-file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.frame-pending {
+  margin-top: 12px;
+  padding: 10px;
+  border-radius: var(--radius);
+  border: 1px solid var(--amber);
+  background: var(--surface-1);
+}
+
+.frame-uploads {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.frame-upload {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.frame-upload small {
+  margin-left: auto;
+  text-align: right;
+}
+
+.frame-upload--done small { color: var(--green); }
+.frame-upload--failed small { color: var(--red-bright); }
+
+.frame-invites {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.frame-invite-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.frame-invite {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--surface-2);
+  background: var(--surface-1);
+  flex-wrap: wrap;
+}
+
+.frame-invite > div:first-child {
+  flex: 1 1 220px;
+}
+
+.frame-advanced {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.frame-advanced__body {
+  margin-top: 10px;
+  display: grid;
+  gap: 10px;
+}
+
+.frame-tv-options {
+  display: grid;
+  gap: 10px;
+}
+
+/* A television sets up its own photos while the settings lock is on. */
+.frame-screen-setup {
+  display: grid;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+/* The phone lists every screen, so a person can pick which TV opens in photos. */
+.frame-screens {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.frame-screen-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.frame-screen {
+  display: grid;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--surface-2);
+  background: var(--surface-1);
+}
+
+.frame-screen__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.frame-screen__head .input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.frame-screen__meta {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.frame-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.frame-check span {
+  display: grid;
+  gap: 2px;
+}
+
+.frame-check small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.frame-number {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+.frame-number small {
+  color: var(--muted);
+}
+
+.frame-number .input {
+  max-width: 96px;
+}
+
+.frame-danger .setting-row__title {
+  color: var(--red-bright);
+}
+
+/* ------------------------------- guest page ------------------------------- */
+
+.frame-upload-card {
+  width: min(560px, 100%);
+  display: grid;
+  gap: 12px;
+}
+
+.frame-upload-lead {
+  margin: 0;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.frame-upload-actions {
+  display: grid;
+  gap: 8px;
+}
+
+.frame-upload-actions .btn {
+  min-height: 52px;
+  font-size: 15px;
+}
+
+.frame-sent {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.frame-sent__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-1);
+  border: 1px solid var(--surface-2);
+}
+
+.frame-sent__row span {
+  min-width: 0;
+  flex: 1;
+}
+
+.frame-sent__row small {
+  color: var(--muted);
+  text-align: right;
+}
+
+.frame-sent__row--sent small { color: var(--green); }
+.frame-sent__row--failed small { color: var(--red-bright); }

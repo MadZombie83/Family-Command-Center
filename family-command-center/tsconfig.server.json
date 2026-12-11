@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "outDir": "dist",
+    "rootDir": ".",
+    "sourceMap": true,
+    "types": ["node"],
+    "noEmit": false
+  },
+  "include": ["server/**/*.ts", "shared/**/*.ts", "scripts/**/*.ts", "tests/**/*.ts"],
+  "exclude": ["tests/kiosk-studio-manager.test.ts", "tests/kiosk-scroll-body.test.ts", "tests/reading-ui.test.ts",     "tests/display-animation-budget.test.ts", "tests/tv-pin-signin.test.ts"]
+}

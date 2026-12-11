@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FCC v4 rigging checkpoint 2 — nine reindeer, Santa, witch</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0d1117; color: #e6edf3; font: 14px/1.45 system-ui, sans-serif; }
+  header { padding: 18px 22px 6px; }
+  h1 { font-size: 19px; margin: 0 0 4px; }
+  p.lead { margin: 0 0 10px; color: #9aa7b4; max-width: 960px; }
+  .controls { display: flex; gap: 16px; align-items: center; padding: 0 22px 12px; flex-wrap: wrap; }
+  .controls label { display: flex; gap: 6px; align-items: center; color: #9aa7b4; }
+  .controls button { background: #1f6feb; border: 0; border-radius: 6px; color: #fff; cursor: pointer; font: inherit; padding: 5px 12px; }
+  .controls button:hover { background: #388bfd; }
+  main { display: grid; grid-template-columns: 1fr; gap: 16px; padding: 0 22px 8px; }
+  section { background: #151b23; border: 1px solid #232c37; border-radius: 10px; padding: 12px 14px; }
+  section h2 { font-size: 15px; margin: 0 0 2px; }
+  .path { font: 12px/1.4 ui-monospace, monospace; color: #7ee787; word-break: break-all; }
+  .hash { font: 11px/1.4 ui-monospace, monospace; color: #8b949e; word-break: break-all; }
+  canvas { width: 100%; height: auto; background: repeating-conic-gradient(#1b2430 0% 25%, #141b23 0% 50%) 50% / 22px 22px; border-radius: 8px; margin: 8px 0; }
+  .note { font-size: 12px; color: #d29922; margin-top: 8px; }
+  .note strong { color: #f0883e; }
+  .maps { display: flex; gap: 10px; flex-wrap: wrap; }
+  .maps figure { margin: 0; flex: 1 1 320px; }
+  .maps img { width: 100%; border-radius: 6px; background: #0d1117; }
+  .maps figcaption { font-size: 11px; color: #8b949e; }
+  pre { margin: 0 22px 16px; background: #151b23; border: 1px solid #232c37; border-radius: 10px; padding: 12px 14px; font: 12px/1.5 ui-monospace, monospace; white-space: pre-wrap; color: #c9d1d9; }
+  #angle-dump { white-space: pre; overflow-x: auto; color: #7ee787; }
+</style>
+</head>
+<body>
+<header>
+  <h1>v4 rigging checkpoint 2 — nine reindeer on per-deer leg phases, waving Santa, bounce-free witch</h1>
+  <p class="lead">Rendered from <code>art/christmas/santa_nine_reindeer.png</code>, <code>art/halloween/witch_on_broom_NEW_CARTOON.png</code> and their rig JSON. The v4 pack ships <b>no separated reindeer or Santa parts</b>: the reindeer are one flat sheet and the legs are painted in, so each deer's own leg band is warped on that deer's JSON phase — independent hoof motion, not an articulated gallop. Santa's wave is a mitten-only warp about an estimated pivot (the rig records no elbow, only 7–10 px of allowed mitten travel). The witch's whole-body vertical offset is zero. The dashboard is untouched.</p>
+</header>
+<div class="controls">
+  <label><input type="checkbox" id="pause"> pause</label>
+  <label><input type="checkbox" id="mesh"> show warp mesh</label>
+  <label>speed <input type="range" id="speed" min="0.25" max="1.75" step="0.05" value="1"></label>
+  <button id="dump" type="button">dump deer phases: t = 1.00 s vs 1.25 s</button>
+  <span class="hash" id="clock">—</span>
+</div>
+<main>
+  <section>
+    <h2>Santa and nine reindeer</h2>
+    <div class="path">art/santa_nine_reindeer.png — 1366 × 305 <span class="hash">(pack path art/christmas/santa_nine_reindeer.png)</span></div>
+    <div class="hash" id="hash-santa">sha256 …</div>
+    <canvas id="santa" width="1466" height="365"></canvas>
+    <div class="maps" id="maps-santa"></div>
+    <div class="note"><strong>Missing for a real gallop:</strong> “separate 4 jointed legs per base animal, upper/lower segment overlap + rear-of-torso underpainting” (pack CSV: BLOCKER for full gallop). <strong>Missing for a full arm wave:</strong> “right arm behind mitten + coat sleeve at shoulder” (pack CSV: OPTIONAL). This page is the limited-warp preview the release gate asks for; nothing is redrawn, and Rudolph's nose is the source's own red pixels. Santa's elbow pivot is also an estimate derived from the rig's 7–10 px mitten travel, not a joint the pack records.</div>
+  </section>
+  <section>
+    <h2>Witch in flight</h2>
+    <div class="path">art/witch_on_broom_NEW_CARTOON.png — 542 × 446 <span class="hash">(pack path art/halloween/witch_on_broom_NEW_CARTOON.png)</span></div>
+    <div class="hash" id="hash-witch">sha256 …</div>
+    <canvas id="witch" width="700" height="474"></canvas>
+    <div class="maps" id="maps-witch"></div>
+    <div class="note">Hair, cape hem, broom bristles and hat tip move inside their rig ellipses with their own phases and drag delays. The body keeps a fixed vertical position: no hover bob, no horse-riding bounce.</div>
+  </section>
+</main>
+<pre id="report">loading…</pre>
+<pre id="angle-dump">press the dump button to print the nine deer phases and hoof offsets at two times</pre>
+
+<script type="module">
+import { BASE, load, loadJson, setHash, addMap, createLoop, createReport, installErrorReport, clamp01, smoothstep, cropOf, drawMesh } from './preview-core.js';
+
+const stage = { paused: false, speed: 1, mesh: false, freezeT: 0 };
+const clockEl = document.getElementById('clock');
+const reportEl = document.getElementById('report');
+const dumpEl = document.getElementById('angle-dump');
+
+const report = { santa: null, witch: null, missing: [] };
+const loop = createLoop({ stage, clockEl, sceneWord: 'scenes' });
+/* --------------------------- Santa + 9 reindeer -------------------------- */
+let lastDeer = [];
+let lastWave = null;
+
+async function startSanta() {
+  const rig = await loadJson(BASE + 'rigs/santa_reindeer.json');
+  const img = await load(BASE + 'art/santa_nine_reindeer.png');
+  const [W, H] = rig.canvas;
+  const deer = rig.subject_anchors.map((a, i) => ({
+    id: a.id,
+    phase: a.phase_offset_rad,
+    rear: a.rear_hoof,
+    fore: a.fore_hoof,
+    head: a.head_center,
+    period: 0.9 + 0.06 * (i % 4),
+    amp: 5,
+  }));
+  // Each deer owns a band around its own four painted legs. Bands tile the row
+  // and are split between neighbours, so no pixel is warped twice and every
+  // band border has zero displacement: the patch joins the source seamlessly.
+  deer.forEach((d) => { d.x0 = d.rear[0] - 42; d.x1 = d.fore[0] + 42; });
+  for (let i = 0; i < deer.length - 1; i++) {
+    const mid = (deer[i].x1 + deer[i + 1].x0) / 2;
+    deer[i].x1 = mid;
+    deer[i + 1].x0 = mid;
+  }
+  deer.forEach((d) => {
+    d.y0 = Math.min(d.rear[1], d.fore[1]) - 84;
+    d.y1 = Math.max(d.rear[1], d.fore[1]) + 18;
+    d.crop = cropOf(img, d.x0, d.y0, d.x1 - d.x0, d.y1 - d.y0);
+    d.cols = Math.max(3, Math.round((d.x1 - d.x0) / 22));
+    d.uRear = (d.rear[0] - d.x0) / (d.x1 - d.x0);
+    d.uFore = (d.fore[0] - d.x0) / (d.x1 - d.x0);
+  });
+
+  /* One gait definition: the renderer and every probe call this. */
+  function deerOffset(d, t, x, y) {
+    const u = (x - d.x0) / (d.x1 - d.x0);
+    const v = (y - d.y0) / (d.y1 - d.y0);
+    const ex = smoothstep(0, 0.17, u) * smoothstep(0, 0.17, 1 - u);
+    const ey = smoothstep(0, 0.38, v);
+    const theta = d.phase + (2 * Math.PI * t) / d.period;
+    // Rear and fore hooves sit exactly half a cycle apart: forelegs reach while
+    // hindlegs gather, which is the gait the rig describes.
+    const legPhase = ((u - d.uRear) / (d.uFore - d.uRear)) * Math.PI;
+    return d.amp * Math.sin(theta + legPhase) * ex * ey;
+  }
+
+  const mitten = (rig.other_points.find((p) => p.name === 'santa_right_mitten') || { xy: [281, 66] }).xy;
+  // ESTIMATED pivot, not a measured joint: the rig records only the mitten
+  // point and an allowed travel of 7–10 px, with the note "wave around elbow".
+  // This point is placed so a 13° swing moves the mitten ~9 px — inside that
+  // allowance — and is offset down-left to follow the raised-arm silhouette.
+  const pivot = [mitten[0] - 29, mitten[1] + 34];
+  const pivotIsEstimate = true;
+  const WAVE_MAX_DEG = 13;
+  function waveAngleDeg(t) {
+    const ph = (t % 3) / 3;
+    if (ph >= 0.55) return 0;
+    return WAVE_MAX_DEG * Math.sin(Math.PI * (ph / 0.55));
+  }
+  function waveDisp(t) {
+    const theta = waveAngleDeg(t) * Math.PI / 180;
+    return (x, y) => {
+      const r = Math.hypot(x - mitten[0], y - mitten[1]);
+      const w = 1 - smoothstep(18, 36, r);
+      if (w <= 0) return [0, 0];
+      const a = theta * w;
+      const dx0 = x - pivot[0], dy0 = y - pivot[1];
+      const ca = Math.cos(a), sa = Math.sin(a);
+      return [pivot[0] + dx0 * ca - dy0 * sa - x, pivot[1] + dx0 * sa + dy0 * ca - y];
+    };
+  }
+  const mittenCrop = cropOf(img, mitten[0] - 40, mitten[1] - 40, 80, 80);
+
+  setHash('hash-santa', 'art/santa_nine_reindeer.png');
+  addMap('maps-santa', 'guides/santa_reindeer_JOINT_MAP.png', 'joint map: 01 near the sleigh … 09 Rudolph leading');
+
+  const canvas = document.getElementById('santa');
+  const ctx = canvas.getContext('2d');
+  const PAD = 30;
+  const scale = Math.min(canvas.width / (W + PAD * 2), canvas.height / (H + PAD * 2));
+
+  function frame(t) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    const glideX = 14 * Math.sin(t * 0.5);
+    const floatY = 3 * Math.sin(0.9 * t + 1);
+    ctx.save();
+    ctx.translate(PAD + glideX, PAD + floatY);
+    ctx.drawImage(img, 0, 0);
+    for (const d of deer) {
+      drawMesh(ctx, d.crop, d.x0, d.y0, d.cols, 3, (x, y) => [0, deerOffset(d, t, x, y)], stage.mesh);
+    }
+    drawMesh(ctx, mittenCrop, mitten[0] - 40, mitten[1] - 40, 4, 4, waveDisp(t), stage.mesh);
+    ctx.restore();
+
+    lastDeer = deer.map((d) => ({
+      id: d.id,
+      phaseDeg: +(d.phase * 180 / Math.PI).toFixed(2),
+      periodS: +d.period.toFixed(2),
+      rearHoofDy: +deerOffset(d, t, d.rear[0], d.rear[1]).toFixed(2),
+      foreHoofDy: +deerOffset(d, t, d.fore[0], d.fore[1]).toFixed(2),
+      band: [Math.round(d.x0), Math.round(d.y0), Math.round(d.x1), Math.round(d.y1)],
+    }));
+    const mt = waveDisp(t)(mitten[0], mitten[1]);
+    lastWave = {
+      angleDeg: +waveAngleDeg(t).toFixed(2),
+      mittenDx: +mt[0].toFixed(2),
+      mittenDy: +mt[1].toFixed(2),
+      allowedPx: rig.other_points.find((p) => p.name === 'santa_right_mitten')?.allowed_motion_px ?? null,
+      glideX: +glideX.toFixed(2),
+      floatY: +floatY.toFixed(2),
+    };
+  }
+
+  report.santa = {
+    source: 'art/santa_nine_reindeer.png (pack art/christmas/santa_nine_reindeer.png)',
+    canvas: [W, H],
+    deer: deer.length,
+    rigChecks: rig.approved_checks,
+    bands: deer.map((d) => ({ id: d.id, phaseDeg: +(d.phase * 180 / Math.PI).toFixed(2), periodS: +d.period.toFixed(2) })),
+    nose: measureRudolphNose(img),
+    mitten,
+    pivot,
+    pivotIsEstimate,
+  };
+  return frame;
+}
+
+/* Rudolph's nose is source artwork; this measures it and never draws it. */
+function measureRudolphNose(img) {
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth; c.height = img.naturalHeight;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.drawImage(img, 0, 0);
+  const region = { x0: 1340, y0: 60, x1: Math.min(1366, img.naturalWidth), y1: 92 };
+  const d = x.getImageData(region.x0, region.y0, region.x1 - region.x0, region.y1 - region.y0).data;
+  let on = 0, minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+  const w = region.x1 - region.x0;
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i], g = d[i + 1], b = d[i + 2], a = d[i + 3];
+    if (a > 200 && r > 150 && g < 110 && b < 110 && r - g > 80) {
+      on += 1;
+      const px = region.x0 + (i / 4) % w;
+      const py = region.y0 + Math.floor((i / 4) / w);
+      minX = Math.min(minX, px); maxX = Math.max(maxX, px);
+      minY = Math.min(minY, py); maxY = Math.max(maxY, py);
+    }
+  }
+  return on ? { px: on, bbox: [minX, minY, maxX, maxY], w: maxX - minX + 1, h: maxY - minY + 1 } : { px: 0, bbox: null };
+}
+
+/* --------------------------------- witch --------------------------------- */
+let lastWitch = null;
+
+async function startWitch() {
+  const rig = await loadJson(BASE + 'rigs/witch.json');
+  const img = await load(BASE + 'art/witch_on_broom_NEW_CARTOON.png');
+  const [W, H] = rig.canvas;
+  const CROP_W = 210;              // the four rig ellipses all end before x = 210
+  const crop = cropOf(img, 0, 0, CROP_W, H);
+  const delays = { hat_tip: 0.09, hair_tip: 0.12, cape_corner: 0.18, broom_tail: 0.24 };
+  const omega = 2 * Math.PI / 3.2;  // slow follow, ~3.2 s
+  function witchDisp(t) {
+    const terms = rig.anchors.map((a) => ({
+      a,
+      th: omega * t - a.phase_offset_rad - omega * (delays[a.id] || 0),
+    }));
+    return (x, y) => {
+      let dx = 0, dy = 0;
+      for (const { a, th } of terms) {
+        const nx = (x - a.xy[0]) / a.radius[0];
+        const ny = (y - a.xy[1]) / a.radius[1];
+        const r = Math.hypot(nx, ny);
+        if (r >= 1) continue;
+        const w = 1 - r;
+        const ww = w * w * (3 - 2 * w);
+        dx += a.amplitude_px[0] * Math.sin(th) * ww;
+        dy += a.amplitude_px[1] * Math.cos(th) * ww;
+      }
+      return [dx, dy];
+    };
+  }
+
+  setHash('hash-witch', 'art/witch_on_broom_NEW_CARTOON.png');
+  addMap('maps-witch', 'guides/witch_JOINT_MAP.png', 'joint map: hair tip, cape corner, broom tail, hat tip');
+
+  const canvas = document.getElementById('witch');
+  const ctx = canvas.getContext('2d');
+  const PAD = 70;
+  // The source PNG is flush with its own top edge, and the hat tip warps up to
+  // 6 px, so the image sits inside a vertical pad instead of on the canvas edge.
+  const PAD_Y = 14;
+  const scale = Math.min(canvas.width / (W + PAD * 2), canvas.height / (H + PAD_Y * 2));
+
+  function frame(t) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    const glideX = 60 * Math.sin(t * 0.35);
+    ctx.save();
+    // No animated vertical term: the body cannot bob or bounce. The only y
+    // offset is the constant PAD_Y that keeps the hat inside the canvas.
+    ctx.translate(PAD + glideX, PAD_Y);
+    ctx.drawImage(img, 0, 0);
+    drawMesh(ctx, crop, 0, 0, 10, 9, witchDisp(t), stage.mesh);
+    ctx.restore();
+
+    const disp = witchDisp(t);
+    lastWitch = {
+      bodyTranslateY: 0,
+      glideX: +glideX.toFixed(2),
+      anchors: rig.anchors.map((a) => {
+        const d = disp(a.xy[0], a.xy[1]);
+        return { id: a.id, dx: +d[0].toFixed(2), dy: +d[1].toFixed(2), amp: a.amplitude_px, phaseDeg: +(a.phase_offset_rad * 180 / Math.PI).toFixed(1) };
+      }),
+    };
+  }
+
+  report.witch = {
+    source: 'art/witch_on_broom_NEW_CARTOON.png (pack art/halloween/witch_on_broom_NEW_CARTOON.png)',
+    canvas: [W, H],
+    checks: rig.approved_checks,
+    warnings: rig.warnings,
+    anchors: rig.anchors.map((a) => ({ id: a.id, phaseDeg: +(a.phase_offset_rad * 180 / Math.PI).toFixed(1), amp: a.amplitude_px })),
+  };
+  return frame;
+}
+
+const MISSING = [
+  'reindeer legs: "separate 4 jointed legs per base animal, upper/lower segment overlap + rear-of-torso underpainting" — pack CSV marks this BLOCKER for a full gallop',
+  'Santa arm: "right arm behind mitten + coat sleeve at shoulder" — pack CSV marks this OPTIONAL for a larger wave',
+];
+
+function buildReport() {
+  const s = report.santa;
+  const w = report.witch;
+  const nose = s && s.nose && s.nose.px
+    ? s.nose.px + ' px at x' + s.nose.bbox[0] + '–' + s.nose.bbox[2] + ', y' + s.nose.bbox[1] + '–' + s.nose.bbox[3] + ' (' + s.nose.w + '×' + s.nose.h + '), source pixels, never drawn here'
+    : 'NOT FOUND in the source';
+  return [
+    s ? 'santa scene: ' + s.source + ' — ' + s.canvas[0] + '×' + s.canvas[1] : 'santa scene: not loaded',
+    s ? 'reindeer: ' + s.deer + ' (rig ids reindeer_01…reindeer_09); Rudolph = reindeer_09, leading at the right of the sheet, small red nose ' + nose : '',
+    s ? 'per-deer leg bands: ' + s.bands.map((b) => b.id.replace('reindeer_', '') + ' ' + b.phaseDeg.toFixed(1) + '°/' + b.periodS + 's').join(' · ') : '',
+    s ? 'santa wave: mitten rotates about an ESTIMATED pivot at [' + s.pivot + '] (the rig records no elbow point; this position is derived so 13° moves the mitten ~9 px, inside the rig\'s 7–10 px allowance), max 13°' : '',
+    w ? 'witch: ' + w.source + ' — ' + w.canvas[0] + '×' + w.canvas[1] : 'witch: not loaded',
+    w ? 'witch body vertical offset: 0.00 px (no translation term exists); moving parts: ' + w.anchors.map((a) => a.id + ' ±' + a.amp.join('/') + 'px').join(' · ') : '',
+    report.missing.length ? 'LOAD ERRORS: ' + report.missing.join('; ') : 'LOAD ERRORS: none',
+    'MISSING ART: ' + MISSING.join(' | '),
+  ];
+}
+
+const reportView = createReport(reportEl, buildReport);
+
+function dumpDeer() {
+  const snaps = [1.0, 1.25].map((t) => {
+    loop.drawAt(t);
+    return { t, deer: lastDeer.map((d) => ({ ...d })) };
+  });
+  const head = 'deer'.padEnd(14) + 'phase°'.padStart(8) + 'period'.padStart(8) + 'rear hd dy'.padStart(12) + 'fore hd dy'.padStart(12) + '  band x0,y0,x1,y1';
+  const fmt = (s) => 't = ' + s.t.toFixed(2) + ' s\n' + head + '\n' + '-'.repeat(head.length) + '\n' +
+    s.deer.map((d) => d.id.padEnd(14) + d.phaseDeg.toFixed(1).padStart(8) + (d.periodS + 's').padStart(8) +
+      d.rearHoofDy.toFixed(2).padStart(12) + d.foreHoofDy.toFixed(2).padStart(12) + '  ' + d.band.join(',')).join('\n');
+  const a = snaps[0].deer, b = snaps[1].deer;
+  const deltas = a.map((d, i) => +(b[i].rearHoofDy - d.rearHoofDy).toFixed(2));
+  const distinctPhases = new Set(a.map((d) => d.phaseDeg)).size;
+  const distinctDeltas = new Set(deltas.map((v) => v.toFixed(2))).size;
+  dumpEl.textContent = [
+    fmt(snaps[0]), '', fmt(snaps[1]), '',
+    'rear-hoof movement over the 0.25 s between the tables:',
+    a.map((d, i) => d.id.replace('reindeer_', '') + ' ' + (deltas[i] >= 0 ? '+' : '') + deltas[i] + 'px').join('   '),
+    'distinct per-deer phases: ' + distinctPhases + '/9   distinct per-deer hoof movements: ' + distinctDeltas + '/9',
+    'santa mitten at this instant: ' + JSON.stringify(lastWave),
+    'witch body translate y: ' + lastWitch.bodyTranslateY + ' px',
+  ].join('\n');
+  return { tables: snaps, deltas, distinctPhases, distinctDeltas, santa: lastWave, witch: lastWitch };
+}
+
+window.__cp2Report = () => ({
+  t: loop.t,
+  santa: report.santa,
+  witch: report.witch,
+  deer: lastDeer,
+  wave: lastWave,
+  witchLive: lastWitch,
+  missing: report.missing,
+  missingArt: MISSING,
+});
+window.__tickAt = (seconds) => { loop.drawAt(seconds); return { deer: lastDeer, wave: lastWave, witch: lastWitch }; };
+window.__dumpDeer = dumpDeer;
+
+installErrorReport(reportEl);
+
+async function boot() {
+  for (const [name, starter] of [['santa', startSanta], ['witch', startWitch]]) {
+    reportEl.textContent = 'loading ' + name + '…';
+    try { loop.add(await starter()); }
+    catch (e) { report.missing.push(name + ': ' + (e && e.message ? e.message : String(e))); }
+  }
+  loop.tick(performance.now());
+  reportView.render();
+  loop.start();
+}
+
+document.getElementById('pause').addEventListener('change', (e) => loop.setPaused(e.target.checked));
+document.getElementById('mesh').addEventListener('change', (e) => { stage.mesh = e.target.checked; });
+document.getElementById('speed').addEventListener('input', (e) => loop.setSpeed(Number(e.target.value)));
+document.getElementById('dump').addEventListener('click', () => { dumpDeer(); });
+
+boot().catch((e) => { reportEl.textContent = 'FAILED: ' + (e && e.stack ? e.stack : e); });
+</script>
+</body>
+</html>

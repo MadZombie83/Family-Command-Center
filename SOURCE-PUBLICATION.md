@@ -1,0 +1,24 @@
+# Source publication record
+
+Prepared December 11, 2026 from FCC source version **0.9.8**.
+
+The repository uses a root project overview, feature list, screenshot gallery,
+support/security/contribution guidance and an application source subfolder,
+following Carribrary's repository layout. Application behavior was not changed
+by wrapping the source in this layout.
+
+This is a fresh source snapshot, not a push of private development Git history.
+Runtime databases, private configuration, environment values, backups, signing
+material, SDKs, node_modules, built packages, ISOs, developer logs, raw handoff
+archives and editor/agent metadata are excluded. Private local absolute paths in
+included documentation are replaced with portable examples. Third-party notices
+and runtime artwork needed to build FCC are retained.
+
+No release/tag automation is installed. No preview or stable GitHub Release,
+APK/installer/ISO upload, store submission or price change is part of this work.
+Licensing remains explicitly undecided rather than copying Carribrary-specific
+commercial terms onto FCC without a decision.
+
+The source is supplied for development review. Existing test/validation documents
+are historical records, not a claim that this exact snapshot or every physical
+platform has passed a new acceptance run. See the platform-specific limits.

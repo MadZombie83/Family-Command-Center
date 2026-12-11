@@ -1,0 +1,333 @@
+{
+  "bats": [
+    {
+      "part": "bats_01",
+      "file": "separated_parts/bats/bats_01.png",
+      "source_bbox": [
+        0,
+        0,
+        439,
+        186
+      ],
+      "canvas_wh": [
+        439,
+        352
+      ],
+      "registration_offset_px": [
+        0,
+        0
+      ],
+      "status": "source_exact_pixel_cutout"
+    },
+    {
+      "part": "bats_02",
+      "file": "separated_parts/bats/bats_02.png",
+      "source_bbox": [
+        191,
+        188,
+        430,
+        291
+      ],
+      "canvas_wh": [
+        439,
+        352
+      ],
+      "registration_offset_px": [
+        191,
+        188
+      ],
+      "status": "source_exact_pixel_cutout"
+    },
+    {
+      "part": "bats_03",
+      "file": "separated_parts/bats/bats_03.png",
+      "source_bbox": [
+        0,
+        234,
+        251,
+        352
+      ],
+      "canvas_wh": [
+        439,
+        352
+      ],
+      "registration_offset_px": [
+        0,
+        234
+      ],
+      "status": "source_exact_pixel_cutout"
+    }
+  ],
+  "elves": [
+    {
+      "part": "elves_01",
+      "file": "separated_parts/elves/elves_01.png",
+      "source_bbox": [
+        0,
+        0,
+        287,
+        403
+      ],
+      "canvas_wh": [
+        545,
+        431
+      ],
+      "registration_offset_px": [
+        0,
+        0
+      ],
+      "status": "source_exact_pixel_cutout"
+    },
+    {
+      "part": "elves_02",
+      "file": "separated_parts/elves/elves_02.png",
+      "source_bbox": [
+        277,
+        0,
+        545,
+        409
+      ],
+      "canvas_wh": [
+        545,
+        431
+      ],
+      "registration_offset_px": [
+        277,
+        0
+      ],
+      "status": "source_exact_pixel_cutout"
+    }
+  ],
+  "pilgrims": [
+    {
+      "part": "pilgrim_man_REFERENCE_ONLY",
+      "file": "separated_parts/pilgrims/pilgrim_man_REFERENCE_ONLY.png",
+      "source_bbox": [
+        0,
+        0,
+        230,
+        454
+      ],
+      "canvas_wh": [
+        530,
+        454
+      ],
+      "registration_offset_px": [
+        0,
+        0
+      ],
+      "status": "reference_mask_split__manual_occlusion_QA_required"
+    },
+    {
+      "part": "pilgrim_woman_REFERENCE_ONLY",
+      "file": "separated_parts/pilgrims/pilgrim_woman_REFERENCE_ONLY.png",
+      "source_bbox": [
+        224,
+        23,
+        530,
+        454
+      ],
+      "canvas_wh": [
+        530,
+        454
+      ],
+      "registration_offset_px": [
+        224,
+        23
+      ],
+      "status": "reference_mask_split__manual_occlusion_QA_required"
+    }
+  ],
+  "spider": [
+    {
+      "part": "web_with_thread",
+      "file": "separated_parts/spider/web_with_thread.png",
+      "source_bbox": [
+        0,
+        0,
+        306,
+        268
+      ],
+      "canvas_wh": [
+        306,
+        437
+      ],
+      "registration_offset_px": [
+        0,
+        0
+      ],
+      "status": "source_exact_pixel_cutout"
+    },
+    {
+      "part": "torso_and_face",
+      "file": "separated_parts/spider/torso_and_face.png",
+      "source_bbox": [
+        75,
+        245,
+        234,
+        394
+      ],
+      "canvas_wh": [
+        306,
+        437
+      ],
+      "registration_offset_px": [
+        75,
+        245
+      ],
+      "status": "source_exact_pixel_cutout"
+    },
+    {
+      "part": "leg_left_upper",
+      "file": "separated_parts/spider/leg_left_upper.png",
+      "source_bbox": [
+        34,
+        214,
+        149,
+        266
+      ],
+      "canvas_wh": [
+        306,
+        437
+      ],
+      "registration_offset_px": [
+        34,
+        214
+      ],
+      "status": "source_exact_pixel_cutout"
+    },
+    {
+      "part": "leg_left_upper_middle",
+      "file": "separated_parts/spider/leg_left_upper_middle.png",
+      "source_bbox": [
+        0,
+        237,
+        109,
+        322
+      ],
+      "canvas_wh": [
+        306,
+        437
+      ],
+      "registration_offset_px": [
+        0,
+        237
+      ],
+      "status": "source_exact_pixel_cutout"
+    },
+    {
+      "part": "leg_left_lower_middle",
+      "file": "separated_parts/spider/leg_left_lower_middle.png",
+      "source_bbox": [
+        0,
+        285,
+        84,
+        377
+      ],
+      "canvas_wh": [
+        306,
+        437
+      ],
+      "registration_offset_px": [
+        0,
+        285
+      ],
+      "status": "source_exact_pixel_cutout"
+    },
+    {
+      "part": "leg_left_lower",
+      "file": "separated_parts/spider/leg_left_lower.png",
+      "source_bbox": [
+        26,
+        331,
+        156,
+        422
+      ],
+      "canvas_wh": [
+        306,
+        437
+      ],
+      "registration_offset_px": [
+        26,
+        331
+      ],
+      "status": "source_exact_pixel_cutout"
+    },
+    {
+      "part": "leg_right_upper",
+      "file": "separated_parts/spider/leg_right_upper.png",
+      "source_bbox": [
+        159,
+        214,
+        306,
+        269
+      ],
+      "canvas_wh": [
+        306,
+        437
+      ],
+      "registration_offset_px": [
+        159,
+        214
+      ],
+      "status": "source_exact_pixel_cutout"
+    },
+    {
+      "part": "leg_right_upper_middle",
+      "file": "separated_parts/spider/leg_right_upper_middle.png",
+      "source_bbox": [
+        203,
+        239,
+        306,
+        324
+      ],
+      "canvas_wh": [
+        306,
+        437
+      ],
+      "registration_offset_px": [
+        203,
+        239
+      ],
+      "status": "source_exact_pixel_cutout"
+    },
+    {
+      "part": "leg_right_lower_middle",
+      "file": "separated_parts/spider/leg_right_lower_middle.png",
+      "source_bbox": [
+        224,
+        290,
+        306,
+        395
+      ],
+      "canvas_wh": [
+        306,
+        437
+      ],
+      "registration_offset_px": [
+        224,
+        290
+      ],
+      "status": "source_exact_pixel_cutout"
+    },
+    {
+      "part": "leg_right_lower",
+      "file": "separated_parts/spider/leg_right_lower.png",
+      "source_bbox": [
+        150,
+        334,
+        289,
+        430
+      ],
+      "canvas_wh": [
+        306,
+        437
+      ],
+      "registration_offset_px": [
+        150,
+        334
+      ],
+      "status": "source_exact_pixel_cutout"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+.rewards-balance { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 20px 0; }
+.rewards-balance > div { padding: 16px; background: var(--surface-1); border-radius: var(--radius); }
+.rewards-balance strong { display: block; font-size: 26px; font-variant-numeric: tabular-nums; }
+.rewards-balance span { color: var(--muted); font-size: 12px; }
+.rewards-goal { margin: 18px 0; padding: 18px; border: 1px solid var(--line); border-radius: var(--radius); }
+.rewards-goal .progress { margin-top: 12px; }
+.rewards-catalog { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin: 20px 0; }
+.reward-card { padding: 18px; border: 1px solid var(--line); border-radius: var(--radius); display: flex; flex-direction: column; justify-content: space-between; gap: 16px; }
+.reward-card p { color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+.reward-card > div > span { color: var(--accent); font-weight: 600; }
+.reward-card--archived { opacity: .65; }
+@media (max-width: 600px) {
+  .rewards-balance { grid-template-columns: 1fr 1fr; }
+  #rewards .setting-row { flex-wrap: wrap; gap: 12px; }
+}

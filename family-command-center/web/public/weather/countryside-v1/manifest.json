@@ -1,0 +1,69 @@
+{
+  "id": "countryside-v1",
+  "name": "Countryside \u2014 Weather & Time",
+  "version": "1.0.0",
+  "description": "Coordinated 16-image weather/time landscape pack; viewpoint faces south, east/dawn left, west/dusk right.",
+  "orientation": "landscape",
+  "aspect_ratio": "16:9",
+  "image_size": {
+    "width": 1280,
+    "height": 720
+  },
+  "day_parts": [
+    "dawn",
+    "day",
+    "dusk",
+    "night"
+  ],
+  "weather_conditions": [
+    "clear",
+    "cloudy",
+    "rain",
+    "snow"
+  ],
+  "files": {
+    "clear": {
+      "dawn": "images/clear/dawn.webp",
+      "day": "images/clear/day.webp",
+      "dusk": "images/clear/dusk.webp",
+      "night": "images/clear/night.webp"
+    },
+    "cloudy": {
+      "dawn": "images/cloudy/dawn.webp",
+      "day": "images/cloudy/day.webp",
+      "dusk": "images/cloudy/dusk.webp",
+      "night": "images/cloudy/night.webp"
+    },
+    "rain": {
+      "dawn": "images/rain/dawn.webp",
+      "day": "images/rain/day.webp",
+      "dusk": "images/rain/dusk.webp",
+      "night": "images/rain/night.webp"
+    },
+    "snow": {
+      "dawn": "images/snow/dawn.webp",
+      "day": "images/snow/day.webp",
+      "dusk": "images/snow/dusk.webp",
+      "night": "images/snow/night.webp"
+    }
+  },
+  "weather_fallbacks": {
+    "partly_cloudy": "cloudy",
+    "overcast": "cloudy",
+    "fog": "cloudy",
+    "mist": "cloudy",
+    "drizzle": "rain",
+    "showers": "rain",
+    "thunderstorm": "rain",
+    "sleet": "snow",
+    "unknown": "clear"
+  },
+  "sun_orientation": {
+    "view": "south-facing",
+    "sunrise": "left/east",
+    "sunset": "right/west"
+  },
+  "usage_notes": "Dawn in cloudy, rain, and snow is overcast/diffuse east illumination, without a visible direct sun. The exact solar azimuth changes seasonally.",
+  "asset_type": "locally_cached_images",
+  "attribution": "Original generated assets composed for FCC; check redistribution terms of underlying generation service for commercial packaging."
+}

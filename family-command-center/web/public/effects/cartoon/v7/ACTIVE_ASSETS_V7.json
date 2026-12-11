@@ -1,0 +1,30 @@
+{
+  "format": "FCC_FREEBUFF_V7_MAPPING",
+  "strict_no_fallback": true,
+  "birthday.cake.base": "07_V7_CORRECTED_FINAL_ASSETS/birthday/birthday_cake_five_candles_UNLIT_ACTIVE.png",
+  "birthday.cake.lit_reference": "07_V7_CORRECTED_FINAL_ASSETS/birthday/birthday_cake_five_candles_lit_REFERENCE.png",
+  "birthday.cake.flame_rig": "07_V7_CORRECTED_FINAL_ASSETS/birthday/cake_five_candle_rig.json",
+  "birthday.cake.flames": [
+    "07_V7_CORRECTED_FINAL_ASSETS/birthday/flame_01_red_TRANSPARENT.png",
+    "07_V7_CORRECTED_FINAL_ASSETS/birthday/flame_02_yellow_TRANSPARENT.png",
+    "07_V7_CORRECTED_FINAL_ASSETS/birthday/flame_03_green_TRANSPARENT.png",
+    "07_V7_CORRECTED_FINAL_ASSETS/birthday/flame_04_blue_TRANSPARENT.png",
+    "07_V7_CORRECTED_FINAL_ASSETS/birthday/flame_05_purple_TRANSPARENT.png"
+  ],
+  "christmas.santa": "01_APPROVED_CARTOON_AND_RIGS_V4/art/christmas/santa_nine_reindeer.png",
+  "halloween.witch": "01_APPROVED_CARTOON_AND_RIGS_V4/art/halloween/witch_on_broom_NEW_CARTOON.png",
+  "halloween.spider": "01_APPROVED_CARTOON_AND_RIGS_V4/art/halloween/spider_with_web.png",
+  "christmas.lights": "01_APPROVED_CARTOON_AND_RIGS_V4/art/christmas/holiday_lights_NEW_CARTOON.png",
+  "holiday.leaves": "01_APPROVED_CARTOON_AND_RIGS_V4/art/autumn_leaves/leaf_01.png ... leaf_30.png",
+  "fireworks.rockets": [
+    "01_APPROVED_CARTOON_AND_RIGS_V4/art/celebrations/rocket_red.png",
+    "01_APPROVED_CARTOON_AND_RIGS_V4/art/celebrations/rocket_blue.png",
+    "01_APPROVED_CARTOON_AND_RIGS_V4/art/celebrations/rocket_purple.png"
+  ],
+  "fireworks.bursts": [
+    "01_APPROVED_CARTOON_AND_RIGS_V4/art/celebrations/burst_pink.png",
+    "01_APPROVED_CARTOON_AND_RIGS_V4/art/celebrations/burst_blue.png"
+  ],
+  "fireworks.gold_burst": "03_NEW_CARTOON_COMPONENT_CANDIDATES/extracted_transparent_pngs/celebrations/firework_burst_gold_NEW.png",
+  "notes": "All paths are exact relative paths within this ZIP. Gold is a new cartoon candidate; visual QA required. No checkpoint screenshots are runtime assets."
+}

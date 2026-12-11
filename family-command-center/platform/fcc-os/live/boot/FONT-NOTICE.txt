@@ -1,0 +1,10 @@
+grub-menu.pf2 is a 24 px bitmap of DejaVu Sans Mono, generated with:
+
+  grub-mkfont -s 24 -o grub-menu.pf2 /usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf
+
+DejaVu Fonts - Copyright (c) 2003 Bitstream, Inc. All Rights Reserved.
+Bitstream Vera is a trademark of Bitstream, Inc. The DejaVu changes are in the
+public domain; the fonts are distributed under the Bitstream Vera License and
+the Arev Fonts License. The full licence text ships with the fonts-dejavu-core
+package at /usr/share/doc/fonts-dejavu-core/copyright and at
+https://dejavu-fonts.github.io/License.html

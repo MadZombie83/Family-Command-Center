@@ -1,0 +1,193 @@
+{
+  "source": "art/christmas/santa_nine_reindeer.png",
+  "canvas": [
+    1366,
+    305
+  ],
+  "approved_checks": [
+    "Exactly 9 reindeer",
+    "Rudolph leads with a SMALL red nose",
+    "Do not regenerate antlers, faces or harness",
+    "Reindeer gaits independent"
+  ],
+  "duration_s": 5.4,
+  "suitable_motion": [
+    "localized mesh warps",
+    "stable sleigh path"
+  ],
+  "subject_anchors": [
+    {
+      "id": "reindeer_01",
+      "head_center": [
+        449,
+        110
+      ],
+      "rear_hoof": [
+        374,
+        247
+      ],
+      "fore_hoof": [
+        411,
+        239
+      ],
+      "phase_offset_rad": 0.0
+    },
+    {
+      "id": "reindeer_02",
+      "head_center": [
+        555,
+        110
+      ],
+      "rear_hoof": [
+        480,
+        247
+      ],
+      "fore_hoof": [
+        517,
+        239
+      ],
+      "phase_offset_rad": 0.61
+    },
+    {
+      "id": "reindeer_03",
+      "head_center": [
+        650,
+        110
+      ],
+      "rear_hoof": [
+        575,
+        247
+      ],
+      "fore_hoof": [
+        612,
+        239
+      ],
+      "phase_offset_rad": 1.22
+    },
+    {
+      "id": "reindeer_04",
+      "head_center": [
+        753,
+        110
+      ],
+      "rear_hoof": [
+        678,
+        247
+      ],
+      "fore_hoof": [
+        715,
+        239
+      ],
+      "phase_offset_rad": 1.83
+    },
+    {
+      "id": "reindeer_05",
+      "head_center": [
+        855,
+        97
+      ],
+      "rear_hoof": [
+        780,
+        247
+      ],
+      "fore_hoof": [
+        817,
+        239
+      ],
+      "phase_offset_rad": 2.44
+    },
+    {
+      "id": "reindeer_06",
+      "head_center": [
+        958,
+        84
+      ],
+      "rear_hoof": [
+        883,
+        238
+      ],
+      "fore_hoof": [
+        920,
+        228
+      ],
+      "phase_offset_rad": 3.05
+    },
+    {
+      "id": "reindeer_07",
+      "head_center": [
+        1064,
+        71
+      ],
+      "rear_hoof": [
+        989,
+        229
+      ],
+      "fore_hoof": [
+        1026,
+        217
+      ],
+      "phase_offset_rad": 3.66
+    },
+    {
+      "id": "reindeer_08",
+      "head_center": [
+        1180,
+        58
+      ],
+      "rear_hoof": [
+        1105,
+        220
+      ],
+      "fore_hoof": [
+        1142,
+        206
+      ],
+      "phase_offset_rad": 4.27
+    },
+    {
+      "id": "reindeer_09",
+      "head_center": [
+        1309,
+        50
+      ],
+      "rear_hoof": [
+        1234,
+        211
+      ],
+      "fore_hoof": [
+        1271,
+        195
+      ],
+      "phase_offset_rad": 4.88
+    }
+  ],
+  "other_points": [
+    {
+      "name": "santa_right_mitten",
+      "xy": [
+        281,
+        66
+      ],
+      "motion": "wave around elbow",
+      "allowed_motion_px": [
+        7,
+        10
+      ]
+    },
+    {
+      "name": "sleigh_center",
+      "xy": [
+        180,
+        190
+      ],
+      "motion": "gentle translate and parallax",
+      "allowed_motion_px": [
+        0,
+        3
+      ]
+    }
+  ],
+  "warnings": [
+    "Flat pixels do not reveal the reindeer legs hidden behind other reindeer or harnesses; full open/close gallop requires new approved art or safe limited mesh deformation"
+  ]
+}

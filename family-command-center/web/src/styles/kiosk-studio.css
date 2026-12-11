@@ -1,0 +1,2311 @@
+/* ------------------------------------------------------------------------- */
+/* FCC Kiosk Studio — multi-page display shell and page library              */
+/* ------------------------------------------------------------------------- */
+
+.kiosk-root--studio {
+  height: 100vh;
+}
+
+.kiosk-page--studio {
+  height: 100vh;
+  min-height: 0;
+  gap: 16px;
+}
+
+.kiosk-header__weather {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: 14px;
+  background: rgba(var(--panel-rgb), 0.55);
+  flex: 0 0 auto;
+}
+
+.kiosk-header__weather strong {
+  display: block;
+  font-size: 20px;
+  line-height: 1.05;
+}
+
+.kiosk-header__weather small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.kiosk-stage--studio {
+  display: flex;
+  position: relative;
+}
+
+.kiosk-page-frame {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.kiosk-page-frame--fade {
+  animation: kiosk-page-fade 460ms ease both;
+}
+
+.kiosk-page-frame--slide {
+  animation: kiosk-page-slide 500ms cubic-bezier(0.22, 0.85, 0.24, 1) both;
+}
+
+.kiosk-page-frame--none {
+  animation: none;
+}
+
+@keyframes kiosk-page-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes kiosk-page-slide {
+  from { opacity: 0; transform: translateX(28px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.kiosk-grid {
+  height: 100%;
+  min-height: 0;
+  display: grid;
+  gap: 16px;
+}
+
+.kiosk-grid--full {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.kiosk-grid--two-columns {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.kiosk-grid--four-panels {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+
+.kiosk-grid--main-sidebar {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+
+.kiosk-grid--main-sidebar > :first-child {
+  grid-row: span 2;
+}
+
+.kiosk-grid--main-bottom {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 2fr) minmax(0, 1fr);
+}
+
+.kiosk-grid--main-bottom > :first-child {
+  grid-column: span 2;
+}
+
+.kiosk-grid--six-panels {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+
+.kiosk-slot {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+
+.kiosk-slot > * {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.kiosk-slot .kiosk-panel {
+  width: auto;
+  flex: 1 1 auto;
+}
+
+.kiosk-slot__empty {
+  width: 100%;
+  height: 100%;
+}
+
+/* Denser panel chrome in the smaller slots. The type still has to be readable
+   from across a room, so this only trims the padding and headline. */
+.kiosk-slot--box .kiosk-panel__head,
+.kiosk-slot--column .kiosk-panel__head {
+  padding: 12px 14px;
+  gap: 10px;
+}
+
+.kiosk-slot--box .kiosk-panel__head h2,
+.kiosk-slot--column .kiosk-panel__head h2 {
+  font-size: 21px;
+}
+
+.kiosk-slot--box .kiosk-panel__head p,
+.kiosk-slot--column .kiosk-panel__head p {
+  margin-top: 2px;
+  font-size: 13.5px;
+}
+
+.kiosk-slot--box .kiosk-panel__icon,
+.kiosk-slot--column .kiosk-panel__icon {
+  width: 38px;
+  height: 38px;
+  flex-basis: 38px;
+  border-radius: 11px;
+}
+
+.kiosk-slot--box .kiosk-count {
+  font-size: 12.5px;
+}
+
+.kiosk-slot--box .kiosk-panel__body {
+  padding: 8px 12px 12px;
+}
+
+.kiosk-slot--box .kiosk-message,
+.kiosk-slot--column .kiosk-message {
+  min-height: 0;
+}
+
+.kiosk-slot--box .kiosk-message strong {
+  font-size: 18px;
+}
+
+.kiosk-slot--box .kiosk-message span {
+  font-size: 13.5px;
+}
+
+.kiosk-pager {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.kiosk-pager__step,
+.kiosk-pager__dot,
+.kiosk-pager__home {
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  cursor: pointer;
+  border-radius: 10px;
+}
+
+.kiosk-pager__step {
+  width: 40px;
+  height: 40px;
+}
+
+.kiosk-pager__step:hover,
+.kiosk-pager__home:hover {
+  background: rgba(var(--panel-2-rgb), 0.9);
+  border-color: var(--line-soft);
+}
+
+.kiosk-pager__dot {
+  width: 30px;
+  height: 40px;
+}
+
+.kiosk-pager__dot > span {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--muted-2);
+  transition: width 220ms ease, background 220ms ease;
+}
+
+.kiosk-pager__dot--active > span {
+  width: 22px;
+  background: var(--accent-bright);
+}
+
+.kiosk-pager__dot:focus-visible,
+.kiosk-pager__step:focus-visible,
+.kiosk-pager__home:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.kiosk-pager__home {
+  display: inline-flex;
+  gap: 5px;
+  height: 38px;
+  padding: 0 11px;
+  margin-left: 6px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.kiosk-stale {
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(var(--amber-rgb), 0.18);
+  border: 1px solid rgba(var(--amber-rgb), 0.4);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.kiosk-message--page {
+  flex: 1 1 auto;
+}
+
+/* ------------------------------- calendars ------------------------------- */
+
+.kiosk-calendar-layout {
+  display: flex;
+  gap: 16px;
+  height: 100%;
+  min-height: 0;
+}
+
+.kiosk-calendar {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: auto;
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 5px;
+}
+
+.kiosk-calendar__weekday {
+  padding-bottom: 2px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.kiosk-calendar__cell {
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 5px 6px;
+  border: 1px solid var(--line-soft);
+  border-radius: 9px;
+  background: rgba(var(--panel-2-rgb), 0.42);
+}
+
+.kiosk-calendar__cell--out {
+  opacity: 0.38;
+}
+
+.kiosk-calendar__cell--today {
+  border-color: rgba(var(--accent-rgb), 0.8);
+  background: rgba(var(--accent-rgb), 0.13);
+  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.35);
+}
+
+.kiosk-calendar__day {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.kiosk-calendar__chips {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.kiosk-calendar__chip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 4px 1px 6px;
+  border-left: 4px solid var(--accent);
+  border-radius: 3px;
+  background: rgba(var(--panel-2-rgb), 0.55);
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 650;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kiosk-calendar__dot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.kiosk-calendar__more {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.kiosk-agenda {
+  width: 31%;
+  max-width: 360px;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  overflow: visible;
+}
+
+.kiosk-agenda h3 {
+  margin: 0 0 2px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.kiosk-agenda__item {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border: 1px solid var(--line-soft);
+  /* Same stripe treatment as the month grid: neutral card, colour on the edge. */
+  border-left: 5px solid var(--accent);
+  border-radius: 10px;
+  background: rgba(var(--panel-2-rgb), 0.4);
+}
+
+.kiosk-agenda__date {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.kiosk-agenda__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kiosk-agenda__time {
+  color: var(--text-2);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.kiosk-agenda__empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.kiosk-slot--box .kiosk-agenda {
+  display: none;
+}
+
+/* --------------------------- chores and goals ---------------------------- */
+
+.kiosk-people {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  align-content: start;
+  gap: 12px;
+  height: auto;
+  min-height: 100%;
+  overflow: visible;
+}
+
+.kiosk-person-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 13px;
+  border: 1px solid var(--line-soft);
+  border-radius: 15px;
+  background: rgba(var(--panel-2-rgb), 0.4);
+}
+
+.kiosk-person-card > header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.kiosk-person-card > header strong {
+  display: block;
+  font-size: 18px;
+  line-height: 1.1;
+}
+
+.kiosk-person-card > header small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.kiosk-person-card .kiosk-person__avatar {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  background: rgba(var(--panel-rgb), 0.8);
+  font-size: 21px;
+}
+
+.kiosk-person-card__percent {
+  margin-left: auto;
+  color: var(--accent-bright);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.kiosk-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.kiosk-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--green);
+  transition: width 400ms ease;
+}
+
+.kiosk-progress--lg {
+  height: 10px;
+  flex: 0 0 auto;
+}
+
+.kiosk-goal {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+
+.kiosk-goal span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kiosk-goal strong {
+  color: var(--accent-bright);
+  white-space: nowrap;
+}
+
+.kiosk-goals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  align-content: start;
+  gap: 11px;
+  height: auto;
+  min-height: 100%;
+  overflow: visible;
+}
+
+.kiosk-goal-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 13px;
+  background: rgba(var(--panel-2-rgb), 0.4);
+}
+
+.kiosk-goal-card header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.kiosk-goal-card header strong {
+  font-size: 16px;
+}
+
+.kiosk-goal-card__points {
+  color: var(--accent-bright);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.kiosk-goal-card__goal {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.kiosk-goal-card__goal small {
+  margin-left: auto;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.kiosk-goal-card__none {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.kiosk-goal-card__pending {
+  color: var(--amber);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* --------------------------------- lists --------------------------------- */
+
+.kiosk-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.kiosk-list__row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 2px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  font-size: 15px;
+}
+
+.kiosk-list__row:last-child {
+  border-bottom: 0;
+}
+
+.kiosk-list__dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.kiosk-list__dot--amber {
+  background: var(--amber);
+}
+
+.kiosk-list__dot--red {
+  background: var(--red);
+}
+
+.kiosk-list__name {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kiosk-list__row small {
+  color: var(--muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.kiosk-list__row strong {
+  color: var(--text);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.kiosk-slot--box .kiosk-list__row {
+  padding: 5px 2px;
+  font-size: 13.5px;
+}
+
+/* -------------------------------- kitchen -------------------------------- */
+
+.kiosk-kitchen {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  min-height: 0;
+}
+
+.kiosk-tonight {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 14px 16px;
+  border: 1px solid rgba(var(--accent-rgb), 0.3);
+  border-radius: 14px;
+  background: linear-gradient(120deg, rgba(var(--accent-rgb), 0.16), rgba(var(--panel-2-rgb), 0.35));
+}
+
+.kiosk-tonight__label {
+  color: var(--accent-bright);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.kiosk-tonight > strong {
+  font-size: 25px;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.kiosk-tonight__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.kiosk-tonight__meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.kiosk-tonight__notes {
+  color: var(--muted);
+}
+
+.kiosk-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 7px;
+  min-height: 0;
+}
+
+.kiosk-week__day {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: rgba(var(--panel-2-rgb), 0.32);
+}
+
+.kiosk-week__day--today {
+  border-color: rgba(var(--accent-rgb), 0.6);
+  background: rgba(var(--accent-rgb), 0.1);
+}
+
+.kiosk-week__name {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.kiosk-week__day small {
+  color: var(--muted-2);
+  font-size: 10.5px;
+}
+
+.kiosk-week__day strong {
+  overflow: hidden;
+  font-size: 12.5px;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+
+.kiosk-week__cook {
+  margin-top: auto;
+  color: var(--accent-bright);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.kiosk-recipe {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kiosk-recipe > strong {
+  font-size: 26px;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.kiosk-recipe__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  color: var(--text-2);
+  font-size: 13.5px;
+}
+
+.kiosk-recipe__meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.kiosk-recipe p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.kiosk-recipe__ingredients {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--text-2);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+/* -------------------------------- cookbook ------------------------------- */
+
+.kiosk-cookbook__row {
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.kiosk-cookbook__row:hover,
+.kiosk-cookbook__row:focus-visible {
+  background: var(--panel-2);
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.kiosk-cookbook__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+  padding: 6px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.kiosk-cookbook__back:hover,
+.kiosk-cookbook__back:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.kiosk-cookbook h3 {
+  margin: 14px 0 6px;
+  color: var(--muted);
+  font-size: 12.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.kiosk-cookbook__steps li {
+  margin-bottom: 6px;
+}
+
+.kiosk-cookbook__notes {
+  margin-top: 12px;
+  color: var(--text-2);
+  font-size: 13.5px;
+}
+
+/* The open recipe is the wall's reading page. It uses the whole panel: big
+   type, ingredients and method side by side, and the saved photo beside them.
+   A long method still scrolls inside the panel. */
+.kiosk-recipe--open {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 26px 44px;
+}
+
+.kiosk-recipe__text {
+  flex: 1 1 560px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.kiosk-recipe__sections {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 22px 48px;
+}
+
+.kiosk-recipe__section {
+  flex: 1 1 340px;
+  min-width: 0;
+}
+
+.kiosk-cookbook--open .kiosk-recipe__section h3 {
+  margin: 0 0 10px;
+  color: var(--accent-bright);
+  font-size: 16px;
+  letter-spacing: 0.08em;
+}
+
+.kiosk-recipe--open .kiosk-recipe__meta {
+  gap: 18px;
+  color: var(--text-2);
+  font-size: 20px;
+}
+
+.kiosk-recipe--open .kiosk-recipe__ingredients {
+  margin: 0;
+  padding-left: 30px;
+  color: var(--text);
+  font-size: 21px;
+  line-height: 1.5;
+}
+
+.kiosk-recipe--open .kiosk-recipe__ingredients li {
+  margin-bottom: 7px;
+}
+
+.kiosk-recipe--open .kiosk-recipe__ingredients li::marker {
+  color: var(--accent-bright);
+  font-weight: 700;
+}
+
+.kiosk-recipe--open .kiosk-cookbook__notes {
+  margin-top: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--text-2);
+  font-size: 19px;
+  line-height: 1.45;
+}
+
+.kiosk-recipe__photo {
+  flex: 0 1 480px;
+  min-width: 280px;
+  max-width: 640px;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--line-soft);
+  border-radius: 18px;
+  background: rgba(0, 0, 0, 0.24);
+}
+
+.kiosk-recipe__photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 640px;
+  object-fit: contain;
+}
+
+/* A full-screen Cookbook page has the room to be read across the room. */
+.kiosk-slot--full .kiosk-panel--cookbook .kiosk-panel__head {
+  gap: 18px;
+  padding: 20px 26px;
+}
+
+.kiosk-slot--full .kiosk-panel--cookbook .kiosk-panel__icon {
+  width: 60px;
+  height: 60px;
+  flex-basis: 60px;
+}
+
+.kiosk-slot--full .kiosk-panel--cookbook .kiosk-panel__head h2 {
+  font-size: 38px;
+}
+
+.kiosk-slot--full .kiosk-panel--cookbook .kiosk-panel__head p {
+  font-size: 20px;
+}
+
+.kiosk-slot--full .kiosk-panel--cookbook .kiosk-panel__body {
+  padding: 22px 30px 28px;
+}
+
+.kiosk-slot--full .kiosk-cookbook__back {
+  margin-bottom: 18px;
+  padding: 9px 18px;
+  font-size: 17px;
+}
+
+.kiosk-slot--full .kiosk-cookbook__row {
+  padding: 12px 14px;
+  font-size: 20px;
+}
+
+.kiosk-slot--full .kiosk-cookbook__row small {
+  font-size: 16px;
+}
+
+.kiosk-slot--full .kiosk-cookbook--open .kiosk-recipe__meta {
+  font-size: 22px;
+}
+
+.kiosk-slot--full .kiosk-cookbook--open .kiosk-recipe__section h3 {
+  margin-bottom: 12px;
+  font-size: 18px;
+}
+
+.kiosk-slot--full .kiosk-cookbook--open .kiosk-recipe__ingredients {
+  padding-left: 36px;
+  font-size: 26px;
+  line-height: 1.45;
+}
+
+.kiosk-slot--full .kiosk-cookbook--open .kiosk-cookbook__notes {
+  font-size: 21px;
+}
+
+.kiosk-slot--full .kiosk-cookbook--open .kiosk-recipe__photo {
+  flex-basis: 560px;
+  max-width: 720px;
+}
+
+/* -------------------------------- finance -------------------------------- */
+
+.kiosk-finance {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.kiosk-finance__totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.kiosk-finance__totals > div {
+  padding: 10px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 11px;
+  background: rgba(var(--panel-2-rgb), 0.35);
+}
+
+.kiosk-finance__totals span {
+  display: block;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.kiosk-finance__totals strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 21px;
+  letter-spacing: -0.02em;
+}
+
+.kiosk-budget-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.kiosk-budget-line {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.kiosk-budget-line > div:first-child {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.kiosk-budget-line small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* ---------------------------------- trips -------------------------------- */
+
+.kiosk-trip {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  height: 100%;
+}
+
+.kiosk-trip__hero {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 15px 17px;
+  border: 1px solid rgba(var(--accent-2-rgb), 0.4);
+  border-radius: 15px;
+  background: linear-gradient(130deg, rgba(var(--accent-2-rgb), 0.16), rgba(var(--panel-2-rgb), 0.35));
+}
+
+.kiosk-trip__destination {
+  color: var(--accent-2);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.kiosk-trip__hero > strong {
+  font-size: 30px;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+
+.kiosk-trip__hero > small {
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.kiosk-trip__tasks h3 {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.kiosk-packing__categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  margin: 9px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* -------------------------------- ambient -------------------------------- */
+
+.kiosk-ambient {
+  position: relative;
+  overflow: hidden;
+  height: 100%;
+  min-height: 0;
+  border: 1px solid var(--line-soft);
+  border-radius: 20px;
+  background: linear-gradient(160deg, #1d2a35, #101a22);
+  /* Keep the scene layers inside this panel: their z-index must never lift
+     the page above the kiosk header, footer or alert strip. */
+  isolation: isolate;
+}
+
+.kiosk-ambient__scene {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* The dashboard's weather renderer: cartoon sky plates, rain, snow, hail and
+   wind over the approved photograph, plus the scheduled seasonal scenes. The
+   veil sits under it so precipitation stays visible while the copy stays
+   readable on the content layer above. */
+.kiosk-ambient__animation {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.kiosk-ambient__veil {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    linear-gradient(90deg, rgba(8, 15, 21, 0.86), rgba(8, 15, 21, 0.28) 62%, rgba(8, 15, 21, 0.5)),
+    linear-gradient(0deg, rgba(8, 15, 21, 0.72), transparent 55%);
+}
+
+.kiosk-ambient__content {
+  position: relative;
+  z-index: 3;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 34px 40px;
+}
+
+.kiosk-ambient__clock strong {
+  display: block;
+  font-size: clamp(64px, 9vw, 132px);
+  font-weight: 800;
+  letter-spacing: -0.055em;
+  line-height: 0.95;
+  text-shadow: 0 8px 40px rgba(0, 0, 0, 0.45);
+}
+
+.kiosk-ambient__clock span {
+  display: block;
+  margin-top: 8px;
+  color: var(--text-2);
+  font-size: 21px;
+}
+
+.kiosk-ambient__now {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.kiosk-ambient__temp {
+  display: block;
+  font-size: clamp(46px, 5.5vw, 76px);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1;
+}
+
+.kiosk-ambient__temp small {
+  margin-left: 3px;
+  font-size: 0.42em;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.kiosk-ambient__now > div > span {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-2);
+  font-size: 19px;
+  font-weight: 650;
+}
+
+.kiosk-ambient__now em {
+  display: block;
+  margin-top: 6px;
+  color: var(--amber);
+  font-size: 12.5px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.kiosk-ambient__forecast {
+  display: flex;
+  gap: 28px;
+}
+
+.kiosk-ambient__forecast > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 13px;
+  background: rgba(12, 20, 27, 0.42);
+  backdrop-filter: blur(3px);
+}
+
+.kiosk-ambient__forecast span {
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.kiosk-ambient__forecast strong {
+  font-size: 16px;
+}
+
+.kiosk-ambient__forecast small {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.kiosk-ambient__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.kiosk-clock-page {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  height: 100%;
+  text-align: center;
+}
+
+.kiosk-clock-page strong {
+  font-size: clamp(80px, 12vw, 180px);
+  font-weight: 800;
+  letter-spacing: -0.06em;
+  line-height: 0.95;
+}
+
+.kiosk-clock-page span {
+  color: var(--text-2);
+  font-size: 24px;
+}
+
+.kiosk-clock-page small {
+  color: var(--muted);
+  font-size: 16px;
+}
+
+/* ------------------------------- responsive ------------------------------ */
+
+@media (max-width: 1240px) {
+  .kiosk-week {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .kiosk-agenda {
+    width: 36%;
+    min-width: 190px;
+  }
+}
+
+@media (max-width: 900px) {
+  .kiosk-page--studio {
+    height: auto;
+    min-height: 100vh;
+  }
+
+  .kiosk-root--studio {
+    height: auto;
+    min-height: 100vh;
+  }
+
+  .kiosk-stage--studio {
+    overflow: visible;
+  }
+
+  .kiosk-grid--two-columns,
+  .kiosk-grid--four-panels,
+  .kiosk-grid--main-sidebar,
+  .kiosk-grid--main-bottom,
+  .kiosk-grid--six-panels {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-auto-rows: minmax(240px, auto);
+  }
+
+  .kiosk-grid--main-sidebar > :first-child,
+  .kiosk-grid--main-bottom > :first-child {
+    grid-row: auto;
+    grid-column: auto;
+  }
+
+  .kiosk-calendar-layout {
+    flex-direction: column;
+  }
+
+  .kiosk-agenda {
+    width: auto;
+    max-width: none;
+    min-width: 0;
+  }
+
+  .kiosk-week {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .kiosk-calendar {
+    min-height: 420px;
+  }
+
+  .kiosk-ambient__content {
+    padding: 24px;
+  }
+}
+
+@media (orientation: portrait) and (min-width: 901px) {
+  .kiosk-grid--two-columns {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+
+  .kiosk-grid--main-sidebar {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+
+  .kiosk-week {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .kiosk-agenda {
+    width: 30%;
+    min-width: 170px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kiosk-page-frame--fade,
+  .kiosk-page-frame--slide {
+    animation: none;
+  }
+}
+
+/* ------------------------------------------------------------------------- */
+/* Kiosk Studio Page Manager (Settings)                                      */
+/* ------------------------------------------------------------------------- */
+
+.studio-manager {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.studio-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.studio-summary > div {
+  padding: 9px 11px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: rgba(var(--panel-2-rgb), 0.4);
+}
+
+.studio-summary span {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.studio-summary strong {
+  display: block;
+  margin-top: 3px;
+  font-size: 18px;
+}
+
+.studio-manager__intro {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.studio-manager__hint {
+  margin: 0;
+  font-size: 11.5px;
+}
+
+.studio-pages {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.studio-page {
+  padding: 9px 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: rgba(var(--panel-2-rgb), 0.28);
+}
+
+.studio-page--off {
+  opacity: 0.62;
+}
+
+.studio-page__head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.studio-page__identity {
+  flex: 1 1 190px;
+  min-width: 0;
+}
+
+.studio-page__name {
+  height: 33px;
+  padding: 0 9px;
+  font-weight: 700;
+}
+
+.studio-page__identity small {
+  display: block;
+  margin-top: 2px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-page__dwell {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.studio-page__dwell .select {
+  height: 32px;
+  width: auto;
+  padding: 0 8px;
+  font-size: 12.5px;
+}
+
+.studio-page__actions {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.studio-icon-btn {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: rgba(var(--panel-rgb), 0.5);
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.studio-icon-btn:hover:not(:disabled) {
+  background: rgba(var(--panel-2-rgb), 0.95);
+  color: var(--text);
+}
+
+.studio-icon-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.studio-page__body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.studio-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.studio-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.studio-schedule {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: rgba(var(--panel-rgb), 0.35);
+}
+
+.studio-schedule__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.studio-page__footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.studio-add {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.studio-add .field {
+  margin: 0;
+  min-width: 190px;
+}
+
+.studio-save {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line-soft);
+}
+
+@media (max-width: 720px) {
+  .studio-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .studio-page__dwell {
+    margin-left: 26px;
+  }
+}
+
+/* --------------------------- layout refinements --------------------------- */
+
+/* The 2 × 2 overview is the densest page: shrink the appointment rows so all
+   four day groups fit without clipping. */
+.kiosk-slot--box .kiosk-day {
+  grid-template-columns: 86px minmax(0, 1fr);
+  gap: 8px;
+  padding: 7px 0;
+}
+
+.kiosk-slot--box .kiosk-day__label span {
+  font-size: 14px;
+}
+
+.kiosk-slot--box .kiosk-day__label small {
+  margin-top: 1px;
+  font-size: 11.5px;
+}
+
+.kiosk-slot--box .kiosk-day__events {
+  gap: 3px;
+}
+
+.kiosk-slot--box .kiosk-event {
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  gap: 7px;
+  font-size: 14px;
+}
+
+.kiosk-slot--box .kiosk-event__time,
+.kiosk-slot--box .kiosk-event__where {
+  font-size: 12px;
+}
+
+/* Family colour key above the agenda. */
+.kiosk-agenda__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+  margin-bottom: 2px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.kiosk-agenda__legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* Chores fill the page on a full-screen slot instead of sitting in a short
+   strip at the top. */
+.kiosk-slot--full .kiosk-people,
+.kiosk-slot--wide .kiosk-people {
+  grid-auto-rows: minmax(min-content, 1fr);
+}
+
+.kiosk-slot--full .kiosk-person-card {
+  gap: 14px;
+  padding: 22px;
+}
+
+.kiosk-slot--full .kiosk-person-card > header strong {
+  font-size: 27px;
+}
+
+.kiosk-slot--full .kiosk-person-card > header small {
+  font-size: 14px;
+}
+
+.kiosk-slot--full .kiosk-person-card .kiosk-person__avatar {
+  width: 62px;
+  height: 62px;
+  flex-basis: 62px;
+  font-size: 30px;
+}
+
+.kiosk-slot--full .kiosk-person-card__percent {
+  font-size: 24px;
+}
+
+.kiosk-slot--full .kiosk-person-card .kiosk-progress {
+  height: 9px;
+}
+
+.kiosk-slot--full .kiosk-chore {
+  padding: 7px 0;
+  font-size: 18px;
+}
+
+.kiosk-slot--full .kiosk-chore small {
+  font-size: 14px;
+}
+
+.kiosk-slot--full .kiosk-goal {
+  font-size: 15px;
+}
+
+/* The kitchen week becomes a 4-column grid of taller cards on the main slot,
+   using the whole panel instead of one short row. */
+.kiosk-slot--full .kiosk-week,
+.kiosk-slot--wide .kiosk-week {
+  flex: 1 1 auto;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.kiosk-slot--full .kiosk-week__day {
+  gap: 4px;
+  padding: 13px;
+}
+
+.kiosk-slot--full .kiosk-week__name {
+  font-size: 12px;
+}
+
+.kiosk-slot--full .kiosk-week__day small {
+  font-size: 11.5px;
+}
+
+.kiosk-slot--full .kiosk-week__day strong {
+  font-size: 16px;
+  -webkit-line-clamp: 4;
+}
+
+.kiosk-slot--full .kiosk-week__cook {
+  font-size: 12px;
+}
+
+/* Larger rows and totals in the full-width finance and trip columns, where
+   there is room to be read from across the room. */
+.kiosk-slot--column .kiosk-list__row,
+.kiosk-slot--wide .kiosk-list__row {
+  padding: 10px 3px;
+  font-size: 17px;
+}
+
+.kiosk-slot--column .kiosk-list__row small,
+.kiosk-slot--wide .kiosk-list__row small {
+  font-size: 13.5px;
+}
+
+.kiosk-slot--column .kiosk-list__row strong,
+.kiosk-slot--wide .kiosk-list__row strong {
+  font-size: 16px;
+}
+
+.kiosk-slot--column .kiosk-finance__totals strong {
+  font-size: 25px;
+}
+
+.kiosk-slot--column .kiosk-budget-lines {
+  gap: 14px;
+}
+
+.kiosk-slot--column .kiosk-budget-line > div:first-child {
+  font-size: 16px;
+}
+
+.kiosk-slot--column .kiosk-budget-line > div:first-child small {
+  font-size: 13px;
+}
+
+.kiosk-slot--column .kiosk-budget-line .kiosk-progress {
+  height: 8px;
+}
+
+.kiosk-slot--column .kiosk-trip__hero > strong {
+  font-size: 38px;
+}
+
+.kiosk-slot--column .kiosk-trip__hero > small {
+  font-size: 15px;
+}
+
+/* Weather is the ambient surface: the header keeps the brand and the exit
+   controls, but the duplicate clock and chip give way to the large clock. */
+.kiosk-page--ambient .kiosk-clock,
+.kiosk-page--ambient .kiosk-header__weather {
+  display: none;
+}
+
+.kiosk-page--ambient .kiosk-actions {
+  margin-left: auto;
+}
+
+.kiosk-page--ambient .kiosk-brand__text strong {
+  font-size: 20px;
+}
+
+/* Wide person cards: identity, work and rewards read as three columns, so two
+   children with a few chores still fill a wall display deliberately. */
+.kiosk-person-card__main,
+.kiosk-person-card__reward {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.kiosk-person-card__reward {
+  margin-top: auto;
+}
+
+.kiosk-slot--full .kiosk-people {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.kiosk-slot--full .kiosk-person-card {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1.7fr) minmax(220px, 1fr);
+  align-items: stretch;
+  gap: 26px;
+  padding: 24px;
+}
+
+.kiosk-slot--full .kiosk-person-card > header {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.kiosk-slot--full .kiosk-person-card__percent {
+  margin-left: 0;
+  margin-top: 2px;
+  font-size: 30px;
+}
+
+.kiosk-slot--full .kiosk-person-card__main {
+  gap: 14px;
+}
+
+.kiosk-slot--full .kiosk-person-card__reward {
+  justify-content: flex-end;
+  gap: 10px;
+  padding-left: 22px;
+  border-left: 1px solid var(--line-soft);
+}
+
+.kiosk-slot--full .kiosk-person-card__reward .kiosk-goal {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.kiosk-slot--full .kiosk-person-card__reward .kiosk-goal span {
+  font-size: 15px;
+}
+
+.kiosk-slot--full .kiosk-person-card__reward .kiosk-goal strong {
+  font-size: 17px;
+}
+
+@media (max-width: 1400px) {
+  .kiosk-root:not(.kiosk-root--scaled) .kiosk-slot--full .kiosk-person-card {
+    grid-template-columns: 200px minmax(0, 1fr);
+  }
+
+  .kiosk-root:not(.kiosk-root--scaled) .kiosk-slot--full .kiosk-person-card__reward {
+    grid-column: 2;
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
+/* The canvas is 1920px wide even when a 720p television is the viewport, so
+   viewport-relative type would be smaller after the scale. These are the same
+   maximum sizes the 1080p display uses. */
+.kiosk-root--scaled .kiosk-ambient__clock strong {
+  font-size: 132px;
+}
+
+.kiosk-root--scaled .kiosk-ambient__temp {
+  font-size: 76px;
+}
+
+.kiosk-root--scaled .kiosk-clock-page strong {
+  font-size: 180px;
+}
+
+/* On a wall display the week reads as a plan, not seven tall tiles: one wide
+   row per day with the day, dinner and cook in a single glance line. */
+@media (min-width: 1241px) {
+  .kiosk-slot--full .kiosk-week,
+  .kiosk-slot--wide .kiosk-week {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: minmax(0, 1fr);
+  }
+
+  .kiosk-slot--full .kiosk-week__day,
+  .kiosk-slot--wide .kiosk-week__day {
+    display: grid;
+    grid-template-columns: 128px minmax(0, 1fr) 150px;
+    grid-template-rows: auto auto;
+    align-content: center;
+    align-items: center;
+    column-gap: 16px;
+    padding: 10px 18px;
+  }
+
+  .kiosk-slot--full .kiosk-week__name,
+  .kiosk-slot--wide .kiosk-week__name {
+    grid-column: 1;
+    grid-row: 1;
+    font-size: 12.5px;
+  }
+
+  .kiosk-slot--full .kiosk-week__day small,
+  .kiosk-slot--wide .kiosk-week__day small {
+    grid-column: 1;
+    grid-row: 2;
+    font-size: 12px;
+  }
+
+  .kiosk-slot--full .kiosk-week__day strong,
+  .kiosk-slot--wide .kiosk-week__day strong {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    font-size: 19px;
+    line-height: 1.25;
+    -webkit-line-clamp: 2;
+  }
+
+  .kiosk-slot--full .kiosk-week__cook,
+  .kiosk-slot--wide .kiosk-week__cook {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    margin: 0;
+    font-size: 14px;
+    text-align: right;
+  }
+}
+
+.kiosk-points {
+  display: flex;
+  gap: 20px;
+}
+
+.kiosk-points span {
+  display: block;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.kiosk-points strong {
+  display: block;
+  margin-top: 2px;
+  color: var(--accent-bright);
+  font-size: 17px;
+}
+
+.kiosk-budget-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kiosk-budget-overview small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+/* Bills gain their own totals row and the list follows beneath it. */
+.kiosk-panel--studio .kiosk-finance__totals + .kiosk-list {
+  margin-top: 12px;
+}
+
+/* Centre the work column in the tall person card so a light chore day reads as
+   calm; identity stays at the top and rewards anchor the bottom. */
+.kiosk-slot--full .kiosk-person-card__main {
+  justify-content: center;
+}
+
+/* Automatic mode is rotate-only: progress dots still show position, but the
+   pager is not an invitation to browse. Home stays available as a safe return. */
+.kiosk-pager__step:disabled,
+.kiosk-pager__dot:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.kiosk-pager__dot:disabled {
+  pointer-events: none;
+}
+
+/* --------------------------- Page Manager displays ----------------------- */
+
+.studio-displays {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin: 4px 0 8px;
+}
+
+.studio-displays .field {
+  min-width: 260px;
+  flex: 0 1 420px;
+}
+
+.studio-displays .btn {
+  margin-bottom: 1px;
+}
+
+/* A profile target is a person, not a room: its note and the self-edit switch
+   stack under the selector instead of sitting beside it. */
+.studio-displays.studio-profile {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.studio-profile .studio-manager__hint {
+  max-width: 680px;
+}
+
+/* The My day page: the signed-in profile's own chores, points and dates. */
+.kiosk-mydays {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+
+.kiosk-mydays__column {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.kiosk-mydays__column h3 {
+  margin: 0;
+  font-size: 0.95em;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.kiosk-mydays__more {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+
+.kiosk-list__row--done .kiosk-list__name {
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+
+.studio-self-edit {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: var(--panel-2);
+}
+
+.studio-manager__hint code,
+.studio-preview code {
+  padding: 1px 5px;
+  border: 1px solid var(--line-soft);
+  border-radius: 5px;
+  background: var(--panel-2);
+  font-size: 0.92em;
+}
+
+.studio-preview {
+  width: min(94vw, 1240px);
+  max-width: 1240px;
+  max-height: 94vh;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.studio-preview__head {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.studio-preview__head > div:first-child {
+  flex: 1 1 260px;
+}
+
+.studio-preview__head h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.studio-preview__head p {
+  margin: 3px 0 0;
+  font-size: 13px;
+}
+
+.studio-preview__head .field {
+  min-width: 190px;
+}
+
+.studio-preview__stage {
+  position: relative;
+  width: min(100%, calc(min(64vh, 640px) * var(--preview-ratio, 1.7778)));
+  max-height: calc(94vh - 190px);
+  aspect-ratio: var(--preview-ratio, 1.7778);
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: #060b10;
+  margin: 0 auto;
+}
+
+.studio-preview__stage iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  border: 0;
+  transform-origin: top left;
+}
+
+.studio-preview__note {
+  margin: 0;
+  font-size: 12px;
+  text-align: center;
+}
+
+/* A portrait kiosk still keeps every glance on one screen. Panels use a compact
+   two-column grid instead of stacking into a long scrolling page. */
+@media (max-width: 900px) and (orientation: portrait) {
+  .kiosk-root--studio,
+  .kiosk-page--studio {
+    height: 100dvh;
+    min-height: 0;
+  }
+
+  .kiosk-stage--studio {
+    overflow: hidden;
+  }
+
+  .kiosk-grid--two-columns,
+  .kiosk-grid--four-panels,
+  .kiosk-grid--six-panels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: none;
+    grid-auto-rows: minmax(0, 1fr);
+  }
+
+  .kiosk-grid--main-sidebar,
+  .kiosk-grid--main-bottom {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1.4fr) minmax(0, 1fr);
+    grid-auto-rows: minmax(0, 1fr);
+  }
+
+  .kiosk-grid--main-sidebar > :first-child,
+  .kiosk-grid--main-bottom > :first-child {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .kiosk-slot {
+    min-height: 0;
+  }
+
+  .kiosk-slot--box .kiosk-panel__body,
+  .kiosk-slot--column .kiosk-panel__body {
+    overflow-y: auto;
+  }
+}
+
+.modal.studio-preview {
+  width: min(94vw, 1240px);
+  max-width: 1240px;
+}
+
+/* In a narrow box the two-up person cards do not have room for both columns.
+   Stack them as compact rows and keep identity, chores and percentage. */
+@media (max-width: 900px) {
+  .kiosk-slot--box .kiosk-people {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .kiosk-slot--box .kiosk-person-card {
+    gap: 4px;
+    padding: 9px 11px;
+    min-height: 0;
+  }
+
+  .kiosk-slot--box .kiosk-person-card > header {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .kiosk-slot--box .kiosk-person-card__percent {
+    margin-left: auto;
+    font-size: 17px;
+  }
+
+  .kiosk-slot--box .kiosk-person-card__main {
+    gap: 1px;
+  }
+
+  .kiosk-slot--box .kiosk-person-card__main > .kiosk-progress,
+  .kiosk-slot--box .kiosk-person-card__reward {
+    display: none;
+  }
+
+  .kiosk-slot--box .kiosk-chore {
+    min-height: 24px;
+    padding: 2px 0;
+    font-size: 11.5px;
+  }
+}
+
+/* Official NWS alert strip. It pauses rotation so the published warning can be
+   read, and it is presentational only: the source is always the NWS feed. */
+.kiosk-official-alert {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 -6px;
+  padding: 8px 14px;
+  border: 1px solid rgba(var(--amber-rgb, 245, 158, 11), 0.5);
+  border-radius: 10px;
+  background: rgba(var(--panel-1-rgb), 0.92);
+  font-size: 14px;
+}
+
+.kiosk-official-alert strong {
+  font-size: 14px;
+}
+
+.kiosk-official-alert span {
+  color: var(--text-2);
+}
+
+.kiosk-official-alert--extreme,
+.kiosk-official-alert--severe {
+  border-color: rgba(var(--red-rgb, 239, 68, 68), 0.65);
+  background: rgba(var(--red-rgb, 239, 68, 68), 0.14);
+}
+
+/* Family Frame as a Studio module: one photo fills the slot. */
+.kiosk-photo-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  background: #04060b;
+}
+
+.kiosk-photo-page img {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+  animation: frame-fade-in 700ms ease both;
+}
+
+.kiosk-photo-page footer {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex: 0 0 auto;
+  padding: 10px 14px;
+  font-size: 0.95em;
+  color: rgba(244, 247, 255, 0.72);
+  background: rgba(4, 6, 11, 0.9);
+}
+
+.kiosk-photo-page footer strong {
+  color: #f4f7ff;
+  font-weight: 700;
+}

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Family Command Center</title>
+    <link rel="stylesheet" href="shell.css" />
+    <script src="config.js"></script>
+  </head>
+  <body>
+    <main class="shell">
+      <div class="brand">
+        <span class="brand__mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8"
+               stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 10.6 12 3l9 7.6" />
+            <path d="M5.5 9.6V20h13V9.6" />
+            <path d="M9.8 20v-5.3h4.4V20" />
+          </svg>
+        </span>
+        <div>
+          <h1 id="brand-name">Family Command Center</h1>
+          <p class="sub" id="brand-tagline">One family. One organized household. Every screen.</p>
+        </div>
+      </div>
+
+      <section class="card" id="connecting">
+        <div class="status">
+          <span class="spinner" aria-hidden="true"></span>
+          <div>
+            <div class="status__title">Connecting to your household…</div>
+            <div class="status__sub" id="connecting-detail">Looking for the server on this network.</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card is-hidden" id="setup">
+        <h2>Where is your household server?</h2>
+        <p class="hint">
+          Type the address shown on the server computer when it starts, for example
+          <code>http://192.168.1.20:8123</code>. You only need to do this once.
+          Close the keyboard, then press <b>Down</b> and <b>OK</b> to choose Connect.
+        </p>
+        <div class="field">
+          <label for="server">Server address</label>
+          <input id="server" type="url" inputmode="url" spellcheck="false" placeholder="http://192.168.1.20:8123" />
+        </div>
+        <div class="buttons">
+          <button class="btn btn--primary" id="connect" tabindex="0">Connect</button>
+          <button class="btn" id="cancel" tabindex="0">Cancel</button>
+        </div>
+        <p class="error" id="error" role="alert"></p>
+      </section>
+
+      <section class="card is-hidden" id="offline">
+        <div class="status">
+          <span class="status__icon status__icon--warn" aria-hidden="true">!</span>
+          <div>
+            <div class="status__title">Cannot reach the household server</div>
+            <div class="status__sub" id="offline-detail">Check that the server computer is awake and on the same network.</div>
+          </div>
+        </div>
+        <div class="buttons">
+          <button class="btn btn--primary" id="retry" tabindex="0">Try again</button>
+          <button class="btn" id="change" tabindex="0">Change server address</button>
+        </div>
+        <p class="error" id="offline-error" role="alert"></p>
+      </section>
+
+      <footer class="foot">
+        <span id="server-label"></span>
+        <span class="keys"><b>OK</b> select · <b>Back</b> exit · <b>Red</b> dashboard</span>
+      </footer>
+    </main>
+    <script src="shell.js"></script>
+  </body>
+</html>
