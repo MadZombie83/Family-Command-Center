@@ -50,9 +50,12 @@ The current 0.9.8 source includes NWS/MET Norway weather providers, optional
 Open-Meteo, Fire tablet/TV build flavors and reviewed connection/help/security
 fixes. See the [review record](family-command-center/docs/REVIEW_2026-12-13.md)
 and [weather setup](family-command-center/docs/WEATHER_PROVIDERS.md).
-The [artwork provenance record](family-command-center/docs/ARTWORK_PROVENANCE.md)
-records rights evidence still needed before commercial distribution. Software
-license terms do not clear external artwork or FCC OS base-system obligations.
+The owner has confirmed ChatGPT as the origin of supplied FCC artwork; see the
+[artwork provenance record](family-command-center/docs/ARTWORK_PROVENANCE.md).
+The [FCC OS licensing guide](family-command-center/platform/fcc-os/licensing/README.md)
+records the ISO audit, collected matching source and automatic notice inclusion
+for future builds. Large source archives are retained separately from Git.
+Final-image verification and recipient source access remain release steps.
 
 ## Status and limits
 

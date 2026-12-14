@@ -449,3 +449,9 @@ schema downgrade refusal/pre-migration snapshots and remote display preferences.
 See [Debian Live](https://live-team.pages.debian.net/live-manual/html/live-manual.en.html),
 [Ventoy persistence](https://www.ventoy.net/en/plugin_persistence.html),
 and the audit's references for the selected foundations.
+
+## Distribution licensing
+
+See [the licensing audit and source-bundle instructions](licensing/README.md) before
+distributing an ISO. The December 13 audit prepares notices and matching source
+for existing image bytes; it does not rebuild or certify a future image.

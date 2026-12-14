@@ -4,14 +4,17 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawn} from 'node:child_process';
+import {validateStagedLicenses} from '../licensing/materials.mjs';
 const here=path.dirname(fileURLToPath(import.meta.url));
 const bootSplash=path.join(here,'boot','grub-splash.png');
 const biosSplash=path.join(here,'boot','isolinux-splash.png');
 const grubFont=path.join(here,'boot','grub-menu.pf2');
-const [base,filesystem,output,initrd,packages,overlay]=process.argv.slice(2).map(value=>path.resolve(value));
-if(!base||!filesystem||!output||!initrd||base===output)throw new Error('Usage: node remaster.mjs BASE_ISO NEW_SQUASHFS NEW_ISO NEW_INITRD [PACKAGES] [OVERLAY]');
+const [base,filesystem,output,initrd,packages,overlay,licenses]=process.argv.slice(2).map(value=>path.resolve(value));
+if(!base||!filesystem||!output||!initrd||!licenses||base===output)throw new Error('Usage: node remaster.mjs BASE_ISO NEW_SQUASHFS NEW_ISO NEW_INITRD PACKAGES OVERLAY STAGED_LICENSES');
 if(['/dev/','/proc/','/sys/'].some(prefix=>output.startsWith(prefix)))throw new Error('Block devices are forbidden. Choose a new ISO file.');
 try{await lstat(output);throw new Error('Refusing to overwrite an existing ISO.');}catch(error){if(error.code!=='ENOENT')throw error;}
+// Direct remaster calls must supply verified materials too; never silently omit notices.
+await validateStagedLicenses(licenses);
 const work=await mkdtemp(path.join(tmpdir(),'fcc-iso-menu-'));
 // splash makes plymouth paint the artwork from the initramfs until the kiosk
 // quits it; without ignore-serial-consoles plymouth defers to ttyS0 (which the
@@ -48,7 +51,7 @@ await writeFile(path.join(work,'checksums.README'),'The original Debian file man
 const initrdMappings=['-map',initrd,'/live/initrd.img'];
 if(path.basename(initrd)!=='initrd.img')initrdMappings.push('-map',initrd,`/live/${path.basename(initrd)}`);
 await new Promise((resolve,reject)=>{
- const child=spawn('xorriso',['-indev',base,'-outdev',output,'-boot_image','any','replay','-volid','FCC_OS_LIVE_AMD64','-rm','/md5sum.txt','/sha256sum.txt','/isolinux/install.cfg','/boot/grub/install.cfg','/boot/grub/install_start.cfg','--','-rm_r','/install','--','-map',path.join(work,'checksums.README'),'/FCC-OS-CHECKSUMS.txt','-map',filesystem,'/live/filesystem.squashfs','-map',path.join(work,'filesystem.module'),'/live/filesystem.module','-map',path.join(work,'grub.cfg'),'/boot/grub/grub.cfg','-map',bootSplash,'/boot/grub/splash.png','-map',grubFont,'/boot/grub/fcc-menu.pf2','-map',path.join(here,'boot','FONT-NOTICE.txt'),'/boot/grub/FONT-NOTICE.txt','-map',path.join(here,'boot','dejavu-LICENSE.txt'),'/boot/grub/dejavu-LICENSE.txt','-map',biosSplash,'/isolinux/splash.png','-map',path.join(work,'live.cfg'),'/isolinux/live.cfg','-map',path.join(work,'menu.cfg'),'/isolinux/menu.cfg',...initrdMappings,...(packages?['-map',packages,'/live/filesystem.packages']:[]),...(overlay?['-map',overlay,'/live/fcc-platform.squashfs']:[]),'-commit'],{stdio:'inherit'});
+ const child=spawn('xorriso',['-indev',base,'-outdev',output,'-boot_image','any','replay','-volid','FCC_OS_LIVE_AMD64','-map',licenses,'/FCC-OS-LICENSES','-rm','/md5sum.txt','/sha256sum.txt','/isolinux/install.cfg','/boot/grub/install.cfg','/boot/grub/install_start.cfg','--','-rm_r','/install','--','-map',path.join(work,'checksums.README'),'/FCC-OS-CHECKSUMS.txt','-map',filesystem,'/live/filesystem.squashfs','-map',path.join(work,'filesystem.module'),'/live/filesystem.module','-map',path.join(work,'grub.cfg'),'/boot/grub/grub.cfg','-map',bootSplash,'/boot/grub/splash.png','-map',grubFont,'/boot/grub/fcc-menu.pf2','-map',path.join(here,'boot','FONT-NOTICE.txt'),'/boot/grub/FONT-NOTICE.txt','-map',path.join(here,'boot','dejavu-LICENSE.txt'),'/boot/grub/dejavu-LICENSE.txt','-map',biosSplash,'/isolinux/splash.png','-map',path.join(work,'live.cfg'),'/isolinux/live.cfg','-map',path.join(work,'menu.cfg'),'/isolinux/menu.cfg',...initrdMappings,...(packages?['-map',packages,'/live/filesystem.packages']:[]),...(overlay?['-map',overlay,'/live/fcc-platform.squashfs']:[]),'-commit'],{stdio:'inherit'});
  child.on('error',reject);child.on('exit',code=>code===0?resolve():reject(new Error('ISO remaster failed.')));
 });
 console.log(JSON.stringify({output,prototype:true,destructiveInstaller:false}));

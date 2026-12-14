@@ -58,7 +58,7 @@ kver=${kernel#vmlinuz-}
 # never ship an initramfs without the splash.
 lsinitramfs "$work/initrd.img-$kver" | grep -q 'usr/share/plymouth/themes/fcc/fcc.script' \
   || { echo 'The regenerated initramfs is missing the FCC OS Plymouth theme.' >&2; exit 1; }
-node "$here/remaster.mjs" "$base" "$work/filesystem.squashfs" "$work/FCC-OS-Live-amd64.iso" "$work/initrd.img-$kver" "$work/packages.tsv" "$work/fcc-platform.squashfs"
+node "$here/remaster.mjs" "$base" "$work/filesystem.squashfs" "$work/FCC-OS-Live-amd64.iso" "$work/initrd.img-$kver" "$work/packages.tsv" "$work/fcc-platform.squashfs" "$work/platform/usr/share/doc/fcc-os/licensing"
 # The remaster keeps the Debian isohybrid boot record, so the same bytes boot
 # from a USB stick or a disk image. Ship them under both names: .iso for burners
 # and virtual machines, .img for dd/Etcher and other image writers.

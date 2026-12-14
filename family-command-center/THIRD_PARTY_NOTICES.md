@@ -133,9 +133,10 @@ non-commercial only (https://open-meteo.com/en/terms). No provider source code
 is incorporated into FCC.
 
 Bundled owner-supplied/generated artwork remains excluded from FCC's proprietary
-license grant. Ownership or commercial redistribution permission is not
-established merely by supplying an asset. See `docs/ARTWORK_PROVENANCE.md` for the
-known source mapping and the remaining commercial-clearance gap.
+license grant. The owner confirmed on December 13, 2026 that all supplied FCC artwork was
+generated with ChatGPT. See `docs/ARTWORK_PROVENANCE.md` for the declaration and
+applicable terms reference, and `docs/ARTWORK_USE_NOTICE.md` for its separate use
+permission. Fonts and imported/user/provider content remain separate.
 
 The seasonal display plates were supplied by the owner as
 `FCC_Seasonal_Animation_Transparent_Sprites` and

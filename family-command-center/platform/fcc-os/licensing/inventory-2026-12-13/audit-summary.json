@@ -1,0 +1,23 @@
+{
+  "installed_packages": 1065,
+  "installed_missing_copyright": [],
+  "iso_binary_archives": 564,
+  "unique_debian_source_versions": 741,
+  "source_archives_collected": 2236,
+  "firmware_review_rows": 37,
+  "fcc_version": "0.9.8",
+  "fcc_license_in_image": false,
+  "node_sha256": "2f822d544601dfff107f57d945b649d15c5bf6302595735a6bd9cdc7ee9669bd",
+  "node_full_license_in_image": false,
+  "boot_font_full_license_in_image": false,
+  "commercial_clearance": "MATERIALS_PREPARED: existing ISO still needs notice insertion in a later build and final release review",
+  "caddy_modules_verified": 147,
+  "go_runtime_source_verified": true,
+  "source_checksum_records": 2384,
+  "artwork_origin": "Owner confirmed all supplied artwork was generated with ChatGPT",
+  "node_full_license_recovered": true,
+  "iso_sha256": "b0fa3250409ec309e55ed212c15f5d79f5acd6387280fb339eeae987450af033",
+  "iso_unchanged_after_audit": true,
+  "source_checksums_reverified": 2384,
+  "unresolved_source_versions": 0
+}

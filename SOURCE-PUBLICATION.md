@@ -31,3 +31,16 @@ Fire/TV, help, license-delivery and security changes. See
 [review results](family-command-center/docs/REVIEW_2026-12-13.md).
 Source version remains 0.9.8; no package rebuild or version bump was performed.
 The repository remains private and no release, tag or built package was created.
+
+## ISO licensing integration — December 13, 2026
+
+Added the existing-ISO audit, source collection tools, small inventories and
+ChatGPT artwork provenance/use records. ISO staging now validates the local
+compliance bundle, checks the payload runtimes/dependency lockfile, and includes
+notices in both the installed system and the readable ISO root. Remastering
+requires the staged-license directory and validates its checksums.
+
+No image or package was built. The local multi-gigabyte compliance/source bundle
+is excluded from this repository; another build host must restore it or supply
+FCC_OS_LICENSE_BUNDLE. Final ISO package changes require a new audit before
+distribution. No source offer, public release, tag or binary upload was created.

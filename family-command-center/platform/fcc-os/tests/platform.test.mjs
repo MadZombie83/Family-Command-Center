@@ -5,6 +5,7 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {prepare} from '../prepare.mjs';
+import {licenseFixture} from './license-fixture.mjs';
 import {createPersistence} from '../create-persistence.mjs';
 import {makeShell,serverOrigin} from '../bin/shell.mjs';
 import {request,createServer} from 'node:http';
@@ -14,7 +15,8 @@ test('staging refuses host/root/existing paths, preserves library data and exclu
  for(const name of ['dist/server','dist/web','node_modules/library/data','data','config'])await mkdir(path.join(payload,name),{recursive:true});
  for(const [name,value] of Object.entries({'node':'runtime','dist/server/index.js':'server','dist/web/index.html':'FCC','package.json':'{"version":"test"}','data/secret':'secret','config/fcc.config.json':'secret','node_modules/library/data/schema.json':'{}'}))await writeFile(path.join(payload,name),value);
  await assert.rejects(prepare('/',payload));
- const root=path.join(work,'image');const staged=await prepare(root,payload);assert.equal(staged.role,'standalone');
+ const bundle=await licenseFixture(path.join(work,'licenses'),payload);
+ const root=path.join(work,'image');const staged=await prepare(root,payload,{licenseBundle:bundle});assert.equal(staged.role,'standalone');
  assert.equal(await readFile(path.join(root,'opt/fcc/node_modules/library/data/schema.json'),'utf8'),'{}');
  await assert.rejects(stat(path.join(root,'opt/fcc/data')));await assert.rejects(stat(path.join(root,'opt/fcc/config/fcc.config.json')));
  await assert.rejects(prepare(root,payload));

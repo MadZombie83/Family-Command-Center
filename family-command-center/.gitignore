@@ -32,3 +32,6 @@ android/build-google-tv/
 android/build-fire-tablet/
 android/build-fire-tv/
 __pycache__/
+
+# Large, versioned third-party source/compliance archives are retained separately.
+/compliance/

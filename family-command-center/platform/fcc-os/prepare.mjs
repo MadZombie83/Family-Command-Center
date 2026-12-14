@@ -3,18 +3,25 @@
 import {cp,mkdir,writeFile,readFile,lstat,readdir,symlink,chmod} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {stageLicenseMaterials} from './licensing/materials.mjs';
 const here=path.dirname(fileURLToPath(import.meta.url));
-export async function prepare(root,payload,{role='standalone'}={}){
+export async function prepare(root,payload,{role='standalone',licenseBundle}={}){
   root=path.resolve(root);payload=path.resolve(payload);
   if(root==='/'||root===path.parse(root).root||root===payload||!['standalone','server','display'].includes(role))throw new Error('Choose a separate empty staging directory and valid role.');
   try{const info=await lstat(root);if(info.isSymbolicLink()||(await readdir(root)).length)throw new Error('The staging directory must be empty and must not be a symlink.');}catch(error){if(error.code!=='ENOENT')throw error;}
   for(const file of ['node','dist/server/index.js','dist/web/index.html','package.json'])await lstat(path.join(payload,file));
   const put=async(name,data,mode=0o644)=>{const target=path.join(root,name);await mkdir(path.dirname(target),{recursive:true});await writeFile(target,data,{mode});};
   await mkdir(root,{recursive:true});
+  const licenseDirectory=path.join(root,'usr/share/doc/fcc-os/licensing');
+  await stageLicenseMaterials(licenseDirectory,{bundle:licenseBundle,payload});
   await cp(payload,path.join(root,'opt/fcc'),{recursive:true,filter:source=>{
     const relative=path.relative(payload,source).split(path.sep).join('/');
     return !['data','.env','.git','.temp','release','reelcipe'].includes(relative.split('/')[0])&&relative!=='config/fcc.config.json';
   }});
+  // Preserve matching runtime notices even when reusing an older payload.
+  await cp(path.join(licenseDirectory,'licenses/supplemental-for-next-build/opt/fcc/docs/licenses'),path.join(root,'opt/fcc/docs/licenses'),{recursive:true});
+  await cp(path.join(licenseDirectory,'FCC-LICENSE.txt'),path.join(root,'opt/fcc/LICENSE.txt'));
+  for(const name of ['ARTWORK_PROVENANCE.md','ARTWORK_USE_NOTICE.md'])await cp(path.join(licenseDirectory,name),path.join(root,'opt/fcc/docs',name));
   await cp(path.join(here,'bin'),path.join(root,'usr/lib/fcc-os/bin'),{recursive:true});
   for(const name of await readdir(path.join(root,'usr/lib/fcc-os/bin')))await chmod(path.join(root,'usr/lib/fcc-os/bin',name),0o755);
   await cp(path.join(here,'systemd'),path.join(root,'etc/systemd/system'),{recursive:true});

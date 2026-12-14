@@ -1,0 +1,3 @@
+42eea062e09fa9c658d2065d85229181f33860126d692f5099cd3f116e0209cc  usb/FCC-OS-Live-amd64.iso
+1242993b88931caa74c6ea4fb9afdc58063c749e790ffe9e1b07fa76d2ab7d95  build-0.9.7-final/FCC-OS-Live-amd64.iso
+b0fa3250409ec309e55ed212c15f5d79f5acd6387280fb339eeae987450af033  power-image/build/FCC-OS-Live-amd64.iso
