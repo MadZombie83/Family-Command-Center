@@ -8,8 +8,24 @@ const reference = document.querySelector('[data-reference]');
 const again = document.querySelector('[data-again]');
 let generation = 0;
 let timer;
+// The same persistent key the app uses. Sending it with the redeem request
+// binds this TV session to this screen, so another client cannot choose the
+// mode later by sending a different key.
+const TV_KEY = (() => {
+  try {
+    let key = localStorage.getItem('fcc.frame.device');
+    if (!key || key.length < 8) {
+      key = (window.crypto && crypto.randomUUID && crypto.randomUUID()) ||
+        ('frame_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10));
+      localStorage.setItem('fcc.frame.device', key);
+    }
+    return key;
+  } catch (error) {
+    return '';
+  }
+})();
 async function post(path, body) {
-  const response = await fetch('/api/device-connect/' + path, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body), cache: 'no-store' });
+  const response = await fetch('/api/device-connect/' + path, { method: 'POST', headers: {'Content-Type':'application/json', ...(TV_KEY ? {'x-fcc-tv-key': TV_KEY} : {})}, body: JSON.stringify(body), cache: 'no-store' });
   const result = await response.json();
   if (!response.ok) { const error = new Error(result.message || 'Connection unavailable.'); error.status = response.status; throw error; }
   return result;

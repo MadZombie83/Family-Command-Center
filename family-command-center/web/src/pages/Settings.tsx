@@ -2106,7 +2106,7 @@ export function SettingsPage() {
             <input className="input" type="number" min={0} max={999} value={newProfile.sortOrder}
               onChange={(event) => setNewProfile({ ...newProfile, sortOrder: Number(event.target.value) })} />
           </Field> : null}
-          <Field label={editingProfile ? 'New PIN (optional)' : 'PIN'} hint={editingProfile ? 'Leave blank to keep the current PIN.' : '4–8 digits for local sign-in'}>
+          <Field label={editingProfile ? 'New PIN (optional)' : newProfile.role === 'child' ? 'PIN (optional for children)' : 'PIN'} hint={editingProfile ? 'Leave blank to keep the current PIN.' : 'Required for parents. A child can skip it for one-tap profile selection on a paired TV.'}>
             <input
               className="input"
               type="password"

@@ -22,6 +22,7 @@ import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { projectRoot } from './lib/config.mjs';
+import { copyNodeLicense } from './lib/licenses.mjs';
 import { requireBuiltApp, stageReleaseApp } from './lib/stage-app.mjs';
 
 const args = process.argv.slice(2);
@@ -145,6 +146,7 @@ const app = appDirSource
       run,
     });
 const node = await ensureNode();
+copyNodeLicense(node, path.join(app, 'docs', 'licenses'));
 
 const buildAppImage = async () => {
   console.log('==> Building the AppImage');

@@ -33,7 +33,7 @@ typed is lost.
 
 | Page | Default | Dwell | What it shows |
 | --- | --- | --- | --- |
-| Household overview | On, Home | 60s | Appointments, chores and rewards, groceries and upcoming bills in the existing four-panel composition. |
+| Family overview | On, Home | 60s | Everyone's chores and the full calendar, side by side. Editable like any other page. |
 | Family calendar | On | 30s | Full month grid with family colours, today, and the next events. |
 | Chores & rewards | On | 30s | Per-person chores, completion, points and reward goal progress. |
 | Kitchen | On | 30s | Tonight's dinner, the week's meal plan, shopping list and low-stock pantry. |
@@ -169,9 +169,9 @@ profile's saved pages.
 
 On a television, the chores module and the calendar modules show the signed-in
 person's own work and the events they take part in. An event with no participants
-stays visible to everyone, and the family display, where nobody is signed in,
-keeps every chore card and the whole household calendar. A profile that signs in
-on a phone kiosk preview keeps the household data.
+stays visible to everyone, and the **Family overview**, where nobody is signed
+in, keeps every chore card and the whole household calendar. A profile that
+signs in on a phone kiosk preview keeps the household data.
 
 Existing display protection is untouched: dimming, screen-off, pixel shift,
 wake on interaction, sleep schedules, alerts and the emergency/alert overrides
@@ -205,9 +205,14 @@ dashboard keeps its smaller first screen.
   kiosk cannot award points.
 - Room or page assignment never grants access. Permissions stay authoritative.
 
-Interactive chore actions are not added by Studio; the kiosk is a read-only
-display, matching the existing kiosk behavior. Phones and computers continue to
-handle check-offs, edits and approvals.
+A screen set to **Interactive remote** or **Interactive touch** can tick its own
+chores and groceries from the kiosk while a person is signed in. A parent can
+also approve a waiting chore on the **Chores & rewards** page; the waiting rows
+appear above the person cards. Nobody signed in means no action permissions.
+**Display only** keeps the old passive behavior. The server still enforces the TV
+editing lock: only the short chore and grocery action list is allowed, the
+signed-in profile's permissions decide each action, and phones and computers
+continue to handle edits and other changes.
 
 ## Migration and compatibility
 
@@ -274,7 +279,8 @@ read-only/finance privacy, and the Tizen/PWA shells.
   seasonal scene over its own header, clock and footer. Seasonal effects were
   enabled only for the screenshot check and restored to off afterwards; the
   snow feed was test-only and never saved.
-- Screenshots: [`01-household-overview`](kiosk-studio/01-household-overview.png),
+- Screenshots: [`01-legacy-household-overview`](kiosk-studio/01-household-overview.png)
+  (taken before the Family overview became Home),
   [`02-family-calendar`](kiosk-studio/02-family-calendar.png),
   [`03-chores-goals-rewards`](kiosk-studio/03-chores-goals-rewards.png),
   [`04-kitchen`](kiosk-studio/04-kitchen.png),

@@ -24,6 +24,8 @@ import {
   frameDefaultScreenName,
   framePhotoFileUrl,
   normalizeFrameDeviceSettings,
+  normalizeTvInteractionMode,
+  normalizeTvPinInputMode,
 } from '../../shared/frame.js';
 
 /**
@@ -76,6 +78,8 @@ interface DeviceRow {
   start_on_photos: number;
   idle_minutes: number;
   slideshow_seconds: number;
+  interaction_mode: string;
+  pin_input: string;
   last_seen_at: string | null;
   updated_at: string;
 }
@@ -385,6 +389,8 @@ function toDevice(row: DeviceRow | undefined, key: string): FrameDeviceSettings 
     startOnPhotos: row?.start_on_photos === 1,
     idleMinutes: row?.idle_minutes ?? 0,
     slideshowSeconds: row?.slideshow_seconds ?? FRAME_DEFAULT_SLIDESHOW_SECONDS,
+    interactionMode: normalizeTvInteractionMode(row?.interaction_mode),
+    pinInput: normalizeTvPinInputMode(row?.pin_input),
   });
 }
 
@@ -460,6 +466,10 @@ export function saveDeviceSettings(
     startOnPhotos: input.startOnPhotos === undefined ? existing?.start_on_photos === 1 : input.startOnPhotos,
     idleMinutes: input.idleMinutes === undefined ? existing?.idle_minutes ?? 0 : input.idleMinutes,
     slideshowSeconds: input.slideshowSeconds === undefined ? existing?.slideshow_seconds ?? FRAME_DEFAULT_SLIDESHOW_SECONDS : input.slideshowSeconds,
+    interactionMode: input.interactionMode === undefined
+      ? normalizeTvInteractionMode(existing?.interaction_mode)
+      : input.interactionMode,
+    pinInput: input.pinInput === undefined ? normalizeTvPinInputMode(existing?.pin_input) : input.pinInput,
   });
   if (next.albumId) {
     // The TV can only point at an album this household owns.
@@ -471,13 +481,15 @@ export function saveDeviceSettings(
   run(
     `INSERT INTO frame_tv_settings
        (household_id, device_key, name, album_id, start_on_photos, idle_minutes, slideshow_seconds,
-        last_seen_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)
+        interaction_mode, pin_input, last_seen_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)
      ON CONFLICT(household_id, device_key) DO UPDATE SET
        name = excluded.name, album_id = excluded.album_id, start_on_photos = excluded.start_on_photos,
        idle_minutes = excluded.idle_minutes, slideshow_seconds = excluded.slideshow_seconds,
+       interaction_mode = excluded.interaction_mode, pin_input = excluded.pin_input,
        updated_at = excluded.updated_at`,
-    householdId, key, name, next.albumId, next.startOnPhotos ? 1 : 0, next.idleMinutes, next.slideshowSeconds, stamp,
+    householdId, key, name, next.albumId, next.startOnPhotos ? 1 : 0, next.idleMinutes, next.slideshowSeconds,
+    next.interactionMode, next.pinInput, stamp,
   );
   return { ...next, name };
 }

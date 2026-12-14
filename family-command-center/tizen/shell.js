@@ -381,9 +381,14 @@
     if (returnedFromApp()) closeFromApp();
   });
 
-  // Register the remote's colour key so the red button works inside the app too.
+  // Register the remote's number keys and colour keys. Samsung does not deliver
+  // the numeric buttons to a web app until they are registered; a Smart Remote
+  // without numbers simply skips them and uses the on-screen keypad instead.
   try {
     if (window.tizen && tizen.tvinputdevice) {
+      for (var digit = 0; digit <= 9; digit += 1) {
+        try { tizen.tvinputdevice.registerKey(String(digit)); } catch (err) { /* one unsupported key must not stop the rest */ }
+      }
       tizen.tvinputdevice.registerKey('ColorF0Red');
       tizen.tvinputdevice.registerKey('ColorF3Blue');
       tizen.tvinputdevice.registerKey('MediaPlayPause');

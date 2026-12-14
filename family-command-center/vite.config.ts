@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { THEMES } from './web/src/lib/themes';
 import { wiredFolders, writeFrameManifest } from './scripts/frame-manifest';
+import { frontendLicenseAssets } from './scripts/lib/licenses.mjs';
 
 const rootDir = fileURLToPath(new URL('.', import.meta.url));
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
@@ -157,12 +158,34 @@ function shipWiredFrames(): Plugin {
   };
 }
 
+/** Retain full notices for web/TV clients which do not ship node_modules. */
+function licenseNotices(): Plugin {
+  return {
+    name: 'fcc-license-notices',
+    configureServer(server) {
+      server.middlewares.use((request, response, next) => {
+        const file = (request.url ?? '').split('?')[0].replace(/^\/licenses\//, '');
+        if (!(request.url ?? '').startsWith('/licenses/')) return next();
+        const assets = frontendLicenseAssets();
+        if (!Object.hasOwn(assets, file)) return next();
+        response.setHeader('Content-Type', 'text/plain; charset=utf-8');
+        response.end(assets[file]);
+      });
+    },
+    generateBundle() {
+      for (const [file, source] of Object.entries(frontendLicenseAssets())) {
+        this.emitFile({ type: 'asset', fileName: `licenses/${file}`, source });
+      }
+    },
+  };
+}
+
 export default defineConfig({
   root: 'web',
   // Absolute asset URLs: the app has two-segment routes (/invite/<token>), where a
   // relative "assets/…" would resolve to /invite/assets/… and 404 into index.html.
   base: '/',
-  plugins: [themeBoot(), frameManifest(), shipWiredFrames(), react()],
+  plugins: [licenseNotices(), themeBoot(), frameManifest(), shipWiredFrames(), react()],
   resolve: {
     alias: {
       '@shared': fileURLToPath(new URL('./shared', import.meta.url)),

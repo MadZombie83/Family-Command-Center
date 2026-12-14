@@ -1,7 +1,7 @@
 // Source-only browser regression. Run: node --import tsx tests/browser/tizen-display.mjs
 // Uses synthetic household/coordinates and mocked provider responses. No package build.
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { createServer } from 'node:net';
 import { spawn } from 'node:child_process';
@@ -13,7 +13,11 @@ import { createServer as createViteServer } from 'vite';
 import { buildApp } from '../../server/app.ts';
 
 const root = process.cwd();
+process.env.FCC_OPEN_METEO_ALLOW_FREE='1';
+// Use an explicitly configured mock service; never opt the public service in.
+process.env.FCC_GEOCODING_URL='https://geocoder.example.test/search';
 process.env.npm_package_version=JSON.parse(readFileSync(path.join(root,'package.json'),'utf8')).version;
+mkdirSync(path.join(root, '.temp/verification'), { recursive: true });
 const dir = mkdtempSync(path.join(root, '.temp/verification/browser-'));
 const listener = createServer();
 await new Promise(resolve => listener.listen(0, '127.0.0.1', resolve));
@@ -40,9 +44,9 @@ let nwsFeatures=[{properties:{id:'urn:oid:browser-flood',areaDesc:'Boulder Count
 const realFetch=globalThis.fetch;
 globalThis.fetch=async(input,options)=>{
   const url=new URL(typeof input==='string'?input:input instanceof URL?input.href:input.url);
-  if(url.hostname==='geocoding-api.open-meteo.com'){
-    assert.equal(url.searchParams.get('name'),'Springfield, VA');
-    return new Response(JSON.stringify({results:[{id:1,name:'Springfield',admin1:'Virginia',country:'United States',latitude:38.789,longitude:-77.187}]}));
+  if(url.hostname==='geocoder.example.test'){
+    assert.equal(url.searchParams.get('q'),'Springfield, VA');
+    return new Response(JSON.stringify([{place_id:1,display_name:'Springfield, Virginia, United States',lat:'38.789',lon:'-77.187'}]));
   }
   if(url.hostname==='api.open-meteo.com'){
     weatherCalls++;assert.ok(!url.search.includes('Household'));return new Response(JSON.stringify({current:{temperature_2m:72,weather_code:weatherCode},daily:{time:['2026-11-22'],temperature_2m_min:[60],temperature_2m_max:[80],weather_code:[weatherCode]}}));
@@ -182,6 +186,25 @@ try {
 
   const key=async(value,code)=>{await call('Input.dispatchKeyEvent',{type:'keyDown',key:value,code:value,windowsVirtualKeyCode:code});await call('Input.dispatchKeyEvent',{type:'keyUp',key:value,code:value,windowsVirtualKeyCode:code});await delay(110);};
   const remote=async(code)=>{await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Unidentified',keyCode:${code},bubbles:true,cancelable:true}))`);await delay(150);};
+  const focusedControl=()=>evaluate(`(()=>{const active=document.activeElement;return active?active.getAttribute('aria-label')||active.textContent?.trim()||active.tagName:'';})()`);
+  const pinCount=async()=>{
+    const label=await evaluate(`document.querySelector('.tv-viewer-pin__display')?.getAttribute('aria-label')??''`);
+    if(label==='No PIN entered yet')return 0;
+    const match=/^(\d+) characters entered$/.exec(label);
+    return match?Number(match[1]):-1;
+  };
+  const numericKey=async(digit)=>{
+    // A real number-key event, not a text field or a scripted PIN digit.
+    await key(digit,48+Number(digit));
+    await delay(120);
+  };
+  const remoteNumber=async(digit)=>{
+    // Some TV shells report a number key as Unidentified plus a keyCode. It must
+    // also stay out of the PIN while the arrow keypad owns entry.
+    await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Unidentified',keyCode:${48+Number(digit)},which:${48+Number(digit)},bubbles:true,cancelable:true}))`);
+    await delay(120);
+  };
+  const press=async(value,code)=>{await key(value,code);return focusedControl();};
   const parent=(await adminRequest('/api/bootstrap')).me;
   const children=[];
   for(let i=0;i<12;i++)children.push((await adminRequest('/api/profiles','POST',{displayName:'Viewer '+(i+1),role:'child',avatar:i===0?'🦦':'🐢',color:'#62b08a',pin:'5678'})).profile);
@@ -213,9 +236,15 @@ try {
   assert.ok(offscreen.scroll>0 && offscreen.bottom<=720 && offscreen.focused,JSON.stringify(offscreen));
   checks.push('remote arrows reach off-screen profile rows and scroll the focus ring into view');
   await evaluate(`document.querySelector('[data-focus-key="viewer-${child.id}"]').focus()`);await key('Enter',13);
+  await waitFor('document.querySelector("[role=dialog]")!==null');
+  await evaluate(`for(const digit of ['5','6','7','8'])document.querySelector('button[aria-label="'+digit+'"]').click()`);
+  await clickText('Continue');
   // A signed-in profile gets the Kiosk Studio display, not a fixed screen: the
-  // same pages, My day Home and exit control as the household kiosk.
-  await waitFor(`document.querySelector('.kiosk-root')!==null && document.body.innerText.includes('My task 14')`);
+  // same pages, My day Home and exit control as the household kiosk. My day
+  // intentionally shows nine rows and summarizes the rest.
+  await waitFor(`document.querySelector('.kiosk-root')!==null && document.body.innerText.includes('My task 9') && document.body.innerText.includes('and 5 more') && document.body.innerText.includes('0 of 14 chores done')`);
+  assert.equal(await evaluate(`[...document.querySelectorAll('.kiosk-list__name')].filter(node=>node.textContent.startsWith('My task ')).length`),9,'the My day page shows its intended nine rows plus a more label');
+  assert.equal(await evaluate(`document.querySelector('.kiosk-panel--my-day .kiosk-panel__head p')?.textContent`),'0 of 14 chores done','all fourteen chores exist even though My day previews nine');
   const text=await evaluate('document.body.innerText');assert.ok(text.includes('My day'));assert.ok(text.includes('Movie night'));assert.ok(text.includes('My school event'));assert.ok(!text.includes('Sibling private'));assert.equal(await evaluate(`document.querySelector('.sidebar')`),null);
   await screenshot('tizen-child-my-day.png');
   assert.ok(await evaluate(`document.querySelector('.kiosk-exit')!==null`),'the signed-in kiosk offers Exit kiosk');
@@ -224,16 +253,58 @@ try {
   await remote(406);await waitFor(`document.querySelector('[data-tv-screen=profiles]')!==null`);
   await evaluate(`document.querySelector('[data-focus-key="viewer-${parent.id}"]').click()`);
   await waitFor('document.querySelector("[role=dialog]")!==null');
-  await evaluate(`document.querySelector('button[aria-label="1"]').click();document.querySelector('button[aria-label="2"]').click();document.querySelector('button[aria-label="3"]').click();document.querySelector('button[aria-label="4"]').click()`);
-  await clickText('Continue');await waitFor(`document.querySelector('.kiosk-root')!==null && document.body.innerText.includes('My day')`);
+  await waitFor(`document.activeElement?.getAttribute('aria-label')==='1'`);
+  assert.equal(await pinCount(),0,'the PIN starts empty');
+  // The TV keypad is the only PIN input. Physical number keys, including a
+  // synthetic remote key code, must not append or move the keypad focus.
+  await numericKey('9');await remoteNumber('8');
+  assert.equal(await pinCount(),0,'number keys, including keyCode-only remote events, do not enter a PIN');
+  assert.equal(await focusedControl(),'1','number keys do not move the keypad focus');
+  // Enter 1-2-3 with Right, then 4 on the next keypad row. Every digit and the
+  // final Continue action use only arrow keys and OK/Enter.
+  await press('Enter',13);
+  assert.equal(await pinCount(),1,'OK enters the focused 1');
+  assert.equal(await press('ArrowRight',39),'2');
+  await press('Enter',13);
+  assert.equal(await pinCount(),2,'OK enters the focused 2');
+  assert.equal(await press('ArrowRight',39),'3');
+  await press('Enter',13);
+  assert.equal(await pinCount(),3,'OK enters the focused 3');
+  assert.equal(await press('ArrowDown',40),'6');
+  assert.equal(await press('ArrowLeft',37),'5');
+  assert.equal(await press('ArrowLeft',37),'4');
+  await press('Enter',13);
+  assert.equal(await pinCount(),4,'OK enters the focused 4');
+  assert.equal(await evaluate(`document.querySelectorAll('.tv-viewer-pin__dot').length`),4,'the entered PIN is shown only as dots');
+  assert.equal(await evaluate(`document.querySelector('.tv-viewer-pin__display')?.textContent.includes('1234')`),false,'the PIN sequence is never printed');
+  await numericKey('7');await remoteNumber('6');
+  assert.equal(await pinCount(),4,'number keys are ignored after the PIN is entered');
+  assert.equal(await press('ArrowDown',40),'7');
+  assert.equal(await press('ArrowDown',40),'Clear');
+  assert.match(await press('ArrowDown',40),/Use the TV keyboard for a password/);
+  assert.equal(await press('ArrowDown',40),'Continue');
+  await press('Enter',13);
+  await waitFor(`document.querySelector('.kiosk-root')!==null && document.body.innerText.includes('My day')`);
+  checks.push('the TV PIN is entered only with arrow keys and OK; physical number keys are ignored and digits stay masked');
   await remote(406);await waitFor(`document.querySelector('[data-tv-screen=profiles]')!==null`);
-  await evaluate(`document.querySelector('[data-focus-key="viewer-household"]').click()`);await waitFor('document.querySelector("[role=dialog]")!==null');
-  await evaluate(`for(const digit of ['1','2','3','4'])document.querySelector('button[aria-label="'+digit+'"]').click()`);
-  await delay(80);await clickText('Continue');await waitFor('document.querySelector(".sidebar")!==null');
-  await evaluate(`document.querySelector('.nav-item[href="/calendar"]').click()`);await waitFor(`location.pathname==='/calendar'`);
-  await remote(10009);await waitFor(`location.pathname==='/'`);
-  await remote(10009);await waitFor(`document.querySelector('[data-tv-screen=profiles]')!==null`);
-  checks.push('child tiles open personal chores/rewards/dates; adult tiles require a PIN; Blue switches profiles and Back remains inside the TV app');
+  await waitFor(`document.querySelector('[data-focus-key="viewer-household"]:not([disabled])')!==null`);
+  await evaluate(`document.querySelector('[data-focus-key="viewer-household"]').click()`);
+  await waitFor(`document.querySelector('.kiosk-root')!==null`);
+  assert.equal(await evaluate(`document.querySelector('[role=dialog]')!==null`),false,'the family overview opens without a PIN');
+  assert.ok(await evaluate(`document.body.innerText.includes('Family overview')`),'the family overview page is open');
+  const familyFill=await evaluate(`[...document.querySelectorAll('.kiosk-slot')].map(slot=>{const panel=slot.querySelector('.kiosk-panel');const a=slot.getBoundingClientRect(),b=panel?.getBoundingClientRect();return {slot:a.height,panel:b?.height??0};})`);
+  assert.ok(familyFill.length>=2&&familyFill.every(item=>Math.abs(item.slot-item.panel)<2),'every family panel fills its grid slot: '+JSON.stringify(familyFill));
+  assert.equal(await evaluate(`document.querySelectorAll('.kiosk-chore--action').length`),0,'the family overview has no chore actions');
+  await evaluate(`[...document.querySelectorAll('button')].find(button => button.textContent.includes('Switch profile')).click()`);
+  await waitFor(`document.querySelector('[data-tv-screen=profiles]')!==null`);
+  // A remote Back from the family view must also leave Kiosk mode, so a reload
+  // cannot trap the next person back on the family overview.
+  await waitFor(`document.querySelector('[data-focus-key="viewer-household"]:not([disabled])')!==null`);
+  await evaluate(`document.querySelector('[data-focus-key="viewer-household"]').click()`);
+  await waitFor(`document.querySelector('.kiosk-root')!==null`);
+  await remote(406);
+  await waitFor(`document.querySelector('[data-tv-screen=profiles]')!==null`);
+  checks.push('child tiles open personal chores/rewards/dates; adult tiles require a PIN; the family overview opens without a PIN and Switch profile/Back returns to the picker');
   await call('Page.reload');await delay(250);await waitFor(`document.querySelector('[data-tv-screen=profiles]')!==null`);
   await remote(10009);assert.equal(await evaluate(`document.documentElement.dataset.mode`),'tv');assert.ok(await evaluate(`document.querySelector('[data-tv-screen=profiles]')!==null`));
 
@@ -242,7 +313,7 @@ try {
   assert.equal(weatherCalls,0);
   // Weather ambience is off for the canvas block so the painted-pixel check
   // measures the seasonal showings rather than the rain already on the canvas.
-  await adminRequest('/api/settings','PATCH',{settings:{weather:{enabled:true,latitude:38.9,longitude:-77.04,units:'fahrenheit',effects:false},displayAppearance:appearance,displayEffects:{enabled:true,seasonal:false,celebrations:false,disableLowPower:true,lowPower:false,frequencySeconds:5,durationSeconds:5,speed:1,size:64,effects:['hearts','snowflakes'],customStart:today,customEnd:today}}});
+  await adminRequest('/api/settings','PATCH',{settings:{weather:{enabled:true,provider:'open-meteo',latitude:38.9,longitude:-77.04,units:'fahrenheit',effects:false},displayAppearance:appearance,displayEffects:{enabled:true,seasonal:false,celebrations:false,disableLowPower:true,lowPower:false,frequencySeconds:5,durationSeconds:5,speed:1,size:64,effects:['hearts','snowflakes'],customStart:today,customEnd:today}}});
   // The reload may still be opening the event stream when the PATCH lands;
   // ask for a settings resync so this check never depends on connect timing.
   await evaluate(`window.dispatchEvent(new CustomEvent('fcc:change',{detail:{scopes:['settings']}}))`);
@@ -306,7 +377,7 @@ try {
   await waitFor(`document.querySelector('.display-effects').dataset.paused==='false'`);
   await adminRequest('/api/settings','PATCH',{settings:{displayEffects:{enabled:true,seasonal:false,celebrations:false,disableLowPower:true,lowPower:true,frequencySeconds:5,durationSeconds:5,speed:1,size:64,effects:['hearts'],customStart:today,customEnd:today}}});
   await waitFor(`document.querySelector('.display-effects').dataset.paused==='true'`);
-  weatherCode=0;run('UPDATE display_weather_cache SET attempt_at=0');
+  weatherCode=0;run('UPDATE display_weather_cache SET refresh_at=0');
   await evaluate(`window.dispatchEvent(new CustomEvent('fcc:change',{detail:{scopes:['settings']}}))`);
   // Clear weather changes the photograph (rain and snow both use the cloudy
   // one); fit and panel opacity must survive the change.

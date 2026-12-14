@@ -20,6 +20,8 @@ import {
 } from '../../../shared/kiosk-studio.js';
 import { useApp, useResource } from '../lib/store.js';
 import type { TvPersonalData } from '../../../shared/tv-profiles.js';
+import type { ChoreAssignment, GroceryItem } from '../../../shared/types.js';
+import type { TvInteractionMode } from '../../../shared/frame.js';
 import { dropCachedResource } from '../lib/offline.js';
 import { useAlertsFeed } from '../lib/alerts-feed.js';
 import { displayedAlertHazard } from '../lib/alert-scene.js';
@@ -73,9 +75,9 @@ function requestedDisplay(): string | null {
   }
 }
 
-export function StudioKioskPage({ onExit, onExitTv, onOpenFrame }: { onExit: () => void; onExitTv: () => void; onOpenFrame?: () => void }) {
+export function StudioKioskPage({ onExit, onExitTv, onOpenFrame, deviceInteractionMode }: { onExit: () => void; onExitTv: () => void; onOpenFrame?: () => void; deviceInteractionMode?: TvInteractionMode }) {
   const { branding } = useBranding();
-  const { household, timezone, settings, permissions, me, bootstrap } = useApp();
+  const { household, timezone, settings, permissions, me, bootstrap, mutate } = useApp();
   const baseStudio: KioskStudio = useMemo(
     () => normalizeKioskStudio(settings?.kioskStudio),
     [settings?.kioskStudio],
@@ -94,9 +96,12 @@ export function StudioKioskPage({ onExit, onExitTv, onOpenFrame }: { onExit: () 
   // phone kiosk keeps the old choice unless a manager saved pages for them.
   const studio: KioskStudio = useMemo(
     () => (bootstrap?.tvViewerMode ? kioskStudioForSignedInProfile : kioskStudioForProfile)(
-      kioskStudioForDisplay(baseStudio, displayId), previewProfileId ?? me?.id,
+      kioskStudioForDisplay(baseStudio, displayId),
+      // The family overview is shared; it must not inherit the device owner's
+      // personal pages just because that is the authenticated session owner.
+      previewProfileId ?? (bootstrap?.tvFamilyMode ? null : me?.id),
     ),
-    [baseStudio, displayId, me?.id, previewProfileId, bootstrap?.tvViewerMode],
+    [baseStudio, displayId, me?.id, previewProfileId, bootstrap?.tvViewerMode, bootstrap?.tvFamilyMode],
   );
 
   // Never write this feed to localStorage: it is personalized, can contain
@@ -109,7 +114,7 @@ export function StudioKioskPage({ onExit, onExitTv, onOpenFrame }: { onExit: () 
   // tornado, flood or wildfire, never a routine reading.
   const weatherHazard = displayedAlertHazard(alertsFeed?.alerts ?? []);
 
-  const { data, loading, stale } = useResource<KioskDisplayData>('/api/kiosk/studio', [], {
+  const { data, loading, stale, refresh: refreshKiosk } = useResource<KioskDisplayData>('/api/kiosk/studio', [], {
     scopes: ['dashboard', 'calendar', 'chores', 'groceries', 'bills', 'trips', 'rewards', 'settings'],
     pollMs: 60_000,
     cache: false,
@@ -140,6 +145,12 @@ export function StudioKioskPage({ onExit, onExitTv, onOpenFrame }: { onExit: () 
     dropCachedResource('/api/kiosk/studio');
   }, []);
 
+  const familyMode = Boolean(bootstrap?.tvFamilyMode);
+  const interactionMode = deviceInteractionMode ?? bootstrap?.tvInteractionMode ?? 'display';
+  // A signed-in person may tick their own chores even on a passive TV. The
+  // family overview is always read-only.
+  const interactive = !familyMode && (Boolean(bootstrap?.tvViewerMode) || interactionMode !== 'display');
+  const [actionBusy, setActionBusy] = useState<string | null>(null);
   const [now, setNow] = useState(() => new Date());
   // Only a household manager may open the manager's preview bypass. A query
   // string alone must not let a child see a restricted page.
@@ -187,6 +198,80 @@ export function StudioKioskPage({ onExit, onExitTv, onOpenFrame }: { onExit: () 
     query.addEventListener?.('change', update);
     return () => query.removeEventListener?.('change', update);
   }, []);
+
+  const refreshAfterAction = useCallback(async () => {
+    await Promise.all([refreshKiosk(), personalDay.refresh()]);
+  }, [refreshKiosk, personalDay.refresh]);
+
+  const focusAfterAction = useCallback((key: string) => {
+    window.setTimeout(() => {
+      document.querySelector<HTMLElement>(`[data-focus-key="${key}"]`)?.focus();
+    }, 80);
+  }, []);
+
+  // An approved chore leaves the list. Keep focus nearby instead of losing it.
+  const focusAfterApproval = useCallback(() => {
+    window.setTimeout(() => {
+      const next = document.querySelector<HTMLElement>('[data-focus-key^="approval-"]')
+        ?? document.querySelector<HTMLElement>('[data-focus-key^="chore-"]')
+        ?? document.querySelector<HTMLElement>('[data-focus-default]')
+        // The last waiting row disappears after approval. The current page
+        // button is the nearest stable control, not the header.
+        ?? document.querySelector<HTMLElement>('.kiosk-pager__dot--active')
+        ?? document.querySelector<HTMLElement>('.kiosk-pager [data-focusable]');
+      next?.focus();
+    }, 250);
+  }, []);
+
+  const onChoreAction = useCallback(async (item: ChoreAssignment) => {
+    if (!me || actionBusy) return;
+    const own = item.profileId === me.id;
+    if (!own && !permissions.approve_chores) return;
+    // A member reopens their own waiting chore; a parent approves it instead.
+    const status = item.status === 'awaiting_approval'
+      ? (own ? 'todo' : 'done')
+      : item.status === 'done'
+        ? 'todo'
+        : 'awaiting_approval';
+    setActionBusy(`chore:${item.id}`);
+    try {
+      await mutate('POST', `/api/assignments/${encodeURIComponent(item.id)}/status`, { status }, { tvInteractive: true });
+      await refreshAfterAction();
+      focusAfterAction(`chore-${item.id}`);
+    } catch {
+      /* mutate has already told the household what went wrong */
+    } finally {
+      setActionBusy(null);
+    }
+  }, [actionBusy, me, mutate, permissions.approve_chores, refreshAfterAction, focusAfterAction]);
+
+  const onApproveChore = useCallback(async (item: ChoreAssignment) => {
+    if (!me || !permissions.approve_chores || actionBusy) return;
+    setActionBusy(`chore:${item.id}`);
+    try {
+      await mutate('POST', `/api/assignments/${encodeURIComponent(item.id)}/status`, { status: 'done' }, { tvInteractive: true });
+      await refreshAfterAction();
+      focusAfterApproval();
+    } catch {
+      /* mutate has already told the household what went wrong */
+    } finally {
+      setActionBusy(null);
+    }
+  }, [actionBusy, me, mutate, permissions.approve_chores, refreshAfterAction, focusAfterApproval]);
+
+  const onGroceryAction = useCallback(async (item: GroceryItem) => {
+    if (!me || !permissions.edit_groceries || actionBusy) return;
+    setActionBusy(`grocery:${item.id}`);
+    try {
+      await mutate('POST', `/api/groceries/items/${encodeURIComponent(item.id)}/toggle`, { done: !item.done }, { tvInteractive: true });
+      await refreshAfterAction();
+      focusAfterAction(`grocery-${item.id}`);
+    } catch {
+      /* mutate has already told the household what went wrong */
+    } finally {
+      setActionBusy(null);
+    }
+  }, [actionBusy, me, mutate, permissions.edit_groceries, refreshAfterAction, focusAfterAction]);
 
   const registerInteraction = useCallback(() => {
     lastInteractionRef.current = Date.now();
@@ -370,6 +455,9 @@ export function StudioKioskPage({ onExit, onExitTv, onOpenFrame }: { onExit: () 
       if (event.key === 'Escape' || event.key === 'GoBack' || event.keyCode === 10009) {
         // The photos own Back while they are open; they close themselves.
         if (isFrameOverlayOpen()) return;
+        // A dialog owns Back while it is open. The Modal closes itself; exiting
+        // the kiosk underneath it would strand the person on the TV home page.
+        if (document.querySelector('.modal-backdrop, [role="dialog"], [data-kiosk-pause]')) return;
         event.preventDefault();
         event.stopPropagation();
         // A page may take Back for itself first: the Cookbook closes an open
@@ -383,10 +471,15 @@ export function StudioKioskPage({ onExit, onExitTv, onOpenFrame }: { onExit: () 
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
       // On a TV remote, left/right must first move focus between controls. Only
-      // page-turn with arrows when the background itself has focus.
+      // page-turn with arrows when the background itself has focus. The keydown
+      // target can be the document even when a button owns focus, so look at the
+      // active control too; otherwise Right on the header changes the page.
       const spatial = document.documentElement.classList.contains('tv-mode');
-      const onControl = event.target instanceof Element
-        && Boolean(event.target.closest('[data-focusable], button, a'));
+      const targetControl = event.target instanceof Element
+        && event.target.closest('[data-focusable], button, a');
+      const activeControl = document.activeElement instanceof Element
+        && document.activeElement.closest('[data-focusable], button, a');
+      const onControl = Boolean(targetControl || activeControl);
       if ((event.key === 'ArrowRight' || event.key === 'ArrowLeft') && onControl && spatial) return;
       if (event.key === 'Home') {
         event.preventDefault();
@@ -471,6 +564,11 @@ export function StudioKioskPage({ onExit, onExitTv, onOpenFrame }: { onExit: () 
             </div>
           ) : null}
           <div className="kiosk-actions">
+            {bootstrap?.device === 'tv' && (bootstrap.tvViewerMode || bootstrap.tvFamilyMode) ? (
+              <button type="button" className="kiosk-exit kiosk-exit--quiet" onClick={onExit} data-focusable>
+                <Icon name="users" size={19} /> Switch profile
+              </button>
+            ) : null}
             <button type="button" className="kiosk-exit" onClick={onExit} data-focusable>
               <Icon name="x" size={22} /> Exit kiosk
             </button>
@@ -539,6 +637,15 @@ export function StudioKioskPage({ onExit, onExitTv, onOpenFrame }: { onExit: () 
                               loading: personalDay.loading,
                               available: !personalDay.error,
                             },
+                            interactive,
+                            meId: familyMode ? null : me?.id ?? null,
+                            canApproveChores: !familyMode && permissions.approve_chores,
+                            canEditGroceries: permissions.edit_groceries,
+                            approvals: data?.approvals ?? [],
+                            onChoreAction,
+                            onApproveChore,
+                            onGroceryAction,
+                            actionBusy,
                           })
                         : <div className="kiosk-slot__empty" aria-hidden="true" />}
                     </div>

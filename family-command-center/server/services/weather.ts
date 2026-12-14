@@ -1,43 +1,232 @@
 import { z } from 'zod';
 import { get,run } from '../db.js';
-import { localDate,zonedParts } from '../lib/time.js';
-import { DEFAULT_WEATHER,conditionFor,daylitPhase,weatherImage,type WeatherSettings,type WeatherData,type DayPhase } from '../../shared/display-visuals.js';
-import { solarAltitude,solarTimes } from './solar.js';
-const responseSchema=z.object({current:z.object({temperature_2m:z.number().finite(),weather_code:z.number().int(),wind_speed_10m:z.number().finite().optional(),precipitation:z.number().finite().optional(),is_day:z.number().int().optional()}),daily:z.object({time:z.array(z.string()).max(16),temperature_2m_min:z.array(z.number().finite()).max(16),temperature_2m_max:z.array(z.number().finite()).max(16),weather_code:z.array(z.number().int()).max(16)}).optional()});
-const active=new Map<string,Promise<void>>();
-export function phaseFor(now:number,day:string,timezone:string,latitude:number|null,longitude:number|null){
-  if(latitude===null||longitude===null){const hour=zonedParts(new Date(now),timezone).hour;return {phase:(hour<6||hour>=21?'night':hour<8?'dawn':hour>=18?'dusk':'day') as DayPhase,sunrise:null,sunset:null};}
-  const times=solarTimes(day,timezone,latitude,longitude),window=45*60000;
-  const phase:DayPhase=times.sunrise!==null&&Math.abs(now-times.sunrise)<window?'dawn':times.sunset!==null&&Math.abs(now-times.sunset)<window?'dusk':solarAltitude(now,latitude,longitude)>-.833?'day':'night';
-  return {phase,sunrise:times.sunrise===null?null:new Date(times.sunrise).toISOString(),sunset:times.sunset===null?null:new Date(times.sunset).toISOString()};
-}
-export async function currentWeather(options:WeatherSettings|undefined,timezone:string,fetcher:typeof fetch=fetch,now=Date.now()):Promise<WeatherData>{
-  const config=options??DEFAULT_WEATHER,day=localDate(new Date(now),timezone),solar=phaseFor(now,day,timezone,config.latitude,config.longitude);
-  const key=JSON.stringify([config.latitude,config.longitude,config.units,timezone]);
-  type Cache={payload:string;updated_at:number;attempt_at:number};
-  let cached=get<Cache>('SELECT * FROM display_weather_cache WHERE location_key=?',key);
-  const ongoing=config.enabled?active.get(key):undefined;
-  if(ongoing){await ongoing;cached=get<Cache>('SELECT * FROM display_weather_cache WHERE location_key=?',key);}
-  if(config.enabled&&config.latitude!==null&&config.longitude!==null&&(!cached||now-cached.attempt_at>15*60000)){
-    let work=active.get(key);
-    if(!work){
-      run('INSERT INTO display_weather_cache(location_key,payload,updated_at,attempt_at) VALUES(?,?,?,?) ON CONFLICT(location_key) DO UPDATE SET attempt_at=excluded.attempt_at',key,'',0,now);
-      work=Promise.resolve().then(async()=>{try{
-        const url=new URL('https://api.open-meteo.com/v1/forecast');
-        url.search=new URLSearchParams({latitude:String(config.latitude),longitude:String(config.longitude),current:'temperature_2m,weather_code,wind_speed_10m,precipitation,is_day',daily:'temperature_2m_min,temperature_2m_max,weather_code',forecast_days:'3',temperature_unit:config.units,timezone}).toString();
-        const response=await fetcher(url,{signal:AbortSignal.timeout(4000),redirect:'error'});if(!response.ok)throw new Error('weather unavailable');
-        const bytes=await response.text();if(bytes.length>64000)throw new Error('weather response too large');
-        const parsed=responseSchema.parse(JSON.parse(bytes));run('UPDATE display_weather_cache SET payload=?,updated_at=? WHERE location_key=?',JSON.stringify(parsed),now,key);
-      }catch{/* Keep the last locally cached condition; never blank the display. */}finally{active.delete(key);}});active.set(key,work);
-    }
-    await work;cached=get<Cache>('SELECT * FROM display_weather_cache WHERE location_key=?',key);
+import { localDate, zonedParts } from '../lib/time.js';
+import {
+  DEFAULT_WEATHER,
+  conditionFor,
+  daylitPhase,
+  weatherImage,
+  type WeatherSettings,
+  type WeatherData,
+  type DayPhase,
+} from '../../shared/display-visuals.js';
+import { solarAltitude, solarTimes } from './solar.js';
+import {
+  WEATHER_PROVIDERS,
+  fetchWeatherProvider,
+  isNordic,
+  preferredProviders,
+  type WeatherProviderId,
+  type WeatherSnapshot,
+} from './weather-providers.js';
+
+const snapshotSchema = z.object({
+  provider: z.enum(['nws','metno','open-meteo']),
+  fallback: z.boolean(),
+  temperature: z.number().finite(),
+  code: z.number().int(),
+  windSpeed: z.number().finite().nullable(),
+  precipitation: z.number().finite().nullable(),
+  isDay: z.boolean(),
+  forecast: z.array(z.object({
+    date: z.string(),
+    low: z.number().finite(),
+    high: z.number().finite(),
+    code: z.number().int(),
+  })).max(3),
+});
+const active = new Map<string, Promise<void>>();
+
+export function phaseFor(now: number, day: string, timezone: string, latitude: number | null, longitude: number | null) {
+  if (latitude === null || longitude === null) {
+    const hour = zonedParts(new Date(now), timezone).hour;
+    return { phase: (hour < 6 || hour >= 21 ? 'night' : hour < 8 ? 'dawn' : hour >= 18 ? 'dusk' : 'day') as DayPhase, sunrise: null, sunset: null };
   }
-  let snapshot:z.infer<typeof responseSchema>|null=null;
-  if(config.enabled&&cached?.payload&&now-cached.updated_at<86400000){try{snapshot=responseSchema.parse(JSON.parse(cached.payload));}catch{/* invalid old cache uses clear fallback */}}
-  const condition=conditionFor(snapshot?.current.weather_code??null);
-  const current=snapshot?.current;
-  return {enabled:config.enabled,available:!!snapshot,stale:!snapshot||!cached||now-cached.updated_at>30*60000,condition,...solar,image:weatherImage(condition,solar.phase),temperature:current?.temperature_2m??null,units:config.units,
-    windSpeed:current?.wind_speed_10m??null,precipitation:current?.precipitation??null,isDay:current?.is_day!==undefined?current.is_day===1:daylitPhase(solar.phase),
-    updatedAt:snapshot&&cached?new Date(cached.updated_at).toISOString():null,
-    forecast:(snapshot?.daily?.time??[]).slice(0,3).flatMap((date,index)=>{const d=snapshot!.daily!;return d.temperature_2m_min[index]!==undefined&&d.temperature_2m_max[index]!==undefined?[{date,low:d.temperature_2m_min[index],high:d.temperature_2m_max[index],code:d.weather_code[index]??0}]:[];}),attribution:'Weather data by Open-Meteo.com (CC BY 4.0)'};
+  const times = solarTimes(day, timezone, latitude, longitude), window = 45 * 60000;
+  const phase: DayPhase = times.sunrise !== null && Math.abs(now - times.sunrise) < window ? 'dawn'
+    : times.sunset !== null && Math.abs(now - times.sunset) < window ? 'dusk'
+      : solarAltitude(now, latitude, longitude) > -0.833 ? 'day' : 'night';
+  return {
+    phase,
+    sunrise: times.sunrise === null ? null : new Date(times.sunrise).toISOString(),
+    sunset: times.sunset === null ? null : new Date(times.sunset).toISOString(),
+  };
+}
+
+type CacheRow = {
+  payload: string;
+  updated_at: number;
+  attempt_at: number;
+  refresh_at: number;
+  expires_at: number;
+  provider: string;
+  last_modified: string | null;
+};
+
+function cacheKey(config: WeatherSettings, timezone: string): string {
+  return JSON.stringify([
+    config.provider ?? 'auto',
+    config.latitude === null ? null : Number(config.latitude.toFixed(4)),
+    config.longitude === null ? null : Number(config.longitude.toFixed(4)),
+    config.units,
+    timezone,
+  ]);
+}
+
+function readCache(key: string): CacheRow | undefined {
+  return get<CacheRow>('SELECT * FROM display_weather_cache WHERE location_key=?', key);
+}
+
+function refreshDelay(provider: WeatherProviderId, latitude: number | null, longitude: number | null): number {
+  // Expiration is a minimum, not a metronome. A random pause after it keeps
+  // many FCC servers from asking the same provider at the same minute.
+  const base = provider === 'metno' && latitude !== null && longitude !== null && isNordic(latitude, longitude) ? 5 : 10;
+  return Math.floor(Math.random() * base * 60_000);
+}
+
+function attributionFor(provider: WeatherProviderId): {
+  attribution: string;
+  attributionUrl: string;
+  attributionLicense: string;
+  attributionLicenseUrl: string;
+  providerLabel: string;
+} {
+  const info = WEATHER_PROVIDERS[provider];
+  return {
+    attribution: `${info.name} (${info.license})`,
+    attributionUrl: info.url,
+    attributionLicense: info.license,
+    attributionLicenseUrl: info.licenseUrl,
+    providerLabel: info.name,
+  };
+}
+
+/**
+ * Read weather for one household. The database cache is shared by every
+ * browser, TV and kiosk that uses this server. Only one refresh runs for a
+ * location/provider key at a time, even when several screens ask at once.
+ */
+export async function currentWeather(
+  options: WeatherSettings | undefined,
+  timezone: string,
+  fetcher: typeof fetch = fetch,
+  now = Date.now(),
+): Promise<WeatherData> {
+  const config = { ...DEFAULT_WEATHER, ...(options ?? {}) };
+  const day = localDate(new Date(now), timezone);
+  const solar = phaseFor(now, day, timezone, config.latitude, config.longitude);
+  const preferred = preferredProviders(config);
+  const key = cacheKey(config, timezone);
+  let cached = readCache(key);
+  const ongoing = config.enabled ? active.get(key) : undefined;
+  if (ongoing) {
+    await ongoing;
+    cached = readCache(key);
+  }
+
+  const hasLocation = config.latitude !== null && config.longitude !== null;
+  // An empty row can exist after a failed first fetch. Honour its retry time
+  // too; otherwise every screen poll would retry a provider that is down and
+  // could exceed the shared NWS/MET limits.
+  const staleRefresh = !cached || now >= cached.refresh_at;
+  if (config.enabled && hasLocation && staleRefresh) {
+    let work = active.get(key);
+    if (!work) {
+      run(
+        `INSERT INTO display_weather_cache(location_key,payload,updated_at,attempt_at,refresh_at,expires_at,provider,last_modified)
+         VALUES(?,?,?,?,?,?,?,?)
+         ON CONFLICT(location_key) DO UPDATE SET attempt_at=excluded.attempt_at, refresh_at=excluded.refresh_at`,
+        key, cached?.payload ?? '', cached?.updated_at ?? 0, now, now + 5 * 60_000, cached?.expires_at ?? 0, cached?.provider ?? '', cached?.last_modified ?? null,
+      );
+      work = Promise.resolve().then(async () => {
+        let lastModified: string | null = null;
+        for (let index = 0; index < preferred.length; index += 1) {
+          const provider = preferred[index];
+          lastModified = cached?.provider === provider ? cached.last_modified : null;
+          try {
+            const result = await fetchWeatherProvider(provider, {
+              settings: config,
+              timezone,
+              fetcher,
+              now,
+              lastModified,
+            });
+            if (result.notModified) {
+              // A 304 is useful only for the provider and valid body whose
+              // validator we actually sent. An unsolicited 304 must not make
+              // an empty/corrupt cache look freshly refreshed for hours.
+              if (!lastModified || cached?.provider !== provider || !cached.payload ||
+                  !snapshotSchema.safeParse(JSON.parse(cached.payload)).success) {
+                throw new Error('Weather provider returned 304 without a usable cache');
+              }
+              run(
+                `UPDATE display_weather_cache SET expires_at=?,refresh_at=?,attempt_at=?,updated_at=?,last_modified=? WHERE location_key=?`,
+                result.expiresAt, result.expiresAt + refreshDelay(provider, config.latitude, config.longitude), now, now, result.lastModified, key,
+              );
+              return;
+            }
+            const snapshot: WeatherSnapshot = { ...result.snapshot, fallback: index > 0 };
+            run(
+              `UPDATE display_weather_cache
+               SET payload=?,updated_at=?,attempt_at=?,refresh_at=?,expires_at=?,provider=?,last_modified=?
+               WHERE location_key=?`,
+              JSON.stringify(snapshot), now, now, result.expiresAt + refreshDelay(provider, config.latitude, config.longitude), result.expiresAt, provider, result.lastModified, key,
+            );
+            return;
+          } catch {
+            // Keep trying the next free provider, then keep the last snapshot.
+          }
+        }
+        // Keep the last successful snapshot. Retry after a short random pause.
+        const fallbackProvider = preferred[preferred.length - 1] ?? 'metno';
+        run(
+          `UPDATE display_weather_cache SET attempt_at=?,refresh_at=? WHERE location_key=?`,
+          now, now + 5 * 60_000 + refreshDelay(fallbackProvider, config.latitude, config.longitude), key,
+        );
+      }).finally(() => active.delete(key));
+      active.set(key, work);
+    }
+    await work;
+    cached = readCache(key);
+  }
+
+  let snapshot: WeatherSnapshot | null = null;
+  if (config.enabled && cached?.payload && now - cached.updated_at < 24 * 60 * 60_000) {
+    try {
+      snapshot = snapshotSchema.parse(JSON.parse(cached.payload));
+    } catch {
+      // An older or corrupt cache row is ignored. The next refresh replaces it.
+    }
+  }
+  const provider = snapshot?.provider ?? preferred[0] ?? 'metno';
+  const credit = attributionFor(provider);
+  const condition = conditionFor(snapshot?.code ?? null);
+  const stale = !snapshot || (cached
+    ? cached.expires_at > 0
+      ? now > cached.expires_at
+      : now - cached.updated_at > 30 * 60_000
+    : true);
+  return {
+    enabled: config.enabled,
+    available: Boolean(snapshot),
+    stale,
+    condition,
+    ...solar,
+    image: weatherImage(condition, solar.phase),
+    temperature: snapshot?.temperature ?? null,
+    units: config.units,
+    windSpeed: snapshot?.windSpeed ?? null,
+    precipitation: snapshot?.precipitation ?? null,
+    isDay: snapshot?.isDay ?? daylitPhase(solar.phase),
+    updatedAt: snapshot && cached ? new Date(cached.updated_at).toISOString() : null,
+    expiresAt: snapshot && cached && cached.expires_at > 0 ? new Date(cached.expires_at).toISOString() : null,
+    provider,
+    providerLabel: credit.providerLabel,
+    fallback: snapshot?.fallback ?? false,
+    attribution: credit.attribution,
+    attributionUrl: credit.attributionUrl,
+    attributionLicense: credit.attributionLicense,
+    attributionLicenseUrl: credit.attributionLicenseUrl,
+    forecast: snapshot?.forecast ?? [],
+  };
 }

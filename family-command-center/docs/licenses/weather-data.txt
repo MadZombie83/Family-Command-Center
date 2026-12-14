@@ -1,0 +1,34 @@
+FCC weather and location data attribution
+
+MET Norway: forecast data from the Norwegian Meteorological Institute (MET Norway).
+https://www.met.no/
+https://api.met.no/doc/License
+Creative Commons Attribution 4.0 International:
+https://creativecommons.org/licenses/by/4.0/
+FCC converts units, groups condition symbols and summarizes forecast values.
+The original provider retains its data rights. Data can be used commercially
+under the attribution license; access also remains subject to API service terms:
+https://api.met.no/doc/TermsOfService
+
+US National Weather Service: NWS-produced forecast data are public domain unless
+otherwise marked. Third-party content and protected NOAA/NWS names/logos are not
+covered by that statement. FCC's presentation and summaries are not official
+unaltered government products. No affiliation or endorsement is claimed.
+https://www.weather.gov/disclaimer
+https://www.weather.gov/documentation/services-web-api
+
+Open-Meteo (only when explicitly configured): weather data under CC BY 4.0.
+https://open-meteo.com/en/licence
+https://creativecommons.org/licenses/by/4.0/
+FCC converts/group conditions and summarizes the values. Hosted API access is
+separate: its free endpoint is noncommercial; commercial deployments require a
+suitable provider arrangement. https://open-meteo.com/en/terms
+
+OpenStreetMap-based location search: copyright OpenStreetMap contributors.
+Data under the Open Data Commons Open Database License (ODbL) 1.0:
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+Public Nominatim access is subject to a separate usage policy:
+https://operations.osmfoundation.org/policies/nominatim/
+Alternative operators can add service terms. This adapter requires compatible
+OpenStreetMap data attribution; no map database or geocoder code is bundled.

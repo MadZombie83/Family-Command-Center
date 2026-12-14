@@ -157,8 +157,24 @@ export default async function installationRoutes(app: FastifyInstance, config: A
       if (!config.appliance) {
         throw ApiError.badRequest('This server is not running on FCC OS. Use the tray icon to close it.');
       }
-      const child = spawn('systemctl', ['poweroff'], { detached: true, stdio: 'ignore' });
-      child.unref();
+      const shutdown = await new Promise<{ ok: boolean; reason?: string }>((resolve) => {
+        const child = spawn('systemctl', ['poweroff'], { stdio: 'ignore' });
+        const timer = setTimeout(() => {
+          child.kill();
+          resolve({ ok: false, reason: 'The shutdown request timed out.' });
+        }, 5000);
+        child.once('error', (error) => {
+          clearTimeout(timer);
+          resolve({ ok: false, reason: error.message });
+        });
+        child.once('exit', (code, signal) => {
+          clearTimeout(timer);
+          resolve({ ok: code === 0, reason: code === 0 ? undefined : `systemctl exited with ${code ?? signal}.` });
+        });
+      });
+      if (!shutdown.ok) {
+        throw new ApiError(502, 'poweroff_failed', shutdown.reason ?? 'The computer did not accept the shutdown request.');
+      }
       return { ok: true, action };
     }
     const result = await supervisorAction(config, action);

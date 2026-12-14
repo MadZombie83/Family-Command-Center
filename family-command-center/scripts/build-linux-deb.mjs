@@ -13,6 +13,7 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, stat
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { projectRoot } from './lib/config.mjs';
+import { copyNodeLicense } from './lib/licenses.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name, fallback) => {
@@ -63,6 +64,7 @@ for (const dir of [appTarget, binDir, applications, autostart, iconDir, path.joi
 }
 
 cpSync(appSource, appTarget, { recursive: true });
+copyNodeLicense(nodeSource, path.join(appTarget, 'docs', 'licenses'));
 cpSync(nodeSource, path.join(appTarget, 'node'));
 chmodSync(path.join(appTarget, 'node'), 0o755);
 cpSync(path.join(projectRoot, 'linux', 'launcher.sh'), path.join(appTarget, 'launcher.sh'));

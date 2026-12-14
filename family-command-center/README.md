@@ -4,13 +4,14 @@ A self-hosted household operating system: one shared dashboard for appointments,
 chores, groceries, bills and trips, on every screen in the house — phones, tablets,
 laptops, and the living-room Samsung TV.
 
-- **Runs entirely on your own network.** No account, no subscription, no cloud
-  service, no internet connection required.
+- **Self-hosted core.** Household records live on your own server and core local
+  features need no vendor cloud account. Optional weather, calendar and other
+  integrations contact their providers and need internet access.
 - **Your data stays yours.** One SQLite file on your computer, with one-command
   backups, restore, and a full JSON export.
 - **Real accounts and permissions.** Parents and children get different access,
   and the server enforces it — hiding a button is not the security model.
-- **Web + installable PWA, Android, Google TV, Roku, Samsung Tizen, Windows, macOS, Linux and Raspberry Pi packages**, plus the FCC OS appliance image, all built from the same code.
+- **Web + installable PWA, Android, Fire tablets, Google TV, Fire TV, Roku, Samsung Tizen, Windows, macOS, Linux and Raspberry Pi packages**, plus the FCC OS appliance image, all built from the same code.
 
 The visual design follows the seven approved mockups in `Assets/` (dashboard,
 calendar, chores, groceries, bills, trips, settings).
@@ -34,7 +35,7 @@ and Tizen builds.
 - A computer that stays on and reachable on your home network — a small Linux box,
   a Raspberry Pi 4/5, an old laptop, or a NAS Docker container.
 - Any modern browser for the web and PWA clients.
-- Optional: a Samsung Tizen, Google TV/Android TV or Roku television (see [`docs/TV.md`](docs/TV.md) and [`docs/ROKU_AND_GOOGLE_TV.md`](docs/ROKU_AND_GOOGLE_TV.md)).
+- Optional: a Samsung Tizen, Google TV/Android TV, Fire TV or Roku television, or a Fire tablet (see [`docs/TV.md`](docs/TV.md), [`docs/ROKU_AND_GOOGLE_TV.md`](docs/ROKU_AND_GOOGLE_TV.md) and [`docs/FIRE_OS.md`](docs/FIRE_OS.md)).
 
 ## Install and run
 
@@ -63,7 +64,7 @@ Then:
 - **Phones/tablets:** open the address in the browser and choose "Add to Home
   Screen" (iOS Safari) or "Install app" (Android/desktop Chrome), or sideload
   the Android app from a release (`npm run package`).
-- **TV:** Samsung Tizen — [`docs/TV.md`](docs/TV.md); Google TV/Android TV and Roku — [`docs/ROKU_AND_GOOGLE_TV.md`](docs/ROKU_AND_GOOGLE_TV.md).
+- **TV:** Samsung Tizen — [`docs/TV.md`](docs/TV.md); Google TV/Android TV and Roku — [`docs/ROKU_AND_GOOGLE_TV.md`](docs/ROKU_AND_GOOGLE_TV.md); Fire TV and Fire tablets — [`docs/FIRE_OS.md`](docs/FIRE_OS.md).
 
 ### Installing from a release
 
@@ -118,6 +119,7 @@ flatpak run org.familycommandcenter.FamilyCommandCenter
 # macOS: unzip family-command-center-*-macos-universal.zip and open the .app
 # Android phone/tablet: install family-command-center-*-android.apk
 # Google TV / Android TV: adb install -r family-command-center-*-google-tv.apk
+# Amazon Fire tablet and Fire TV: build with npm run amazon:build (docs/FIRE_OS.md)
 # Roku: sideload family-command-center-*-roku.zip in developer mode
 ```
 
@@ -140,6 +142,7 @@ database and HTTPS settings are kept. See
 | `npm run restore -- latest` | Restore the newest snapshot |
 | `npm run tizen:build` | Assemble the Samsung TV `.wgt` package |
 | `npm run android:build` | Build the sideloadable Android APK (needs an Android SDK + JDK) |
+| `npm run amazon:build` | Build the Fire tablet and Fire TV APKs (add `-- --release` for a store build) |
 | `npm run package` | Build the Linux, Raspberry Pi, Windows, macOS, Android, Google TV, Roku and Tizen packages into `release/<version>/` (Android/Google TV need an SDK, the `.exe` needs NSIS) |
 | `npm run linux:build` | Build the AppImage and Flatpak bundles only |
 | `npm run raspberry-pi:build` | Build the Raspberry Pi (arm64) server archive only |
@@ -220,8 +223,10 @@ database and HTTPS settings are kept. See
   content; OK selects, Blue switches profiles and Red returns home.
 - Weather that is part of the dashboard: an icon-led badge with a three-day
   forecast, ten conditions, and a sky that actually rains, snows, fogs up or
-  flashes when the weather does. Weather animation has its own switch and an
-  intensity setting, and it is drawn under the seasonal scenes.
+  flashes when the weather does. NWS and MET Norway are the free defaults, with
+  no account or subscription; Open-Meteo is optional for licensed commercial
+  use. Weather animation has its own switch and an intensity setting, and it is
+  drawn under the seasonal scenes.
 - Optional seasonal celebrations: local cartoon art and the pack's own animation
   frames in sixteen animated canvas scenes, individual effect controls, previews,
   and reduced-motion/low-power handling. Both features start disabled.
@@ -289,7 +294,8 @@ leave room for each of them, and none is required for the app to work.
 - [`docs/FAMILY_FRAME.md`](docs/FAMILY_FRAME.md) — the TV photo frame: albums, guest upload links, approval, per-TV startup and photo privacy
 - [`docs/TV.md`](docs/TV.md) — Samsung Tizen build, signing, install, remote keys
 - [`docs/ROKU_AND_GOOGLE_TV.md`](docs/ROKU_AND_GOOGLE_TV.md) — Google TV and native Roku clients, build commands, validation and current limits
-- [`docs/TV_PROFILES_AND_VISUALS.md`](docs/TV_PROFILES_AND_VISUALS.md) — personal TV views, calendar visibility, weather and seasonal effects
+- [`docs/FIRE_OS.md`](docs/FIRE_OS.md) — Fire tablet and Fire TV APKs, release signing, Amazon Appstore checklist and review access
+- [`docs/TV_PROFILES_AND_VISUALS.md`](docs/TV_PROFILES_AND_VISUALS.md) — personal TV views, calendar visibility, weather and seasonal effects; [`docs/WEATHER_PROVIDERS.md`](docs/WEATHER_PROVIDERS.md) — free NWS/MET Norway weather, cache rules, attribution and the optional Open-Meteo key
 - [`docs/DISPLAY_EXPANSION_AUDIT.md`](docs/DISPLAY_EXPANSION_AUDIT.md) — display feature audit and next priorities
 - [`docs/BRANDING.md`](docs/BRANDING.md) — white-label name, logo, fonts, export/import, platform limits
 - [`docs/LEGAL.md`](docs/LEGAL.md) — distribution, privacy-policy and terms checklist; the in-app pages are templates, not legal advice

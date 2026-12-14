@@ -55,6 +55,7 @@ export function WeatherBadge() {
           ) : null}
           {wind ? <span className="weather-badge__wind">{wind}</span> : null}
           {data?.stale && data.available ? <span className="weather-badge__stale">last update</span> : null}
+          {data?.fallback && data.available ? <span className="weather-badge__stale">backup provider</span> : null}
         </div>
       </div>
       {data?.forecast.length ? (
@@ -75,11 +76,11 @@ export function WeatherBadge() {
           })}
         </ul>
       ) : null}
-      <small className="weather-badge__credit">
-        <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" tabIndex={-1} data-focus-skip>Open-Meteo</a>
+      {data ? <small className="weather-badge__credit">
+        <a href={data.attributionUrl} target="_blank" rel="noreferrer" tabIndex={-1} data-focus-skip>{data.providerLabel}</a>
         {' · '}
-        <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer" tabIndex={-1} data-focus-skip>CC BY 4.0</a>
-      </small>
+        <a href={data.attributionLicenseUrl} target="_blank" rel="noreferrer" tabIndex={-1} data-focus-skip>{data.attributionLicense}</a>
+      </small> : null}
     </section>
   );
 }

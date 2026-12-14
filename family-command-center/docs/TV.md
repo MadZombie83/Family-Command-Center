@@ -4,9 +4,16 @@ Family Command Center on the television is not a mirror of the phone screen: it
 is a ten-foot, Big Picture-style layout with large type, a clear focus ring,
 directional navigation and a privacy-first dashboard. TV sessions are
 **view-only by default**: the server blocks household mutations so the shared
-screen cannot become an administration console. It is a normal app — you open it
-from the TV's Apps screen and close it with Back. Nothing runs while it is
-closed.
+screen cannot become an administration console. An administrator can set each
+screen to **Display only**, **Interactive remote** or **Interactive touch**. The
+two interactive modes allow only ticking the signed-in person's chores, checking
+groceries and, for a parent, approving a waiting chore; each action still needs
+the profile's permission. Every other write stays locked. The mode is bound to
+the screen when the TV session is created by pairing or sign-in. A later request
+header cannot move an existing session to another screen's mode, and a TV
+session cannot change its own mode or PIN method. A TV with nobody signed in
+stays passive. It is a normal app — you open it from the TV's Apps screen and
+close it with Back. Nothing runs while it is closed.
 
 This guide covers the Samsung Tizen app. Google TV/Android TV and Roku have
 separate native clients; see [`ROKU_AND_GOOGLE_TV.md`](ROKU_AND_GOOGLE_TV.md).
@@ -175,10 +182,32 @@ but never touches the household database on the server.
 | Key | Action |
 | --- | --- |
 | Arrows | Move focus spatially — nearest element in that direction |
-| Enter / OK | Select or open |
+| Enter / OK | Select or open, or tick the focused chore or grocery item |
 | Back | Close a dialog, otherwise go back one screen; from the dashboard, exit |
+| 0–9 | Enter a PIN directly when the screen uses physical number keys |
+| Backspace / Delete | Remove the last PIN digit |
 | Red (A) | Jump to the dashboard from anywhere |
 | Play/Pause | No effect (nothing plays) |
+
+Each television chooses its PIN method in **Settings → Family Frame → TV
+screens**: **Physical number keys** hides the on-screen keypad, **On-screen
+keypad** uses the arrows and OK, and **Both** accepts either. Physical digits
+never move, highlight or animate a keypad key, never show the digit, and never
+make a digit-specific sound; the screen shows only a row of masked dots. A
+Samsung remote whose number keys are registered through TVInputDevice sends the
+digits once, and duplicate native/browser events are swallowed. The chosen
+method applies to the household sign-in screen. The profile picker always uses
+the arrow-key keypad, so a remote that sends no number keys cannot block profile
+selection.
+
+The selected mode belongs to this TV session. Signing in or pairing stores the
+screen key on the server session; a later request header cannot move the session
+to another screen's mode. A TV session created before this release has no stored
+screen key, so the upgrade signs it out once; pair or sign in again on that TV.
+A new session with no key stays display-only. The screen key is a name, not a
+secret. It tells the server which saved settings apply, and only a phone or
+computer can change those settings. To bind a TV to a different screen setting,
+sign out and sign in again on that TV.
 
 Focus is always visible: a bright ring plus scale. No feature requires hover, a
 mouse, or scrolling a long way; panels scroll under the focus as it moves. The
@@ -208,8 +237,14 @@ To open it, press **Kiosk mode** in the TV hint bar, or open
 stored on that device, so a power cycle returns to the kiosk rather than the
 dashboard. Leave it with **Exit kiosk** or Back/Escape. Browser previews also
 offer **Exit TV**; Exit TV also
-clears the saved kiosk preference. The kiosk is view-only, exactly like the rest
-of TV mode.
+clears the saved kiosk preference. The kiosk is display-only until an
+administrator chooses **Interactive remote** or **Interactive touch** for that
+screen. In either interactive mode, a signed-in profile can tick its own chores
+and check groceries from the kiosk; a parent with the approval permission can
+also approve another member's waiting chore on the **Chores & rewards** page,
+where waiting rows appear above the person cards. All other household writes
+stay behind the TV editing lock. Back closes an open dialog before it leaves the
+kiosk, and the focus returns to the control that opened the dialog.
 
 ## Family Frame
 
@@ -225,9 +260,12 @@ parent ticks **Starts in photos** for the screens that should open there. Both
 settings are off by default. A screen can also open the photos after a chosen
 number of idle minutes, and any remote key returns to the kiosk.
 
-The household editing lock stays on. Because photos only change what that one
-screen shows, the TV offers **Settings → Photos on this TV** while the lock is
-on: album, startup behaviour, timing and the screen name. When the household has
+The household editing lock stays on. Because photos and input preferences only
+change what that one screen shows, the TV offers **Settings → Photos on this TV**
+while the lock is on: album, startup behaviour, timing, the screen name, the
+interaction mode and the PIN entry method. A phone administrator can change the
+same settings for every listed TV in **Settings → Family Frame → TV screens**.
+The new mode takes effect when that screen next reloads. When the household has
 no album yet, the TV can also create the first one; photos, upload links and any
 further album need a phone or computer.
 
@@ -250,10 +288,10 @@ kiosk. There is no separate TV screen any more.
 - The **Chores & rewards** module shows only that person's chores and points.
 - The **Appointments** and **Full calendar** modules show the events that person
   takes part in. An event with no participants stays visible to everyone.
-- The **Family display**, where nobody signs in, keeps every person's chore card
-  and the whole household calendar.
-- **Exit kiosk** and Back return to the profile picker, so the next person can
-  sign in.
+- The **Family overview**, where nobody signs in, opens without a PIN. It is
+  read-only and keeps every person's chore card and the whole household calendar.
+- **Switch profile**, **Exit kiosk** and Back return to the profile picker, so
+  the next person can sign in.
 
 The My day page shows the signed-in person's chores, points, reward goal and
 their own events. A manager can let a profile edit its own pages in **Settings →
@@ -357,7 +395,9 @@ dedicated launcher, app identity, server discovery and WebView TV shell; Roku
 uses a native SceneGraph client with QR approval, profiles and read-only lists.
 Neither new client has been hardware-validated or submitted to a store.
 See [build handoff, supported features and limits](ROKU_AND_GOOGLE_TV.md).
-Fire TV has not been separately packaged or validated.
+Fire TV uses the same TV shell with a Fire OS 5+ minimum and a separate package;
+see [`FIRE_OS.md`](FIRE_OS.md). It has not been hardware-validated or submitted
+to Amazon.
 
 
 ## 0.6.3 generic setup and sharing
@@ -416,13 +456,11 @@ document, kiosk screen-off and low-power mode. At 1920×1080 the scenes measured
 
 The TV's own sign-in screen offers **Enter a PIN** beside **Show the QR code**, so
 a person can sign in with the remote's number keys when no phone is at hand.
-The adult sign-in dialog never focuses a text box, so the TV's on-screen
-keyboard stays closed and the entered digits are only ever shown as masked
-dots. The remote's number keys, Delete and Back work directly on both TV sign-in
-screens (the profile chooser's adult dialog and the TV's own sign-in page), the
-on-screen keypad still works, and **Use the TV keyboard for a password** opens
-an input when an adult needs to type a letter-based password instead of a
-numeric PIN.
+Its digits are only ever shown as masked dots. The profile picker's dialog uses
+the on-screen arrow-key keypad; it never focuses a text box, so the TV keyboard
+stays closed and a remote without usable number keys can still select a profile.
+**Use the TV keyboard for a password** opens an input for a letter-based
+password.
 
 ## Leaving the app (0.7.0)
 

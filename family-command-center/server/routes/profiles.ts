@@ -43,8 +43,8 @@ export default async function profileRoutes(app: FastifyInstance, config: AppCon
     const ctx = requireAuth(request);
     requirePermission(ctx, 'manage_profiles');
     const body = profileSchema.parse(request.body);
-    if (!body.pin && !body.password) {
-      throw ApiError.badRequest('Give this profile at least a PIN so it can sign in');
+    if (!body.pin && !body.password && (body.role === 'admin' || body.role === 'parent')) {
+      throw ApiError.badRequest('Give this parent profile a PIN or password so it can sign in');
     }
     if(body.tvCalendarSources?.some(id=>!tvCalendarSources().some(source=>source.id===id))) throw ApiError.badRequest('Choose an existing calendar source.');
     const id = newId('prf');

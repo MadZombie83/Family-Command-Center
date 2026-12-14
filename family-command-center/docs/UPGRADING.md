@@ -143,6 +143,18 @@ systemctl --user restart family-command-center
 If you use a process manager instead of systemd, restart it after the build.
 Database migrations are applied on startup.
 
+## Weather providers
+
+Weather now defaults to **Automatic**: the US National Weather Service in the
+United States and MET Norway elsewhere. Existing households need no change;
+their saved location becomes automatic on upgrade. No account or subscription
+is required. A US location falls back to MET Norway if NWS is unavailable.
+
+FCC uses its published project contact by default. Set `FCC_WEATHER_CONTACT` to the operator's email or support URL on a public server.
+Open-Meteo is now optional: select it only with `FCC_OPEN_METEO_API_KEY` for a
+commercial key, or `FCC_OPEN_METEO_ALLOW_FREE=1` for a non-commercial install.
+See [`WEATHER_PROVIDERS.md`](WEATHER_PROVIDERS.md).
+
 ## Android and Google TV
 
 Tap the new APK to install it over the existing app. Android keeps the app's
@@ -153,6 +165,10 @@ the saved address. See [`INSTALL.md`](INSTALL.md#android-app).
 Google TV uses the separate `family-command-center-<version>-google-tv.apk`.
 Install it over the old TV app with the same signing key. The TV build has its
 own application ID, so it does not replace the phone app.
+
+Amazon Fire tablets use `family-command-center-fire-tablet.apk`; Fire TV uses
+`family-command-center-fire-tv.apk`. Keep the same release key for every Amazon
+Appstore update. See [`FIRE_OS.md`](FIRE_OS.md).
 
 ## Samsung Tizen TV
 

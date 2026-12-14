@@ -88,8 +88,10 @@ function schemaState(file: string) {
 /**
  * Turn the file back into the database 0.9.3 left behind. 0.9.3 knew nothing
  * about the scope columns (19), the Family Frame tables (20–22), the cookbook
- * category table (23) or the rate limit table (24–25), so all of them are
- * undone: this is what a household held before those releases.
+ * category table (23), the rate limit table (24–25), the TV interaction
+ * columns (26), the bound TV session key (27) or the weather-provider cache
+ * columns (28), so all of them are undone: this is what a household held before
+ * those releases.
  */
 function downgradeToLegacy(file: string) {
   const db = new DatabaseSync(file);
@@ -103,7 +105,12 @@ function downgradeToLegacy(file: string) {
       DROP TABLE IF EXISTS frame_albums;
       DROP TABLE IF EXISTS recipe_categories;
       DROP TABLE IF EXISTS rate_limits;
-      DELETE FROM schema_migrations WHERE version IN (19, 20, 21, 22, 23, 24, 25);
+      ALTER TABLE sessions DROP COLUMN device_key;
+      ALTER TABLE display_weather_cache DROP COLUMN provider;
+      ALTER TABLE display_weather_cache DROP COLUMN refresh_at;
+      ALTER TABLE display_weather_cache DROP COLUMN expires_at;
+      ALTER TABLE display_weather_cache DROP COLUMN last_modified;
+      DELETE FROM schema_migrations WHERE version IN (19, 20, 21, 22, 23, 24, 25, 26, 27, 28);
     `);
     db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
   } finally {
@@ -231,7 +238,7 @@ test('a 0.9.3 household keeps its Carribrary links and data through the scopes m
 
   const applied = schemaState(dbFile);
   // 0.9.4 and later migrations run in order; the reading data is the point.
-  assert.equal(applied.version, 25, 'the new server applied every migration after 0.9.3');
+  assert.equal(applied.version, 28, 'the new server applied every migration after 0.9.3');
   assert.deepEqual(applied.scopeMigrations, [SCOPE_MIGRATION]);
   assert.equal(applied.linkColumns.includes('scopes'), true, 'reader_links gained the scopes column');
   assert.equal(applied.previewColumns.includes('scopes'), true, 'reader_link_previews gained the scopes column');

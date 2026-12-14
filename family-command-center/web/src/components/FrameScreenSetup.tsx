@@ -51,6 +51,8 @@ export function FrameScreenSetup({ screenKey = frameDeviceKey() }: { screenKey?:
         startOnPhotos: next.startOnPhotos,
         idleMinutes: next.idleMinutes,
         slideshowSeconds: next.slideshowSeconds,
+        interactionMode: next.interactionMode,
+        pinInput: next.pinInput,
       });
       setDevice(saved);
       setStatus('Saved');
@@ -211,6 +213,39 @@ export function FrameScreenSetup({ screenKey = frameDeviceKey() }: { screenKey?:
         />
         <small className="help">The name other family members see when they choose which TV starts in photos.</small>
       </label>
+
+      <div className="frame-tv-options">
+        <label className="frame-album-pick">
+          <span className="setting-row__title">Remote interaction</span>
+          <select
+            className="input"
+            value={device.interactionMode}
+            onChange={(event) => void save({ interactionMode: event.target.value as FrameDeviceSettings['interactionMode'] })}
+            aria-label="How people use this TV"
+            data-focusable
+          >
+            <option value="display">Display only</option>
+            <option value="remote">Interactive remote</option>
+            <option value="touch">Interactive touch</option>
+          </select>
+          <small className="help">Display only is a passive kiosk. Remote and touch allow chores and groceries; reload this screen after changing it.</small>
+        </label>
+        <label className="frame-album-pick">
+          <span className="setting-row__title">PIN entry</span>
+          <select
+            className="input"
+            value={device.pinInput}
+            onChange={(event) => void save({ pinInput: event.target.value as FrameDeviceSettings['pinInput'] })}
+            aria-label="How the PIN is entered on this TV"
+            data-focusable
+          >
+            <option value="physical">Physical number keys (hide keypad)</option>
+            <option value="keypad">On-screen keypad</option>
+            <option value="hybrid">Both</option>
+          </select>
+          <small className="help">Physical keys never move or highlight the keypad.</small>
+        </label>
+      </div>
 
       <p className="help" role="status">{status}</p>
     </div>

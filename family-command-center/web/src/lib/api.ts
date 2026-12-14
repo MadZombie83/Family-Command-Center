@@ -17,7 +17,25 @@ export class ApiError extends Error {
   }
 }
 
+import { frameDeviceKey } from './frame-device.js';
+import { isTvModeLocked } from './tv-mode.js';
+
 type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+
+/** A TV identifies its screen settings before and after sign-in. */
+function tvDeviceHeader(): Record<string, string> {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return {};
+  // A route change can drop ?tv=1, but the Tizen/Google TV shell identity is
+  // remembered in sessionStorage by isTvModeLocked. The key must follow it, or
+  // the server would treat every kiosk action as coming from a display-only TV.
+  const tv = new URLSearchParams(window.location.search).get('tv') === '1' || isTvModeLocked();
+  if (!tv) return {};
+  try {
+    return { 'x-fcc-tv-key': frameDeviceKey() };
+  } catch {
+    return {};
+  }
+}
 
 interface RequestOptions {
   idempotencyKey?: string;
@@ -35,6 +53,7 @@ async function request<T>(method: Method, path: string, body?: unknown, options:
         ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
         ...(options.idempotencyKey ? { 'idempotency-key': options.idempotencyKey } : {}),
         ...(options.device === 'tv' ? { 'x-fcc-device': 'tv' } : {}),
+        ...tvDeviceHeader(),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: options.signal,

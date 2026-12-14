@@ -4,11 +4,18 @@
  *
  *   ANDROID_SDK_ROOT=$HOME/Android/Sdk node scripts/build-android.mjs
  *   node scripts/build-android.mjs --sdk /opt/android-sdk
+ *   node scripts/build-android.mjs --fire-tv --release
  *
  * The app is a thin WebView shell around the same household web app the browser
  * and TV load; it asks for the server address once and stores it on the device.
  * Output: android/build/family-command-center.apk, signed with a local debug key
- * so it can be sideloaded. Shipping through a store needs your own release key.
+ * so it can be sideloaded. Shipping through a store needs your own release key:
+ * pass --release and set FCC_ANDROID_KEYSTORE, FCC_ANDROID_STORE_PASS and
+ * FCC_ANDROID_KEY_ALIAS (and optionally FCC_ANDROID_KEY_PASS).
+ *
+ * Flavors: --fire-tablet for an Amazon tablet APK, --fire-tv for an Amazon Fire
+ * TV APK. Fire TV uses minSdk 22 so Fire OS 5 televisions can install it; the
+ * same WebView shell and TV activity are used. --tv remains Google TV.
  *
  * Needs a JDK 17+ and an Android SDK with Build-Tools and Platform 34+ (newer
  * installed versions are detected automatically):
@@ -23,11 +30,58 @@ import { projectRoot } from './lib/config.mjs';
 import { findAndroidSdk } from './lib/android-sdk.mjs';
 
 const args = process.argv.slice(2);
-const television = args.includes('--tv');
 const flag = (name) => {
   const index = args.indexOf(`--${name}`);
   return index >= 0 ? args[index + 1] : undefined;
 };
+const fireTv = args.includes('--fire-tv');
+const fireTablet = args.includes('--fire-tablet');
+const googleTv = args.includes('--tv');
+const release = args.includes('--release');
+if ([googleTv, fireTv, fireTablet].filter(Boolean).length > 1) {
+  console.error('Choose one flavor: --tv, --fire-tv or --fire-tablet.');
+  process.exit(1);
+}
+const television = googleTv || fireTv;
+const flavor = fireTv
+  ? {
+      id: 'fire-tv',
+      television: true,
+      buildDir: 'build-fire-tv',
+      apk: 'family-command-center-fire-tv.apk',
+      platform: 'fire-tv',
+      applicationId: 'com.familycommandcenter.tv',
+      minSdk: 22,
+    }
+  : television
+    ? {
+        id: 'google-tv',
+        television: true,
+        buildDir: 'build-google-tv',
+        apk: 'family-command-center-google-tv.apk',
+        platform: 'google-tv',
+        applicationId: 'com.familycommandcenter.tv',
+        minSdk: 24,
+      }
+    : fireTablet
+      ? {
+          id: 'fire-tablet',
+          television: false,
+          buildDir: 'build-fire-tablet',
+          apk: 'family-command-center-fire-tablet.apk',
+          platform: 'fire-tablet',
+          applicationId: 'com.familycommandcenter.app',
+          minSdk: 24,
+        }
+      : {
+          id: 'android',
+          television: false,
+          buildDir: 'build',
+          apk: 'family-command-center.apk',
+          platform: 'android',
+          applicationId: 'com.familycommandcenter.app',
+          minSdk: 24,
+        };
 
 const sdk = findAndroidSdk(flag('sdk'), projectRoot);
 if (!sdk) {
@@ -93,7 +147,7 @@ if (!existsSync(qrJar)) {
   writeFileSync(qrJar, bytes);
 }
 if (createHash('sha256').update(readFileSync(qrJar)).digest('hex') !== qrHash) throw new Error('Cached QR decoder checksum mismatch');
-const outDir = path.join(sourceDir, television ? 'build-google-tv' : 'build');
+const outDir = path.join(sourceDir, flavor.buildDir);
 const resDir = path.join(outDir, 'res');
 const assetsDir = path.join(outDir, 'assets');
 const classesDir = path.join(outDir, 'classes');
@@ -109,13 +163,14 @@ mkdirSync(assetsDir, { recursive: true });
 // aapt2 link does not reliably override version attributes that are already
 // present in the manifest. Stamp the release version into a generated copy so
 // the APK metadata cannot drift from package.json.
-const sourceManifest = path.join(sourceDir, television ? 'tv/AndroidManifest.xml' : 'AndroidManifest.xml');
+const sourceManifest = path.join(sourceDir, flavor.television ? 'tv/AndroidManifest.xml' : 'AndroidManifest.xml');
 const manifest = path.join(outDir, 'AndroidManifest.xml');
 writeFileSync(
   manifest,
   readFileSync(sourceManifest, 'utf8')
     .replace(/android:versionCode="[^"]*"/, `android:versionCode="${versionCode}"`)
-    .replace(/android:versionName="[^"]*"/, `android:versionName="${version}"`),
+    .replace(/android:versionName="[^"]*"/, `android:versionName="${version}"`)
+    .replace(/android:minSdkVersion="[^"]*"/, `android:minSdkVersion="${flavor.minSdk}"`),
 );
 
 const icon = path.join(projectRoot, 'web', 'public', 'icons', 'icon-192.png');
@@ -127,8 +182,11 @@ copyFileSync(icon, path.join(resDir, 'mipmap-xxxhdpi', 'ic_launcher.png'));
 copyFileSync(icon, path.join(assetsDir, 'icon.png'));
 copyFileSync(path.join(sourceDir, 'assets', 'setup.html'), path.join(assetsDir, 'setup.html'));
 copyFileSync(path.join(sourceDir, 'assets', 'tv-setup.html'), path.join(assetsDir, 'tv-setup.html'));
-if (television) cpSync(path.join(sourceDir, 'tv', 'res'), resDir, { recursive: true });
+if (flavor.television) cpSync(path.join(sourceDir, 'tv', 'res'), resDir, { recursive: true });
 copyFileSync(path.join(projectRoot, 'docs', 'licenses', 'zxing.txt'), path.join(assetsDir, 'zxing-LICENSE.txt'));
+copyFileSync(path.join(projectRoot, 'LICENSE.txt'), path.join(assetsDir, 'LICENSE.txt'));
+copyFileSync(path.join(projectRoot, 'THIRD_PARTY_NOTICES.md'), path.join(assetsDir, 'THIRD_PARTY_NOTICES.md'));
+cpSync(path.join(projectRoot, 'docs', 'licenses'), path.join(assetsDir, 'licenses'), { recursive: true });
 
 const run = (command, commandArgs, options = {}) => {
   const result = spawnSync(command, commandArgs, { env, encoding: 'utf8', ...options });
@@ -153,7 +211,7 @@ run(aapt2, [
   '--manifest', manifest,
   '-A', assetsDir,
   '--java', genDir,
-  '--min-sdk-version', '24',
+  '--min-sdk-version', String(flavor.minSdk),
   '--target-sdk-version', '34',
   '--version-code', String(versionCode),
   '--version-name', version,
@@ -175,19 +233,41 @@ run('javac', ['-source', '8', '-target', '8', '-classpath', [androidJar, qrJar].
 
 console.log('==> Dexing');
 run('jar', ['cf', path.join(outDir, 'classes.jar'), '-C', classesDir, '.']);
-run(d8, ['--release', '--lib', androidJar, '--min-api', '24', '--output', dexDir, path.join(outDir, 'classes.jar'), qrJar]);
+run(d8, ['--release', '--lib', androidJar, '--min-api', String(flavor.minSdk), '--output', dexDir, path.join(outDir, 'classes.jar'), qrJar]);
 run('zip', ['-qj', unsigned, path.join(dexDir, 'classes.dex')]);
 
 console.log('==> Aligning and signing');
 const aligned = path.join(outDir, 'aligned.apk');
 run(zipalign, ['-f', '4', unsigned, aligned]);
 
-// Keep one debug key across builds: regenerating it would make each APK
-// uninstallable over the previous one. ~/.android/debug.keystore is the
-// standard location shared with Android Studio.
-const keystore = process.env.FCC_ANDROID_KEYSTORE ?? path.join(os.homedir(), '.android', 'debug.keystore');
+// A store build must use the owner's release key. The debug key is only for
+// sideloading; it is kept stable so an APK installs over the previous one.
+const configuredKeystore = flag('keystore') ?? process.env.FCC_ANDROID_KEYSTORE;
+const keystore = configuredKeystore ?? path.join(os.homedir(), '.android', 'debug.keystore');
+const storePassword = release
+  ? flag('store-password') ?? process.env.FCC_ANDROID_STORE_PASS
+  : 'android';
+const keyAlias = release
+  ? flag('key-alias') ?? process.env.FCC_ANDROID_KEY_ALIAS
+  : process.env.FCC_ANDROID_KEY_ALIAS ?? 'androiddebugkey';
+const keyPassword = release
+  ? flag('key-password') ?? process.env.FCC_ANDROID_KEY_PASS ?? storePassword
+  : process.env.FCC_ANDROID_KEY_PASS ?? 'android';
+if (release && (!configuredKeystore || !storePassword || !keyAlias)) {
+  console.error('A store build needs a release key. Set:');
+  console.error('  FCC_ANDROID_KEYSTORE=/path/to/release.keystore');
+  console.error('  FCC_ANDROID_STORE_PASS=...');
+  console.error('  FCC_ANDROID_KEY_ALIAS=...');
+  console.error('  FCC_ANDROID_KEY_PASS=...   # optional when it matches the store password');
+  console.error('Do not commit the keystore or its passwords.');
+  process.exit(1);
+}
+if (release && !existsSync(keystore)) {
+  console.error(`Release keystore not found: ${keystore}`);
+  process.exit(1);
+}
 mkdirSync(path.dirname(keystore), { recursive: true });
-if (!existsSync(keystore)) {
+if (!release && !existsSync(keystore)) {
   run('keytool', [
     '-genkeypair',
     '-keystore', keystore,
@@ -201,23 +281,57 @@ if (!existsSync(keystore)) {
   ]);
 }
 
-const apk = path.join(outDir, television ? 'family-command-center-google-tv.apk' : 'family-command-center.apk');
+const apk = path.join(outDir, flavor.apk);
 run(apksigner, [
   'sign',
   '--ks', keystore,
-  '--ks-pass', 'pass:android',
-  '--key-pass', 'pass:android',
+  '--ks-key-alias', keyAlias,
+  '--ks-pass', 'env:FCC_SIGN_STORE_PASSWORD',
+  '--key-pass', 'env:FCC_SIGN_KEY_PASSWORD',
   '--out', apk,
   aligned,
-]);
+], { env: { ...env, FCC_SIGN_STORE_PASSWORD: storePassword, FCC_SIGN_KEY_PASSWORD: keyPassword } });
 run(apksigner, ['verify', '--print-certs', apk]);
+
+// Check the finished APK, not only the source manifest. A wrong package, SDK
+// level or feature would make Amazon filter the binary to the wrong devices.
+console.log('==> Verifying the APK manifest');
+const badging = spawnSync(aapt2, ['dump', 'badging', apk], { env, encoding: 'utf8' });
+if (badging.status !== 0) {
+  console.error(`aapt2 could not inspect ${apk}: ${badging.stderr || badging.stdout}`);
+  process.exit(1);
+}
+const facts = badging.stdout;
+const expected = [
+  [`package: name='${flavor.applicationId}'`, 'application ID'],
+  [`minSdkVersion:'${flavor.minSdk}'`, 'minimum SDK'],
+  [`targetSdkVersion:'34'`, 'target SDK'],
+];
+if (flavor.television) {
+  expected.push(
+    ['leanback-launchable-activity', 'Leanback launcher'],
+    ["uses-feature-not-required: name='android.hardware.touchscreen'", 'optional touchscreen'],
+  );
+  if (facts.includes("uses-permission: name='android.permission.CAMERA'")) {
+    console.error('The TV APK must not request camera permission.');
+    process.exit(1);
+  }
+} else {
+  expected.push(["launchable-activity: name='com.familycommandcenter.app.MainActivity'", 'phone/tablet launcher']);
+}
+for (const [needle, label] of expected) {
+  if (!facts.includes(needle)) {
+    console.error(`The APK is missing its ${label} (${needle}).`);
+    process.exit(1);
+  }
+}
 rmSync(unsigned, { force: true });
 rmSync(aligned, { force: true });
 
 const size = statSync(apk).size;
 writeFileSync(
   path.join(outDir, 'build-info.json'),
-  `${JSON.stringify({ version, versionCode, platform: television ? 'google-tv' : 'android', applicationId: television ? 'com.familycommandcenter.tv' : 'com.familycommandcenter.app', apk, bytes: size, builtAt: new Date().toISOString(), sdk }, null, 2)}\n`,
+  `${JSON.stringify({ version, versionCode, platform: flavor.platform, applicationId: flavor.applicationId, minSdk: flavor.minSdk, signing: release ? 'release' : 'debug', apk, bytes: size, builtAt: new Date().toISOString(), sdk }, null, 2)}\n`,
 );
-console.log(`\nBuilt ${apk} (${(size / 1024).toFixed(0)} kB, version ${version} / ${versionCode})`);
-console.log(`Sideload it with: adb install -r ${television ? 'android/build-google-tv/family-command-center-google-tv.apk' : 'android/build/family-command-center.apk'}`);
+console.log(`\nBuilt ${apk} (${(size / 1024).toFixed(0)} kB, version ${version} / ${versionCode}, ${release ? 'release' : 'debug'} signed)`);
+console.log(`Sideload it with: adb install -r android/${flavor.buildDir}/${flavor.apk}`);

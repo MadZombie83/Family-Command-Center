@@ -18,6 +18,8 @@
     "start": "node dist/server/index.js",
     "typecheck": "tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.web.json --noEmit && tsc -p tsconfig.dom-tests.json --noEmit",
     "test": "tsx --tsconfig tsconfig.web.json --test tests/*.test.ts",
+    "test:browser:tv-weather": "node --import tsx tests/browser/tv-weather.mjs",
+    "test:browser:tizen": "node --import tsx tests/browser/tizen-display.mjs",
     "tizen:build": "node scripts/build-tizen.mjs",
     "android:build": "node scripts/build-android.mjs",
     "windows:exe": "node scripts/build-windows-exe.mjs",
@@ -30,6 +32,9 @@
     "raspberry-pi:build": "node scripts/build-raspberry-pi.mjs",
     "raspberry-pi:image": "node scripts/build-raspberry-pi-image.mjs",
     "google-tv:build": "node scripts/build-android.mjs --tv",
+    "fire-tablet:build": "node scripts/build-android.mjs --fire-tablet",
+    "fire-tv:build": "node scripts/build-android.mjs --fire-tv",
+    "amazon:build": "node scripts/build-amazon.mjs",
     "roku:build": "node scripts/build-roku.mjs"
   },
   "dependencies": {

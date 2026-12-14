@@ -81,8 +81,8 @@ export function SetupPage() {
           <div>
             <div className="auth-brand__title">Set up your household</div>
             <div className="auth-brand__sub">
-              This runs entirely on your own server{window.location.host ? ` (${window.location.host})` : ''}. Nothing is sent to
-              the cloud.
+              Your household database lives on your own server{window.location.host ? ` (${window.location.host})` : ''}.
+              Optional weather and calendar connections contact their providers when you enable them.
             </div>
           </div>
         </div>

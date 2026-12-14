@@ -11,7 +11,7 @@ import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, r
 import path from 'node:path';
 import { projectRoot } from './config.mjs';
 
-const TREE_FILES = ['package.json', 'package-lock.json', 'README.md', 'THIRD_PARTY_NOTICES.md', 'LICENSE'];
+const TREE_FILES = ['package.json', 'package-lock.json', 'README.md', 'THIRD_PARTY_NOTICES.md', 'LICENSE.txt'];
 const MAINTENANCE_SCRIPTS = ['backup.mjs', 'restore.mjs', 'soak.mjs'];
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
@@ -44,6 +44,7 @@ export function stageReleaseApp({
   installDependencies = true,
   run,
 }) {
+  if (!existsSync(path.join(projectRoot, 'LICENSE.txt'))) throw new Error('Missing FCC LICENSE.txt');
   rmSync(destination, { recursive: true, force: true });
   mkdirSync(destination, { recursive: true });
 

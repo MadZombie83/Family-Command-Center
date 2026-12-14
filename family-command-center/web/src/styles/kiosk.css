@@ -447,6 +447,67 @@ html[data-mode='tv'] .kiosk-panel__body--scroll:focus-visible {
   text-decoration: line-through;
 }
 
+button.kiosk-chore--action {
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.kiosk-chore--action:focus-visible,
+.tv-mode button.kiosk-chore--action:focus {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+button.kiosk-chore--action:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.kiosk-approvals {
+  display: grid;
+  gap: 3px;
+  margin: 0 0 12px;
+  padding: 0 0 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.kiosk-approvals h3 {
+  margin: 0 0 4px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+button.kiosk-chore--approval {
+  padding: 6px 8px;
+  border-color: rgba(250, 204, 21, 0.24);
+  background: rgba(250, 204, 21, 0.06);
+}
+
+button.kiosk-chore--approval:focus-visible,
+.tv-mode button.kiosk-chore--approval:focus {
+  background: rgba(250, 204, 21, 0.13);
+}
+
+.kiosk-chore__action {
+  margin-left: 6px;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
 .kiosk-more {
   padding: 2px 0 0 27px;
   color: var(--muted);

@@ -9,8 +9,9 @@ below distinguishes source/tests from platform verification.
 This review keeps its November 18 baseline. The table rows below are corrected
 only where the current source now has the feature:
 
-- Weather is implemented: Open-Meteo current and daily data, the local landscape
-  set, NWS alerts and alert-driven hazard scenes.
+- Weather is implemented: automatic NWS (US) and MET Norway (worldwide)
+  current and daily data, the local landscape set, NWS alerts and alert-driven
+  hazard scenes.
 - Cookbook is implemented: recipes, categories, website import, photos,
   favorites, meal snapshots and reviewed ingredient transfer.
 - Appearance has two scopes: Apply publishes the household look for TVs and
@@ -61,7 +62,7 @@ accounts, hardware and paid plans were outside this review.
 | Layout customization | Partial | Device-local panel ordering and restore logic only. Multiple saved/server-backed layouts, resizing and drag-and-drop are still missing (`web/src/lib/layoutPrefs.ts`) |
 | Themes and branding | Implemented | Bundled fonts, themes, custom branding and generated manifest. Apply publishes the household look; Save on this device only keeps a private look |
 | Kiosk | Implemented in source | Kiosk Studio pages, layouts, timed rotation, per-page day/time schedules, dimming, scheduled screen-off and display-protection controls. The signed-in TV uses the same pages. Physical TV verification pending |
-| Weather | Implemented | Open-Meteo current and daily data, local landscape set, NWS alerts and alert-driven tornado, flood and wildfire scenes (`server/services/weather.ts`, `web/src/lib/alert-scene.ts`) |
+| Weather | Implemented | NWS/MET Norway provider selection with fallback and provider-specific cache, optional Open-Meteo key, local landscape set, NWS alerts and alert-driven tornado, flood and wildfire scenes (`server/services/weather.ts`, `server/services/weather-providers.ts`, `web/src/lib/alert-scene.ts`) |
 | Briefing and important dates | Missing/partial | Existing dashboard counts and trip countdowns can be reused. General milestones and deterministic briefing are missing |
 | Photos, RSS, traffic, home automation | Family Frame implemented; the rest missing | Household photo albums, guest uploads and per-screen slideshows exist (`server/services/frame.ts`). RSS, traffic and home automation are still missing |
 | Cookbook | Implemented | Recipe schema and routes, categories, website import, photos, favorites, search and meal transfer (`server/routes/recipes.ts`, `server/services/recipes.ts`, COOKBOOK.md) |

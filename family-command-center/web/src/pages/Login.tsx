@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../lib/store.js';
 import { useBranding } from '../lib/branding.js';
@@ -7,6 +7,7 @@ import { Icon } from '../components/Icon.js';
 import { Avatar, BrandMark } from '../components/ui.js';
 import { ThemeSplash } from '../components/BrandArtwork.js';
 import { ApiError } from '../lib/api.js';
+import { useTvPinInput } from '../lib/tv-pin.js';
 import { ScanQrButton } from '../components/ScanQrButton.js';
 
 type LoginMethod = 'pin' | 'password';
@@ -24,6 +25,8 @@ export function LoginPage({ tv }: { tv: boolean }) {
   const profiles = useMemo(() => bootstrap?.loginProfiles ?? [], [bootstrap]);
   const active = profiles.find((p) => p.id === selected);
   const householdName = bootstrap?.household?.name ?? branding.appName;
+  const pinMode = bootstrap?.tvPinInput ?? 'hybrid';
+  const showKeypad = pinMode !== 'physical';
 
   const submit = async (value: string, profile = selected) => {
     if (!profile) return;
@@ -41,36 +44,14 @@ export function LoginPage({ tv }: { tv: boolean }) {
     }
   };
 
-  // The remote's number keys type straight into the PIN. The on-screen keypad
-  // is still there, but nobody should have to walk it with the arrow keys.
-  useEffect(() => {
-    if (!tv || method !== 'pin' || !selected || busy) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.altKey || event.ctrlKey || event.metaKey) return;
-      // A real text field (a password, or the household sign-in form) keeps its
-      // own typing; only the masked PIN entry reads the remote directly.
-      const active = document.activeElement;
-      if (active instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) return;
-      const digit = /^[0-9]$/.test(event.key)
-        ? event.key
-        : event.keyCode >= 48 && event.keyCode <= 57
-          ? String(event.keyCode - 48)
-          : event.keyCode >= 96 && event.keyCode <= 105
-            ? String(event.keyCode - 96)
-            : '';
-      if (digit) {
-        event.preventDefault();
-        press(digit);
-        return;
-      }
-      if (event.key === 'Backspace') {
-        event.preventDefault();
-        setSecret((current) => current.slice(0, -1));
-      }
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [tv, method, selected, busy]);
+  // Physical number keys append to the secret without touching focus. In
+  // 'keypad' mode the hook is not attached, so those keys do nothing at all.
+  useTvPinInput({
+    enabled: tv && method === 'pin' && Boolean(selected) && !busy,
+    mode: pinMode,
+    onDigit: (digit) => press(digit),
+    onBackspace: () => setSecret((current) => current.slice(0, -1)),
+  });
 
   const press = (digit: string) => {
     // PINs can be 4–8 digits. Never submit at four digits: that would reject a
@@ -235,35 +216,55 @@ export function LoginPage({ tv }: { tv: boolean }) {
             {tv && method === 'pin' ? (
               <>
                 <div className="muted" style={{ fontSize: 12, textAlign: 'center' }}>
-                  4–8 digit PIN
+                  4–8 digit PIN · {pinMode === 'physical'
+                    ? 'use the remote’s number keys'
+                    : pinMode === 'keypad'
+                      ? 'choose a number, then press OK'
+                      : 'number keys or keypad'}
                 </div>
                 <div className="pin-dots" aria-hidden="true">
                   {Array.from({ length: Math.max(4, secret.length) }).map((_, index) => (
                     <span key={index} className={`pin-dot ${index < secret.length ? 'pin-dot--filled' : ''}`} />
                   ))}
                 </div>
-                <div className="keypad">
-                  {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
-                    <button type="button" key={digit} className="keypad__key" onClick={() => press(digit)} data-focusable>
-                      {digit}
+                <span className="visually-hidden" role="status" aria-live="polite">
+                  {secret.length ? `${secret.length} characters entered` : 'No PIN entered yet'}
+                </span>
+                {showKeypad ? (
+                  <div className="keypad">
+                    {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
+                      <button
+                        type="button"
+                        key={digit}
+                        className="keypad__key"
+                        onClick={() => press(digit)}
+                        data-focusable
+                        data-focus-default={digit === '1' ? true : undefined}
+                      >
+                        {digit}
+                      </button>
+                    ))}
+                    <button type="button" className="keypad__key" onClick={() => setSecret('')} data-focusable>
+                      <Icon name="x" size={18} />
                     </button>
-                  ))}
-                  <button type="button" className="keypad__key" onClick={() => setSecret('')} data-focusable>
-                    <Icon name="x" size={18} />
-                  </button>
-                  <button type="button" className="keypad__key" onClick={() => press('0')} data-focusable>
-                    0
-                  </button>
-                  <button
-                    type="button"
-                    className="keypad__key"
-                    onClick={() => void submit(secret)}
-                    disabled={secret.length < 4}
-                    data-focusable
-                  >
-                    <Icon name="check" size={20} />
-                  </button>
-                </div>
+                    <button type="button" className="keypad__key" onClick={() => press('0')} data-focusable>
+                      0
+                    </button>
+                    <button
+                      type="button"
+                      className="keypad__key"
+                      onClick={() => void submit(secret)}
+                      disabled={secret.length < 4}
+                      data-focusable
+                    >
+                      <Icon name="check" size={20} />
+                    </button>
+                  </div>
+                ) : (
+                  <p className="auth-hint" style={{ margin: 0 }}>
+                    The keypad is hidden on this TV. The Sign in button appears below when your PIN is long enough.
+                  </p>
+                )}
               </>
             ) : (
               <label className="field">

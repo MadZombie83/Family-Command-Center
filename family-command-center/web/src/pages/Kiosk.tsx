@@ -26,6 +26,11 @@ export function KioskPage({ onExit, onExitTv }: { onExit: () => void; onExitTv: 
   const { bootstrap } = useApp();
   const signedIn = Boolean(bootstrap?.tvViewerMode);
   const [device, setDevice] = useState<FrameDeviceSettings | null>(null);
+  // On a TV the paired session decides whether this screen is interactive.
+  // A web kiosk keeps the setting saved for its screen key.
+  const interactionMode = bootstrap?.device === 'tv'
+    ? bootstrap.tvInteractionMode
+    : device?.interactionMode;
   const [frame, setFrame] = useState<'manual' | 'idle' | null>(null);
   const started = useRef(false);
   const lastInput = useRef(Date.now());
@@ -87,7 +92,12 @@ export function KioskPage({ onExit, onExitTv }: { onExit: () => void; onExitTv: 
 
   return (
     <>
-      <StudioKioskPage onExit={onExit} onExitTv={onExitTv} onOpenFrame={() => setFrame('manual')} />
+      <StudioKioskPage
+        onExit={onExit}
+        onExitTv={onExitTv}
+        onOpenFrame={() => setFrame('manual')}
+        deviceInteractionMode={interactionMode}
+      />
       {frame ? (
         <FamilyFrameView
           deviceKey={deviceKey}

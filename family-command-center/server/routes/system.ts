@@ -15,6 +15,7 @@ import { assertSameOrigin, requireAuth, requirePermission } from '../auth/guards
 import { commit, isReplayablePath } from '../http/helpers.js';
 import { addClient, clientCount, removeClient } from '../realtime/hub.js';
 import { currentRev, getHouseholdRow, getSettings, updateSettings } from '../services/household.js';
+import { openMeteoConfigured } from '../services/weather-providers.js';
 import { listProfiles } from '../services/profiles.js';
 import {
   listNotifications,
@@ -242,6 +243,13 @@ export default async function systemRoutes(app: FastifyInstance, config: AppConf
     const ctx = requireAuth(request);
     requirePermission(ctx, 'manage_household');
     const body = settingsSchema.parse(request.body);
+    if (body.settings?.weather?.provider === 'open-meteo' && !openMeteoConfigured()) {
+      throw new ApiError(
+        400,
+        'provider_not_configured',
+        'Open-Meteo needs FCC_OPEN_METEO_API_KEY for a commercial key, or FCC_OPEN_METEO_ALLOW_FREE=1 for a non-commercial install. Restart the server after setting it.',
+      );
+    }
     if (body.timezone && !isValidTimezone(body.timezone)) throw ApiError.badRequest('Unknown timezone');
     // Check the page revision before touching anything else, so a refused save
     // leaves the household exactly as it was.

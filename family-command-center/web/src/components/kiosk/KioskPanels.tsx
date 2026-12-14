@@ -3,7 +3,7 @@ import type { KioskDisplayData, KioskLayoutId, KioskModuleId, KioskPage, KioskSl
 import type { FrameSlideshow } from '../../../../shared/frame.js';
 import { useResource } from '../../lib/store.js';
 import { frameDeviceKey, frameDeviceQuery } from '../../lib/frame-device.js';
-import type { EventOccurrence, HouseholdSettings } from '../../../../shared/types.js';
+import type { ChoreAssignment, EventOccurrence, GroceryItem, HouseholdSettings } from '../../../../shared/types.js';
 import type { Recipe, RecipeCollection } from '../../../../shared/recipes.js';
 import type { TvPersonalData } from '../../../../shared/tv-profiles.js';
 import { groupTvChores } from '../../../../shared/tv-profiles.js';
@@ -31,6 +31,19 @@ export interface KioskPanelContext {
   hazard?: WeatherEmergency | null;
   /** The signed-in profile's own day, for the My day module. */
   personal?: { data: TvPersonalData | null; loading: boolean; available: boolean };
+  /** This screen is configured for remote or touch actions. */
+  interactive?: boolean;
+  /** The signed-in profile; null on a family display. */
+  meId?: string | null;
+  canApproveChores?: boolean;
+  canEditGroceries?: boolean;
+  /** Other members' chores waiting for this signed-in parent. */
+  approvals?: ChoreAssignment[];
+  onChoreAction?: (item: ChoreAssignment) => void;
+  onApproveChore?: (item: ChoreAssignment) => void;
+  onGroceryAction?: (item: GroceryItem) => void;
+  /** The id of the action currently saving, so its row can show it. */
+  actionBusy?: string | null;
 }
 
 const CHORE_LABELS: Record<string, string> = {
@@ -262,21 +275,66 @@ function CalendarPanel(context: KioskPanelContext) {
 
 /* --------------------------------- chores -------------------------------- */
 
+function choreActionLabel(context: KioskPanelContext, item: ChoreAssignment, own: boolean): string | null {
+  if (!context.interactive || context.meId == null) return null;
+  if (!own && !context.canApproveChores) return null;
+  if (item.status === 'skipped') return null;
+  if (item.status === 'awaiting_approval') return own ? 'Reopen' : 'Approve';
+  if (item.status === 'done') return 'Reopen';
+  return 'Complete';
+}
+
 function ChoresPanel(context: KioskPanelContext) {
   const { data, settings } = context;
   if (!data) return <Loading />;
   const people = data.dashboard.choresByProfile;
   const rewards = new Map(data.rewards.map((member) => [member.profileId, member]));
+  const canAct = Boolean(context.interactive && context.meId != null);
+  const approvals = context.approvals ?? [];
+  const showApprovals = Boolean(context.interactive && context.canApproveChores && approvals.length);
   return (
     <Panel
       title="Chores & rewards"
       subtitle={`${data.dashboard.choresDoneToday} of ${data.dashboard.choresDueToday} complete`}
       icon="checkSquare"
-      aside={`${data.dashboard.awaitingApproval} to check`}
+      aside={canAct ? `${data.dashboard.awaitingApproval} to check · OK ticks` : `${data.dashboard.awaitingApproval} to check`}
       className="kiosk-panel--chores-board"
     >
+      {showApprovals ? (
+        <div className="kiosk-approvals" role="group" aria-label="Chores waiting for approval">
+          <h3>Waiting for approval</h3>
+          {approvals.map((item) => {
+            const person = memberFor(context, item.profileId);
+            const title = item.choreTitle ?? 'Chore';
+            const name = person?.name ?? 'Family member';
+            const busy = context.actionBusy === `chore:${item.id}`;
+            return (
+              <button
+                type="button"
+                className="kiosk-chore kiosk-chore--action kiosk-chore--approval"
+                key={item.id}
+                onClick={() => context.onApproveChore?.(item)}
+                disabled={busy}
+                aria-label={`Approve ${title} for ${name}`}
+                data-focusable
+                data-focus-default
+                data-focus-key={`approval-${item.id}`}
+              >
+                <span className="kiosk-chore__dot"><Icon name="check" size={11} /></span>
+                <span>{title}</span>
+                <small>{busy ? 'Saving…' : `${name} · ${item.points} pts`}</small>
+                <span className="kiosk-chore__action">{busy ? 'Saving…' : 'Approve'}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
       {people.length === 0 ? (
-        <Empty icon="check" title="All clear" detail="No chores are assigned today." />
+        <Empty
+          icon="check"
+          title={showApprovals ? 'No chores for you today' : 'All clear'}
+          detail={showApprovals ? 'Waiting chores are above.' : 'No chores are assigned today.'}
+        />
       ) : (
         <div className="kiosk-people">
           {people.map((person) => {
@@ -297,15 +355,41 @@ function ChoresPanel(context: KioskPanelContext) {
                     <span style={{ width: `${percent}%`, background: person.color }} />
                   </div>
                   <div className="kiosk-person__items">
-                    {person.items.map((item) => (
-                      <div className={`kiosk-chore ${item.status === 'done' || item.status === 'awaiting_approval' ? 'kiosk-chore--done' : ''}`} key={item.id}>
-                        <span className="kiosk-chore__dot">
-                          {item.status === 'done' || item.status === 'awaiting_approval' ? <Icon name="check" size={11} /> : null}
-                        </span>
-                        <span>{item.choreTitle ?? 'Chore'}</span>
-                        <small>{CHORE_LABELS[item.status] ?? item.status}</small>
-                      </div>
-                    ))}
+                    {person.items.map((item) => {
+                      const done = item.status === 'done' || item.status === 'awaiting_approval';
+                      const own = item.profileId === context.meId;
+                      const label = choreActionLabel(context, item, own);
+                      const busy = context.actionBusy === `chore:${item.id}`;
+                      const content = (
+                        <>
+                          <span className="kiosk-chore__dot">
+                            {done ? <Icon name="check" size={11} /> : null}
+                          </span>
+                          <span>{item.choreTitle ?? 'Chore'}</span>
+                          <small>{busy ? 'Saving…' : CHORE_LABELS[item.status] ?? item.status}</small>
+                          {label ? <span className="kiosk-chore__action">{label}</span> : null}
+                        </>
+                      );
+                      return label ? (
+                        <button
+                          type="button"
+                          key={item.id}
+                          className={`kiosk-chore kiosk-chore--action ${done ? 'kiosk-chore--done' : ''}`}
+                          onClick={() => context.onChoreAction?.(item)}
+                          disabled={busy}
+                          aria-label={`${label} ${item.choreTitle ?? 'chore'} for ${person.name}`}
+                          data-focusable
+                          data-focus-default
+                          data-focus-key={`chore-${item.id}`}
+                        >
+                          {content}
+                        </button>
+                      ) : (
+                        <div className={`kiosk-chore ${done ? 'kiosk-chore--done' : ''}`} key={item.id}>
+                          {content}
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
                 <footer className="kiosk-person-card__reward">
@@ -398,26 +482,54 @@ function GroceriesPanel(context: KioskPanelContext) {
   if (!data) return <Loading />;
   const grocery = data.dashboard.grocery;
   const remaining = grocery.items.filter((item) => !item.done);
+  const interactive = Boolean(context.interactive && context.canEditGroceries && context.meId);
+  const visible = interactive ? grocery.items : remaining;
   return (
     <Panel
       title="Groceries"
       subtitle={`${grocery.remaining} of ${grocery.total} left`}
       icon="cart"
-      aside={remaining.length ? `${remaining.length} on the list` : 'All done'}
+      aside={interactive ? (remaining.length ? `${remaining.length} on the list · OK ticks` : 'All done · OK unticks') : (remaining.length ? `${remaining.length} on the list` : 'All done')}
     >
       {!grocery.canView ? (
         <Empty icon="lock" title="Not available" detail="Groceries are unavailable for this profile." />
-      ) : remaining.length === 0 ? (
+      ) : visible.length === 0 ? (
         <Empty icon="check" title="All caught up" detail="Nothing left on the shopping list." />
       ) : (
         <div className="kiosk-list">
-          {remaining.map((item) => (
-            <div className="kiosk-list__row" key={item.id}>
-              <span className="kiosk-list__dot" />
-              <span className="kiosk-list__name">{item.name}</span>
-              <small>{[item.quantity, item.unit].filter(Boolean).join(' ')}</small>
-            </div>
-          ))}
+          {visible.map((item) => {
+            const busy = context.actionBusy === `grocery:${item.id}`;
+            const content = (
+              <>
+                <span className={`kiosk-list__dot ${item.done ? 'kiosk-list__dot--done' : ''}`}>
+                  {item.done ? <Icon name="check" size={11} /> : null}
+                </span>
+                <span className="kiosk-list__name">{item.name}</span>
+                <small>{busy ? 'Saving…' : [item.quantity, item.unit].filter(Boolean).join(' ')}</small>
+                {interactive ? <span className="kiosk-list__check" aria-hidden="true">{item.done ? '✓' : ''}</span> : null}
+              </>
+            );
+            return interactive ? (
+              <button
+                type="button"
+                className={`kiosk-list__row kiosk-list__row--action ${item.done ? 'kiosk-list__row--done' : ''}`}
+                key={item.id}
+                onClick={() => context.onGroceryAction?.(item)}
+                disabled={busy}
+                aria-pressed={item.done}
+                aria-label={`${item.done ? 'Uncheck' : 'Check'} ${item.name}`}
+                data-focusable
+                data-focus-default
+                data-focus-key={`grocery-${item.id}`}
+              >
+                {content}
+              </button>
+            ) : (
+              <div className={`kiosk-list__row ${item.done ? 'kiosk-list__row--done' : ''}`} key={item.id}>
+                {content}
+              </div>
+            );
+          })}
         </div>
       )}
     </Panel>
@@ -967,6 +1079,7 @@ function WeatherPanel(context: KioskPanelContext) {
             </strong>
             <span>{weather ? WEATHER_LABELS[weather.condition] : 'Weather unavailable'}</span>
             {weather?.stale && weather.available ? <em>Last updated {weather.updatedAt ? timeLabel(weather.updatedAt, timezone) : 'earlier'}</em> : null}
+            {weather?.fallback && weather.available ? <em>Backup provider</em> : null}
             {!weather?.available ? <em>No current conditions</em> : null}
           </div>
         </div>
@@ -987,7 +1100,11 @@ function WeatherPanel(context: KioskPanelContext) {
         <div className="kiosk-ambient__meta">
           {wind ? <span>{wind}</span> : null}
           {weather?.precipitation != null ? <span>{weather.precipitation} mm</span> : null}
-          <span>{weather?.attribution ?? 'Weather unavailable'}</span>
+          {weather ? <span>
+            <a href={weather.attributionUrl} target="_blank" rel="noreferrer" tabIndex={-1} data-focus-skip>{weather.providerLabel}</a>
+            {' · '}
+            <a href={weather.attributionLicenseUrl} target="_blank" rel="noreferrer" tabIndex={-1} data-focus-skip>{weather.attributionLicense}</a>
+          </span> : <span>Weather unavailable</span>}
         </div>
       </div>
     </section>
@@ -1096,6 +1213,7 @@ function PersonalPanel(context: KioskPanelContext) {
   const myChores = [...grouped.overdue, ...grouped.dueToday];
   const done = myChores.filter((chore) => chore.status === 'done').length;
   const member = personal.rewardsEnabled ? personal.member : null;
+  const canAct = Boolean(context.interactive && context.meId != null);
   const choreLimit = compact ? 4 : 9;
   const eventLimit = compact ? 3 : 6;
   return (
@@ -1103,7 +1221,7 @@ function PersonalPanel(context: KioskPanelContext) {
       title="My day"
       subtitle={`${done} of ${myChores.length} chores done`}
       icon="user"
-      aside={member ? `${member.available} pts` : undefined}
+      aside={canAct ? 'OK ticks chores' : member ? `${member.available} pts` : undefined}
       className="kiosk-panel--my-day"
     >
       <div className="kiosk-mydays">
@@ -1113,17 +1231,50 @@ function PersonalPanel(context: KioskPanelContext) {
             <Empty icon="check" title="Nothing today" detail="No chores are assigned to you today." />
           ) : (
             <div className="kiosk-list">
-              {myChores.slice(0, choreLimit).map((chore) => (
-                <div className={`kiosk-list__row ${chore.status === 'done' ? 'kiosk-list__row--done' : ''}`} key={chore.id}>
-                  <span className="kiosk-list__dot" />
-                  <span className="kiosk-list__name">{chore.choreTitle}</span>
-                  <small>
-                    {chore.occurrenceKey.slice(0, 10) < personal.today ? 'Overdue · ' : ''}
-                    {CHORE_LABELS[chore.status] ?? chore.status}
-                    {chore.points ? ` · ${chore.points} ${chore.points === 1 ? 'pt' : 'pts'}` : ''}
-                  </small>
-                </div>
-              ))}
+              {myChores.slice(0, choreLimit).map((chore) => {
+                const doneChore = chore.status === 'done' || chore.status === 'awaiting_approval';
+                const label = canAct && chore.status !== 'skipped'
+                  ? doneChore ? 'Reopen' : 'Complete'
+                  : null;
+                const busy = context.actionBusy === `chore:${chore.id}`;
+                const content = (
+                  <>
+                    <span className={`kiosk-list__dot ${doneChore ? 'kiosk-list__dot--done' : ''}`}>
+                      {doneChore ? <Icon name="check" size={11} /> : null}
+                    </span>
+                    <span className="kiosk-list__name">{chore.choreTitle}</span>
+                    <small>
+                      {busy ? 'Saving…' : (
+                        <>
+                          {chore.occurrenceKey.slice(0, 10) < personal.today ? 'Overdue · ' : ''}
+                          {CHORE_LABELS[chore.status] ?? chore.status}
+                          {chore.points ? ` · ${chore.points} ${chore.points === 1 ? 'pt' : 'pts'}` : ''}
+                        </>
+                      )}
+                    </small>
+                    {label ? <span className="kiosk-chore__action">{label}</span> : null}
+                  </>
+                );
+                return label ? (
+                  <button
+                    type="button"
+                    key={chore.id}
+                    className={`kiosk-list__row kiosk-list__row--action ${doneChore ? 'kiosk-list__row--done' : ''}`}
+                    onClick={() => context.onChoreAction?.(chore)}
+                    disabled={busy}
+                    aria-label={`${label} ${chore.choreTitle ?? 'chore'}`}
+                    data-focusable
+                    data-focus-default
+                    data-focus-key={`chore-${chore.id}`}
+                  >
+                    {content}
+                  </button>
+                ) : (
+                  <div className={`kiosk-list__row ${doneChore ? 'kiosk-list__row--done' : ''}`} key={chore.id}>
+                    {content}
+                  </div>
+                );
+              })}
               {myChores.length > choreLimit ? (
                 <p className="kiosk-mydays__more">and {myChores.length - choreLimit} more</p>
               ) : null}

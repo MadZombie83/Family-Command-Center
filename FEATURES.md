@@ -20,7 +20,7 @@ Hardware validation and package availability are separate from source features.
 | Bills | Recurrence, due/overdue views, payment records, autopay designation, category budgets, expenses and shared-screen finance privacy; no bank connection |
 | Trips | Itinerary/reservations, packing templates, owned/to-buy items, tasks, budget, meals and shopping/chore transfers |
 | Messaging | Direct/groups, adult announcements and emergency broadcasts, unread counts and confirmations |
-| Weather | Location search, temperature units, forecast, local countryside art, time-of-day scenes and animated conditions |
+| Weather | NWS/MET Norway automatic selection and fallback, optional configured Open-Meteo, cached forecasts, provider attribution, local countryside art, time-of-day scenes and animated conditions; location search needs an operator-configured service or explicit permitted public opt-in |
 | Official alerts | Watched US NWS locations, official text, banners, stale-feed handling and selected warning-driven visual scenes |
 | TV profiles | Personal day, chores, points/rewards and relevant dates; adult credentials and scoped calendar visibility |
 | Kiosk Studio | Configurable household/profile display pages, panel compositions, rotation, transitions, remote navigation and display-protection controls |
@@ -29,7 +29,7 @@ Hardware validation and package availability are separate from source features.
 | Reading | Consent-based Carribrary connected reading, with private reader-scoped progress and optional permitted reading fields |
 | Offline/notifications | Cached screens, safe queued changes, in-app reminders, quiet hours and permitted foreground device notifications; no closed-app push |
 | Administration | Database snapshots, restore checks, JSON export, diagnostics, provider/HTTPS setup and desktop server controls |
-| Platforms | Web/PWA, Android, Tizen, Windows/Linux/macOS server packaging, ARM64 Pi server archive, initial Google TV/Roku clients and FCC OS prototype |
+| Platforms | Web/PWA, Android, Tizen, Windows/Linux/macOS server packaging, ARM64 Pi server archive, Google TV/Fire TV and Fire tablet build flavors, initial Roku client and FCC OS prototype |
 
 Important limits: Roku does not have full web/animation parity; physical TV/USB/Pi
 acceptance remains device-specific. FCC OS is not a completed consumer installer.

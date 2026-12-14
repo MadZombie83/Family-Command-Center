@@ -48,7 +48,7 @@ export async function ensureCaddy(platform = process.platform, arch = process.ar
   const binary = path.join(target, binaryName);
   const license = path.join(target, 'LICENSE');
 
-  if (existsSync(binary)) return { binary, license: existsSync(license) ? license : null, version: CADDY_VERSION, asset };
+  if (existsSync(binary) && existsSync(license)) return { binary, license, version: CADDY_VERSION, asset };
 
   mkdirSync(target, { recursive: true });
   const archive = path.join(target, asset);
@@ -111,6 +111,7 @@ export async function ensureCaddy(platform = process.platform, arch = process.ar
     run('tar', ['-xzf', archive, '-C', target]);
   }
   if (!existsSync(binary)) throw new Error(`Caddy ${asset} did not contain ${binaryName}`);
+  if (!existsSync(license)) throw new Error(`Caddy ${asset} did not contain its LICENSE; refusing to package it without terms.`);
   chmodSync(binary, 0o755);
   return { binary, license: existsSync(license) ? license : null, version: CADDY_VERSION, asset };
 }

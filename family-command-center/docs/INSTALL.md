@@ -36,7 +36,8 @@ release and its `SHA256SUMS` stay available when a newer one is built:
 
 The Android and Google TV APKs are only included when an Android SDK is
 available, and the Windows `.exe` needs NSIS (`--nsis /path/to/makensis` or
-`MAKENSIS`). Without them the build skips that artifact; it never reuses an APK
+`MAKENSIS`). Amazon Fire APKs are store-specific and are built separately with
+`npm run amazon:build`; see [`FIRE_OS.md`](FIRE_OS.md). Without them the build skips that artifact; it never reuses an APK
 from an older version. The Raspberry Pi card image is built separately with
 `npm run raspberry-pi:image`, and the FCC OS ISO/PC image with
 `platform/fcc-os/live/build-live.sh` (see `platform/fcc-os/README.md`).
@@ -378,6 +379,20 @@ the device and open it. It needs Android System WebView. See
 To build it yourself, use `npm run google-tv:build` with the same Android SDK
 and JDK as the phone APK. The TV build does not overwrite the phone APK.
 
+### Amazon Fire tablets and Fire TV
+
+Build both store APKs with:
+
+```bash
+npm run amazon:build -- --sdk "$HOME/Android/Sdk"
+```
+
+This writes `android/build-fire-tablet/family-command-center-fire-tablet.apk`
+and `android/build-fire-tv/family-command-center-fire-tv.apk`. The default is
+debug signed for device checks. For Amazon submission, create your own release
+key and add `--release`; see [`FIRE_OS.md`](FIRE_OS.md) for signing, device
+selection, store assets and reviewer access.
+
 ### Roku
 
 `family-command-center-<version>-roku.zip` is a sideload source package, not a
@@ -614,6 +629,11 @@ headless deployments, precedence is: environment variables (`FCC_*`) →
 | `FCC_MICROSOFT_CLIENT_ID` | empty | Microsoft Entra application client ID |
 | `FCC_MICROSOFT_CLIENT_SECRET` | empty | Microsoft Entra application client secret |
 | `FCC_MICROSOFT_TENANT` | `common` | Microsoft tenant ID or `common` |
+| `FCC_WEATHER_CONTACT` | project support contact | Operator email or support URL in the NWS/MET Norway User-Agent |
+| `FCC_GEOCODING_URL` | empty | Operator-provided Nominatim-compatible search endpoint; without configuration use coordinates under Advanced |
+| `FCC_NOMINATIM_ALLOW_PUBLIC` | off | Explicit opt-in to public Nominatim for policy-compliant small deployments; its application-wide limit cannot be enforced across independent installations |
+| `FCC_OPEN_METEO_API_KEY` | empty | Optional Open-Meteo commercial key; never used automatically |
+| `FCC_OPEN_METEO_ALLOW_FREE` | off | Allow the non-commercial Open-Meteo endpoint; tests or non-commercial use only |
 
 Copy `config/fcc.config.example.json` to `config/fcc.config.json` for a
 file-based configuration, or copy it to `<data>/config.json` so a package

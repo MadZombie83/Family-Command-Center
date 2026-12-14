@@ -28,6 +28,7 @@ import {
   sessionToken,
   type AuthContext,
 } from '../auth/guards.js';
+import { tvDeviceKeyFromRequest, tvDevicePreferences } from '../auth/tv-interaction.js';
 import { requestBoundary, requireSetupAccess, setupScreenAllowed } from '../auth/request-boundary.js';
 import { browserAdmission, INVITATION_REQUIRED, transitionSignIn } from './household-access.js';
 import { isSecureRequest } from '../auth/guards.js';
@@ -77,6 +78,17 @@ export default async function setupRoutes(app: FastifyInstance, config: AppConfi
     if (remote && !ctx) return { setupRequired: false, remoteSignIn: true, me: null };
     const household = configured ? houseToApi(requireHouseholdRow()) : null;
     const profiles = configured ? listProfiles() : [];
+    // Before sign-in, a TV sends its screen key so the sign-in screen knows
+    // whether to hide the keypad. That is a display preference, not access.
+    // After sign-in, the mode comes from the TV session that was paired with
+    // the screen; another header cannot change it.
+    const screenKey = ctx ? null : tvDeviceKeyFromRequest(request);
+    const screenPin = configured && screenKey
+      ? tvDevicePreferences(requireHouseholdRow().id, screenKey).pinInput
+      : 'hybrid' as const;
+    const tvPreferences = ctx
+      ? { interactionMode: ctx.tvInteractionMode, pinInput: ctx.tvPinInput }
+      : { interactionMode: 'display' as const, pinInput: screenPin };
     return {
       version: VERSION,
       serverTime: nowIso(),
@@ -88,9 +100,14 @@ export default async function setupRoutes(app: FastifyInstance, config: AppConfi
       brandingRev: brandingRev(),
       brandingName: getBranding().appName,
       household,
-      profiles: ctx?.tvViewerMode ? profiles.filter((profile) => profile.id === ctx.profile.id).map((profile) => ({...profile,email:null,notificationPrefs:{},permissions:{}})) : profiles,
+      profiles: ctx?.tvViewerMode
+        ? profiles.filter((profile) => profile.id === ctx.profile.id).map((profile) => ({...profile,email:null,notificationPrefs:{},permissions:{}}))
+        : ctx?.tvFamilyMode
+          ? profiles.map((profile) => ({...profile,email:null,notificationPrefs:{},permissions:{}}))
+          : profiles,
       tvViewerId: ctx?.tvViewerId ?? null,
       tvViewerMode: ctx?.tvViewerMode ?? false,
+      tvFamilyMode: ctx?.tvFamilyMode ?? false,
       tvViewerAvailable: ctx?.tvViewerAvailable ?? true,
       loginProfiles: listProfileRows().map((row) => ({
         id: row.id,
@@ -104,9 +121,11 @@ export default async function setupRoutes(app: FastifyInstance, config: AppConfi
       me: ctx?.profile ?? null,
       permissions: ctx?.permissions ?? null,
       device: ctx?.device ?? null,
-      readOnly: ctx != null && ctx.device === 'tv' && (getSettings().tvReadOnly || ctx.tvViewerMode),
+      tvInteractionMode: tvPreferences.interactionMode,
+      tvPinInput: tvPreferences.pinInput,
+      readOnly: ctx != null && ctx.device === 'tv' && (getSettings().tvReadOnly || ctx.tvViewerMode || ctx.tvFamilyMode),
       financesLocked:
-        ctx != null && ctx.device === 'tv' && (ctx.tvViewerMode || ctx.kind !== 'tv-unlocked' && getSettings().tvFinancePrivacy),
+        ctx != null && ctx.device === 'tv' && (ctx.tvFamilyMode || ctx.tvViewerMode || ctx.kind !== 'tv-unlocked' && getSettings().tvFinancePrivacy),
       capabilities: {
         sse: true,
         pwa: true,
@@ -188,7 +207,14 @@ export default async function setupRoutes(app: FastifyInstance, config: AppConfi
     }
 
     const device = String(request.headers['x-fcc-device'] ?? 'web');
-    const token = createSession(adminId, device, device === 'tv' ? 'tv' : 'password', config.sessionDays);
+    const token = createSession(
+      adminId,
+      device,
+      device === 'tv' ? 'tv' : 'password',
+      config.sessionDays,
+      null,
+      device === 'tv' ? tvDeviceKeyFromRequest(request) : null,
+    );
     reply.header(
       'Set-Cookie',
       serializeCookie(SESSION_COOKIE, token, {
@@ -218,7 +244,14 @@ export default async function setupRoutes(app: FastifyInstance, config: AppConfi
     const row = checkLogin(request, body.profileId, body.secret);
     const device = body.device ?? (request.headers['x-fcc-device'] as string) ?? 'web';
     if (remote && device === 'tv') throw ApiError.forbidden('Connect this television by scanning its QR with a signed-in parent’s phone.');
-    const token = createSession(row.id, device, device === 'tv' ? 'tv' : 'password', config.sessionDays, admission);
+    const token = createSession(
+      row.id,
+      device,
+      device === 'tv' ? 'tv' : 'password',
+      config.sessionDays,
+      admission,
+      device === 'tv' ? tvDeviceKeyFromRequest(request) : null,
+    );
     reply.header(
       'Set-Cookie',
       serializeCookie(SESSION_COOKIE, token, {
@@ -317,7 +350,7 @@ export default async function setupRoutes(app: FastifyInstance, config: AppConfi
       permissions: ctx.permissions,
       device: ctx.device,
       kind: ctx.kind,
-      readOnly: ctx.device === 'tv' && (getSettings().tvReadOnly || ctx.tvViewerMode),
+      readOnly: ctx.device === 'tv' && (getSettings().tvReadOnly || ctx.tvViewerMode || ctx.tvFamilyMode),
       household: ctx.household,
     };
   });
@@ -335,7 +368,14 @@ export default async function setupRoutes(app: FastifyInstance, config: AppConfi
     const previous = sessionToken(request);
     const token = tx(() => {
       if (previous) deleteSessionByToken(previous);
-      return createSession(row.id, device, device === 'tv' ? 'tv' : 'password', config.sessionDays, admission);
+      return createSession(
+        row.id,
+        device,
+        device === 'tv' ? 'tv' : 'password',
+        config.sessionDays,
+        admission,
+        device === 'tv' ? tvDeviceKeyFromRequest(request) : null,
+      );
     });
     reply.header(
       'Set-Cookie',

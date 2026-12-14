@@ -44,6 +44,16 @@ Source builders need the supported Node runtime and any platform-specific tools
 listed in the build guides. Ordinary households should wait for reviewed installer
 releases rather than treating these development instructions as a finished setup product.
 
+## Reviewed source update — December 13, 2026
+
+The current 0.9.8 source includes NWS/MET Norway weather providers, optional
+Open-Meteo, Fire tablet/TV build flavors and reviewed connection/help/security
+fixes. See the [review record](family-command-center/docs/REVIEW_2026-12-13.md)
+and [weather setup](family-command-center/docs/WEATHER_PROVIDERS.md).
+The [artwork provenance record](family-command-center/docs/ARTWORK_PROVENANCE.md)
+records rights evidence still needed before commercial distribution. Software
+license terms do not clear external artwork or FCC OS base-system obligations.
+
 ## Status and limits
 
 Google TV reuses FCC's web TV interface. Roku is an initial native read-only

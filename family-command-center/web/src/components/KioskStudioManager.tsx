@@ -446,7 +446,7 @@ export function KioskStudioManager({
               value={profileTargetId ? `profile:${profileTargetId}` : selection.displayId ?? ''}
               onChange={(event) => chooseTarget(event.target.value)}
             >
-              <option value="">Household default (all displays without their own profile)</option>
+              <option value="">Family overview (shared pages; used by every display without its own profile)</option>
               {draft.displays.map((display) => (
                 <option key={display.id} value={display.id}>{display.name}</option>
               ))}

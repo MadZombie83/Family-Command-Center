@@ -9,6 +9,7 @@ import { noteAttempt } from '../lib/rate-limit.js';
 import { nowIso } from '../lib/time.js';
 import { createSession, serializeCookie, SESSION_COOKIE } from '../auth/session.js';
 import { assertSameOrigin, isSecureRequest, requireAuth } from '../auth/guards.js';
+import { tvDeviceKeyFromRequest } from '../auth/tv-interaction.js';
 import { getHouseholdRow } from '../services/household.js';
 
 /**
@@ -153,7 +154,14 @@ export default async function pairingRoutes(app: FastifyInstance, config: AppCon
       throw new ApiError(403, 'forbidden', 'That profile is no longer active');
     }
 
-    const sessionToken = createSession(profile.id, 'tv', 'tv', config.sessionDays);
+    const sessionToken = createSession(
+      profile.id,
+      'tv',
+      'tv',
+      config.sessionDays,
+      null,
+      tvDeviceKeyFromRequest(request),
+    );
     run("UPDATE pairing_codes SET status = 'redeemed' WHERE code = ?", row.code);
 
     reply.header(

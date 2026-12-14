@@ -9,10 +9,12 @@ import { conditionFor,DEFAULT_WEATHER,DEFAULT_EFFECTS,effectSettingsSchema,weath
 import { scheduledEffects,thanksgivingDate } from '../server/services/display-effects.js';
 
 test('weather is opt-in, cached locally, deduplicated and resilient to provider failure',async t=>{
+  const previousFree=process.env.FCC_OPEN_METEO_ALLOW_FREE;process.env.FCC_OPEN_METEO_ALLOW_FREE='1';
+  t.after(()=>{if(previousFree===undefined)delete process.env.FCC_OPEN_METEO_ALLOW_FREE;else process.env.FCC_OPEN_METEO_ALLOW_FREE=previousFree;});
   const server=await startServer();t.after(()=>server.close());const {admin}=await setupHousehold(server);
   let hits=0;let fail=false;
   const fetcher:typeof fetch=async()=>{hits++;if(fail)throw new Error('offline');return new Response(JSON.stringify({current:{temperature_2m:72,weather_code:61},daily:{time:['2026-06-21'],temperature_2m_min:[60],temperature_2m_max:[80],weather_code:[61]}}),{status:200});};
-  const now=Date.parse('2026-06-21T16:00:00Z'),config={...DEFAULT_WEATHER,latitude:38.9,longitude:-77.04};
+  const now=Date.parse('2026-06-21T16:00:00Z'),config={...DEFAULT_WEATHER,provider:'open-meteo' as const,latitude:38.9,longitude:-77.04};
   assert.equal((await currentWeather(config,'America/New_York',fetcher,now)).available,false);assert.equal(hits,0);
   const enabled={...config,enabled:true};
   const [a,b]=await Promise.all([currentWeather(enabled,'America/New_York',fetcher,now),currentWeather(enabled,'America/New_York',fetcher,now)]);
@@ -77,6 +79,7 @@ test('weather animation settings default on and stay validated',()=>{
   const parsed=weatherSettingsSchema.parse({enabled:true,latitude:38.9,longitude:-77.04,units:'fahrenheit'});
   assert.equal(parsed.effects,true,'existing households keep the animated sky');
   assert.equal(parsed.weatherIntensity,'standard');
+  assert.equal(parsed.provider,'auto','existing households use automatic provider selection');
   assert.equal(weatherSettingsSchema.safeParse({...parsed,weatherIntensity:'extreme'}).success,false);
   assert.equal(weatherSettingsSchema.safeParse({...parsed,effects:false,weatherIntensity:'subtle'}).success,true);
   assert.deepEqual(DEFAULT_WEATHER.effects,true);
@@ -87,12 +90,12 @@ test('a weather reading carries wind, precipitation and daylight for the sky',as
   let requested='';
   const fetcher=(async(input:Parameters<typeof fetch>[0])=>{
     requested=String(input);
-    return new Response(JSON.stringify({current:{temperature_2m:11.6,weather_code:95,wind_speed_10m:41.2,precipitation:2.4,is_day:0}}),{status:200,headers:{'content-type':'application/json'}});
+    return new Response(JSON.stringify({properties:{timeseries:[{time:'2026-06-21T03:00:00Z',data:{instant:{details:{air_temperature:11.6,wind_speed:11.444}},next_1_hours:{summary:{symbol_code:'rainandthunder_night'},details:{precipitation_amount:2.4}}}}]}}),{status:200,headers:{'content-type':'application/json'}});
   }) as typeof fetch;
-  const reading=await currentWeather({enabled:true,latitude:44.5,longitude:-72.9,units:'celsius',effects:true,weatherIntensity:'standard'},'America/New_York',fetcher,Date.parse('2026-06-21T03:00:00Z'));
-  assert.ok(requested.includes('wind_speed_10m')&&requested.includes('precipitation')&&requested.includes('is_day'),'the provider request asks for the sky fields');
+  const reading=await currentWeather({enabled:true,provider:'metno' as const,latitude:44.5,longitude:-72.9,units:'celsius',effects:true,weatherIntensity:'standard'},'America/New_York',fetcher,Date.parse('2026-06-21T03:00:00Z'));
+  assert.ok(requested.includes('lat=44.5')&&requested.includes('lon=-72.9'),'the provider request uses the selected coordinates');
   assert.equal(reading.condition,'thunder');
-  assert.equal(reading.windSpeed,41.2);
+  assert.ok(Math.abs(reading.windSpeed!-41.1984)<1e-6);
   assert.equal(reading.precipitation,2.4);
   assert.equal(reading.isDay,false);
   assert.equal(reading.image,'/weather/countryside-v1/images/cloudy/night.webp');

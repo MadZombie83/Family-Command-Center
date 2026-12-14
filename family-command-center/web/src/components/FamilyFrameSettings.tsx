@@ -150,6 +150,8 @@ export function FamilyFrameSettings() {
         startOnPhotos: next.startOnPhotos,
         idleMinutes: next.idleMinutes,
         slideshowSeconds: next.slideshowSeconds,
+        interactionMode: next.interactionMode,
+        pinInput: next.pinInput,
       });
       setScreens((current) =>
         current.map((entry) =>
@@ -435,6 +437,34 @@ export function FamilyFrameSettings() {
                       {albums.map((entry) => (
                         <option key={entry.id} value={entry.id}>{entry.name}</option>
                       ))}
+                    </select>
+                  </label>
+                  <label className="frame-album-pick">
+                    <span>Remote interaction</span>
+                    <select
+                      className="input"
+                      value={screen.interactionMode}
+                      onChange={(event) => void saveScreen(screen, { interactionMode: event.target.value as FrameScreen['interactionMode'] })}
+                      aria-label={`How people use ${screen.name || 'this screen'}`}
+                      data-focusable
+                    >
+                      <option value="display">Display only</option>
+                      <option value="remote">Interactive remote</option>
+                      <option value="touch">Interactive touch</option>
+                    </select>
+                  </label>
+                  <label className="frame-album-pick">
+                    <span>PIN entry</span>
+                    <select
+                      className="input"
+                      value={screen.pinInput}
+                      onChange={(event) => void saveScreen(screen, { pinInput: event.target.value as FrameScreen['pinInput'] })}
+                      aria-label={`How the PIN is entered on ${screen.name || 'this screen'}`}
+                      data-focusable
+                    >
+                      <option value="physical">Physical number keys (hide keypad)</option>
+                      <option value="keypad">On-screen keypad</option>
+                      <option value="hybrid">Both</option>
                     </select>
                   </label>
                   <div className="frame-check">

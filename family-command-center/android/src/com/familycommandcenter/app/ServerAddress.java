@@ -7,6 +7,17 @@ import java.util.Locale;
 public final class ServerAddress {
     private ServerAddress() {}
 
+    /** Match a document URL to a configured server, including its scheme and port. */
+    public static boolean isSameOrigin(String document, String server) {
+        String expected = normalize(server);
+        if (expected == null || document == null) return false;
+        try {
+            URI uri = new URI(document);
+            if (uri.getRawUserInfo() != null) return false;
+            return expected.equals(normalize(uri.getScheme() + "://" + uri.getRawAuthority()));
+        } catch (Exception invalid) { return false; }
+    }
+
     public static String normalize(String raw) {
         if (raw == null || raw.length() > 2048) return null;
         try {

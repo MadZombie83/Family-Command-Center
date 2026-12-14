@@ -174,12 +174,12 @@ sub onResult(event as object)
     else if result.action = "profiles"
         m.state = "profiles"
         m.title.text = "Who's here?"
-        m.status.text = "Choose a profile. Adult profiles and Family display require the approving adult's PIN."
+        m.status.text = "Choose a profile. Protected profiles need their PIN or password; the Family overview opens without one."
         rows = []
         for each profile in data.profiles
             rows.Push({title:profile.avatar + " " + profile.displayName,action:"profile",profile:profile})
         end for
-        rows.Push({title:"Family display",action:"family"})
+        rows.Push({title:"Family overview",action:"family"})
         rows.Push({title:"Change server",action:"address"})
         setRows(rows)
     else if result.action = "choose"
@@ -284,8 +284,9 @@ sub onSelected()
         m.viewer = row.profile
         if row.profile.needsSecret then openCredentialChoice() else chooseProfile("")
     else if row.action = "family"
+        ' The family overview is shared and read-only, so it never asks for a PIN.
         m.viewer = invalid
-        openCredentialChoice()
+        chooseProfile("")
     else if row.action = "exit"
         m.top.exitRequested = true
     else if row.action = "detail"
@@ -329,7 +330,7 @@ end sub
 
 sub openPin()
     dialog = CreateObject("roSGNode", "StandardPinPadDialog")
-    dialog.title = "Adult PIN"
+    dialog.title = "Profile PIN"
     dialog.textEditBox.maxTextLength = 8
     dialog.buttons = ["Continue", "Cancel"]
     dialog.ObserveField("buttonSelected", "pinSelected")
@@ -338,7 +339,7 @@ end sub
 
 sub openCredentialChoice()
     dialog = CreateObject("roSGNode", "Dialog")
-    dialog.title = "Adult sign-in"
+    dialog.title = "Profile sign-in"
     dialog.buttons = ["Enter PIN", "Enter password", "Cancel"]
     dialog.ObserveField("buttonSelected", "credentialSelected")
     m.top.dialog = dialog
@@ -349,7 +350,7 @@ sub credentialSelected(event as object)
     if event.GetData() = 0 then openPin()
     if event.GetData() = 1
         dialog = CreateObject("roSGNode", "StandardKeyboardDialog")
-        dialog.title = "Adult password"
+        dialog.title = "Profile password"
         dialog.keyboardDomain = "password"
         dialog.textEditBox.secureMode = true
         dialog.textEditBox.maxTextLength = 200

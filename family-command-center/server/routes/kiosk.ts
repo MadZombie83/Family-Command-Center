@@ -21,6 +21,7 @@ import { listTrips, tripDetail } from '../services/trips.js';
 import { summary } from '../services/bills.js';
 import { rewardMembers } from '../services/rewards.js';
 import { currentWeather } from '../services/weather.js';
+import { awaitingApproval } from '../services/chores.js';
 import type { KioskDisplayData, KioskTrip } from '../../shared/kiosk-studio.js';
 import { personalDay } from '../services/tv-personal.js';
 import type { TvPersonalData } from '../../shared/tv-profiles.js';
@@ -71,6 +72,13 @@ export default async function kioskRoutes(app: FastifyInstance): Promise<void> {
         }
       : full;
 
+    // A parent signed in on a TV sees other members' waiting chores here. This
+    // is the data behind the kiosk Approve button, so the approval permission
+    // has a matching action and a child still sees nobody else's work.
+    const approvals = viewer && ctx.permissions.approve_chores
+      ? awaitingApproval().filter((item) => item.profileId !== viewer)
+      : [];
+
     const first = startOfMonth(today);
     const last = endOfMonth(first);
     const monthEvents = mergedCalendarOccurrences(first, addDays(last, 1), tz, ctx).filter(visibleEvent);
@@ -120,7 +128,7 @@ export default async function kioskRoutes(app: FastifyInstance): Promise<void> {
     const canManageRewards =
       (ctx.profile.role === 'admin' || ctx.profile.role === 'parent') && ctx.permissions.manage_rewards;
     const rewards = rewardsEnabled
-      ? rewardMembers(ctx.household.id, canManageRewards ? undefined : ctx.profile.id)
+      ? rewardMembers(ctx.household.id, ctx.tvFamilyMode || canManageRewards ? undefined : ctx.profile.id)
       : [];
 
     const weather = await currentWeather(settings.weather, tz);
@@ -133,6 +141,7 @@ export default async function kioskRoutes(app: FastifyInstance): Promise<void> {
       trip,
       rewards,
       weather,
+      approvals,
       finance: {
         locked,
         canView: canViewFinance,

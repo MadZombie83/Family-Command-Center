@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type {
+  ChoreAssignment,
   DashboardData,
   EventOccurrence,
   InventoryItem,
@@ -471,6 +472,8 @@ export interface KioskDisplayData {
   rewards: RewardMember[];
   weather: WeatherData | null;
   finance: KioskFinance | null;
+  /** Another member's chores waiting for the signed-in parent. Empty for a child. */
+  approvals: ChoreAssignment[];
   members: { id: string; name: string; color: string; avatar: string }[];
 }
 
@@ -533,14 +536,14 @@ export interface KioskPreset {
 export const KIOSK_PRESETS: KioskPreset[] = [
   {
     id: 'overview',
-    name: 'Household overview',
-    layout: 'four-panels',
-    modules: ['appointments', 'chores', 'groceries', 'bills'],
+    name: 'Family overview',
+    layout: 'two-columns',
+    modules: ['chores', 'calendar'],
     dwellSeconds: 60,
     enabled: true,
     requiresUnlock: false,
     skipWhenEmpty: false,
-    description: 'The existing four-panel dashboard, kept as Home.',
+    description: 'Family chores and the full calendar, side by side.',
   },
   {
     id: 'calendar',
@@ -621,29 +624,6 @@ export const KIOSK_PRESETS: KioskPreset[] = [
   },
 ];
 
-const LEGACY_PANEL_TO_MODULE: Record<string, KioskModuleId> = {
-  calendar: 'appointments',
-  chores: 'chores',
-  groceries: 'groceries',
-  trips: 'trips',
-};
-
-/** Map the old kiosk panel selection into a sensible Home page. */
-export function overviewFromPanels(panels?: string[]): {
-  layout: KioskLayoutId;
-  modules: (KioskModuleId | null)[];
-} {
-  const chosen = (panels?.length ? panels : ['calendar', 'chores'])
-    .map((id) => LEGACY_PANEL_TO_MODULE[id])
-    .filter((id, index, list): id is KioskModuleId => Boolean(id) && list.indexOf(id) === index)
-    .slice(0, 4);
-  const modules = chosen.length ? chosen : ['appointments' as KioskModuleId];
-  if (modules.length === 1) return { layout: 'full', modules: [modules[0]] };
-  if (modules.length === 2) return { layout: 'two-columns', modules: [modules[0], modules[1]] };
-  if (modules.length === 3) return { layout: 'four-panels', modules: [...modules, null] };
-  return { layout: 'four-panels', modules: modules.slice(0, 4) };
-}
-
 /**
  * The profile's own page: chores, points and dates for the person signed in.
  *
@@ -679,14 +659,13 @@ export function presetPage(
   options: { id?: string } = {},
 ): KioskPage {
   const definition = KIOSK_PRESETS.find((item) => item.id === preset) ?? KIOSK_PRESETS[0];
-  const overview = preset === 'overview' ? overviewFromPanels() : null;
   return {
     id: options.id ?? preset,
     name: definition.name,
     preset: definition.id,
     enabled: definition.enabled,
-    layout: overview?.layout ?? definition.layout,
-    modules: overview?.modules ?? [...definition.modules],
+    layout: definition.layout,
+    modules: [...definition.modules],
     dwellSeconds: definition.dwellSeconds,
     transition: null,
     requiresUnlock: definition.requiresUnlock,
@@ -699,7 +678,8 @@ export function presetPage(
 
 /**
  * The starting page set. Kiosk Studio is the kiosk: there is no other setup, so
- * it is always on. Home shows the calendar and chores, the old kiosk layout.
+ * it is always on. Home is the family overview: everyone's chores and the
+ * full calendar side by side.
  */
 export function defaultKioskStudio(): KioskStudio {
   const pages = KIOSK_PRESETS.map((preset) => presetPage(preset.id));
@@ -841,6 +821,17 @@ function clampDwell(value: unknown): number {
   return Math.min(600, Math.max(10, numeric));
 }
 
+function migrateLegacyOverview(page: KioskPage): KioskPage {
+  // The old Home was the two-panel household overview. Move only that exact
+  // untouched page to the new family Home; a page someone edited stays as-is.
+  if (page.id === 'overview' && page.preset === 'overview' && page.name === 'Household overview'
+    && page.layout === 'two-columns' && page.modules.length === 2
+    && page.modules[0] === 'appointments' && page.modules[1] === 'chores') {
+    return { ...page, name: 'Family overview', modules: ['chores', 'calendar'] };
+  }
+  return page;
+}
+
 function normalizePage(raw: unknown, fallback: KioskPage): KioskPage {
   if (!raw || typeof raw !== 'object') return fallback;
   const item = raw as Record<string, unknown>;
@@ -874,7 +865,7 @@ function normalizePage(raw: unknown, fallback: KioskPage): KioskPage {
   const transition = item.transition === 'slide' || item.transition === 'fade' || item.transition === 'none'
     ? item.transition
     : null;
-  return {
+  return migrateLegacyOverview({
     id: typeof item.id === 'string' && /^[a-z0-9][a-z0-9-]{0,39}$/.test(item.id) ? item.id : fallback.id,
     name: typeof item.name === 'string' && item.name.trim() ? item.name.trim().slice(0, 40) : fallback.name,
     preset: typeof item.preset === 'string' && (KIOSK_PRESET_IDS as readonly string[]).includes(item.preset)
@@ -892,7 +883,7 @@ function normalizePage(raw: unknown, fallback: KioskPage): KioskPage {
       : 'any',
     skipWhenEmpty: typeof item.skipWhenEmpty === 'boolean' ? item.skipWhenEmpty : fallback.skipWhenEmpty,
     schedule,
-  };
+  });
 }
 
 /**

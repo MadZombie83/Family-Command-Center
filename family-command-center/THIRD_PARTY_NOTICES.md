@@ -5,7 +5,11 @@ third-party runtimes and libraries so the household machine does not need a
 build toolchain or a network connection.
 
 This file is a summary. The licence texts that ship with each component are the
-authoritative terms and are retained in the release packages.
+authoritative terms. FCC-original material is governed by `LICENSE.txt`; that
+proprietary license does not restrict separately licensed third-party components.
+The web build publishes the full frontend dependency/font texts at
+`licenses/frontend-dependencies.txt`, plus this summary and `LICENSE.txt` under
+`licenses/`. These notices remain separate from optional FCC branding settings.
 
 ## Caddy
 
@@ -29,9 +33,13 @@ kept beside the binary in every package that contains it.
 - **Source:** https://github.com/nodejs/node
 - **Licence text:** https://github.com/nodejs/node/blob/main/LICENSE
 
-The MIT terms applicable to Node.js are reproduced below. Other MIT-licensed
-packages retain their own copyright notices in the packaged `node_modules`
-directories.
+The complete LICENSE from the exact bundled Node distribution, including its
+embedded third-party libraries, is retained as `docs/licenses/node-LICENSE.txt`
+by binary-only desktop builders. The Raspberry Pi archive retains `node/LICENSE`.
+A manually supplied Node binary requires its matching license via
+`FCC_NODE_LICENSE` when the distribution LICENSE is not beside the binary or
+one directory above it. The short MIT grant below does not replace that file.
+Other packages retain their own notices in packaged `node_modules`.
 
 ```text
 MIT License
@@ -78,8 +86,9 @@ licensed under the SIL Open Font License 1.1:
 | Source Serif 4 | Adobe — https://github.com/adobe-fonts/source-serif | SIL OFL 1.1 |
 | Atkinson Hyperlegible Next | Braille Institute — https://www.brailleinstitute.org/fonts/ | SIL OFL 1.1 |
 
-The full licence files are included by the `@fontsource-variable` packages in
-`node_modules` and are copied into the built app's font assets.
+The full licence files from the installed `@fontsource-variable` packages are
+included in `licenses/frontend-dependencies.txt` in the built web client. Their
+original copyright and reserved-font-name notices are retained.
 
 ## Calendar provider documentation
 
@@ -108,13 +117,25 @@ the device; the library does not upload images or scanned invitations.
 
 ## Optional display weather and owner-supplied landscapes
 
-Weather data are obtained only after enabling the configured Open-Meteo adapter.
-Data attribution: https://open-meteo.com/ . Data license: CC BY 4.0,
-https://creativecommons.org/licenses/by/4.0/ . FCC groups condition codes and
-rounds displayed temperatures. Provider terms: https://open-meteo.com/en/terms .
-The public endpoint is intended for non-commercial use; commercial provider
-arrangements are a separate deployment choice. Open-Meteo server source code
-was not incorporated into FCC.
+Weather data are obtained only after enabling weather. Automatic selection uses
+the US National Weather Service in the US and MET Norway elsewhere. NWS-produced
+forecast data are public domain unless otherwise identified; this does not cover
+third-party content or NOAA/NWS branding (https://www.weather.gov/disclaimer).
+MET Norway forecast data are credited under CC BY 4.0 (https://www.met.no/;
+https://api.met.no/doc/License). MET Norway service terms:
+https://api.met.no/doc/TermsOfService . FCC converts units, groups provider
+conditions and summarizes forecasts; the displayed result is FCC's presentation,
+not an unmodified official government product. Visible credits and license links
+identify the actual provider, including fallback data. See
+`docs/licenses/weather-data.txt`. Open-Meteo is an optional integration for an
+appropriately licensed commercial key; the free hosted endpoint is
+non-commercial only (https://open-meteo.com/en/terms). No provider source code
+is incorporated into FCC.
+
+Bundled owner-supplied/generated artwork remains excluded from FCC's proprietary
+license grant. Ownership or commercial redistribution permission is not
+established merely by supplying an asset. See `docs/ARTWORK_PROVENANCE.md` for the
+known source mapping and the remaining commercial-clearance gap.
 
 The seasonal display plates were supplied by the owner as
 `FCC_Seasonal_Animation_Transparent_Sprites` and
@@ -128,7 +149,19 @@ contains sixteen 1280×720 WebP images. Their supplied attribution is retained;
 FCC does not assert a new license for that artwork or copy Mango Display assets.
 All seasonal vector decorations in `EffectArt.tsx` are original FCC code.
 
-Weather location search uses Open-Meteo's geocoding API with GeoNames location
-data. Attribution appears beside the search control. API documentation and
-source-data attribution: https://open-meteo.com/en/docs/geocoding-api . No
-geocoding provider source code or full location database is bundled in FCC.
+Optional location search uses an operator-configured Nominatim-compatible service.
+OpenStreetMap-based results are credited to OpenStreetMap contributors (ODbL),
+with the copyright/license link beside the search control:
+https://www.openstreetmap.org/copyright . A custom provider's additional data
+terms apply separately; use OSM-compatible data with this adapter. No geocoder
+source code or full location database is bundled in FCC.
+
+The OSMF public endpoint requires explicit `FCC_NOMINATIM_ALLOW_PUBLIC=1` opt-in.
+Its usage policy (https://operations.osmfoundation.org/policies/nominatim/)
+requires manual end-user searches, identification, attribution and caching; it
+forbids autocomplete and sets an absolute application-wide limit of one request
+per second across all users. Per-household throttling alone cannot guarantee
+that collective limit. Distributed or commercial deployments should configure
+`FCC_GEOCODING_URL` for an appropriately provisioned service; changing it does
+not require a client update. Never submit confidential/personal address data.
+Manual coordinates remain available without a geocoder.

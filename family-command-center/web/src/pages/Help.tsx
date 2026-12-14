@@ -73,7 +73,7 @@ const TOPICS: HelpTopic[] = [
   {
     id: 'install',
     title: 'Installing on your devices',
-    summary: 'Choose the right package for Windows, Linux, macOS, Android, Google TV, a Samsung Tizen television, Roku, a Raspberry Pi or a PC that boots into FCC OS.',
+    summary: 'Choose the right package for Windows, Linux, macOS, Android, Fire tablets, Fire TV, Google TV, a Samsung Tizen television, Roku, a Raspberry Pi or a PC that boots into FCC OS.',
     icon: 'download',
     keywords: [
       'install',
@@ -86,6 +86,10 @@ const TOPICS: HelpTopic[] = [
       'android',
       'google tv',
       'android tv',
+      'amazon',
+      'fire tv',
+      'fire tablet',
+      'fire os',
       'tizen',
       'samsung',
       'roku',
@@ -204,28 +208,28 @@ const TOPICS: HelpTopic[] = [
         steps: [
           'Copy family-command-center-<version>-android.apk to the device and open it.',
           'Allow installing unknown apps for the file manager or browser you used, then confirm the install.',
-          'On first launch, enter the server address the server computer printed, for example http://192.168.1.20:8123. The phone and server must be on the same network.',
+          'On first launch, choose a discovered local server, scan an FCC connection or invitation QR, or enter the server address, for example http://192.168.1.20:8123. For a local address the phone and server must be on the same network; a public HTTPS address also works.',
           'The address is remembered. Change it later from Settings → This device → Change server address.',
         ],
-        note: 'The Android app is a thin WebView shell signed with the build machine’s debug key. It is suitable for sideloading, not Play Store distribution. The browser PWA is an alternative only when the server is served over HTTPS or from localhost.',
+        note: 'The Android app is a thin WebView shell. Development packages are debug-signed for sideloading; a store distribution needs release signing and review. Camera permission is requested only when opening the QR scanner; notifications have their own permission or app-settings control. No broad storage permission is needed for the system file picker. The browser PWA is an alternative when the server is served over HTTPS or from localhost.',
       },
       {
         heading: 'Samsung Tizen television',
         steps: [
-          'Build the web app and the TV shell with the server address already included, so nobody has to type an address with the remote.',
+          'Use the generic TV package when distributing FCC. Enter the household server address once on first launch. An optional --server build presets an address for one household only; do not distribute that package to other households.',
           'A retail Samsung TV only installs a package signed with a Samsung certificate whose distributor certificate includes that TV’s DUID. Create the author and distributor certificates in Tizen Studio → Certificate Manager, using the TV certificate type.',
           'Enable Developer mode on the TV, connect it with sdb, and permit installation from your computer.',
           'Sign the widget with your Samsung profile, then install it. The TV opens the app from its Apps screen and pairs with a phone or computer.',
-          'On the phone or computer, open Settings → Devices → Pair a television and enter the six-digit code shown on the TV.',
+          'Scan the TV’s QR with a phone already signed in as a parent or administrator, then tap Approve TV. No pairing code is needed. The Android FCC app can scan it using its Scan QR control.',
         ],
         commands: [
           {
             label: 'Build for the TV',
-            value: 'npm run build\nnpm run tizen:build -- --server http://192.168.1.20:8123',
+            value: 'npm run build\nnpm run tizen:build',
           },
           { label: 'Sign and install with the helper', value: 'bash scripts/install-tizen.sh' },
         ],
-        note: 'The package targets Tizen 6.0 and later, so 2019-and-later Samsung TVs are supported. TV sessions are view-only by default; add, edit and approve from a phone or computer. The TV remote can still open Help and leave TV mode.',
+        note: 'The package targets Tizen 6.0 and later; model compatibility still needs device testing. TV sessions are view-only by default; add, edit and approve from a phone or computer. The Tizen shell stays locked in TV mode. Exit kiosk and Back return through the TV interface; they do not switch to the phone layout.',
       },
       {
         heading: 'Google TV and Android TV',
@@ -238,14 +242,23 @@ const TOPICS: HelpTopic[] = [
         note: 'The Google TV APK is separate from the phone APK and is debug-signed for sideloading, not a Play Store package. The television needs a working Android System WebView.',
       },
       {
+        heading: 'Amazon Fire tablets and Fire TV',
+        steps: [
+          'Use the Fire tablet APK for a Fire tablet, or the separate Fire TV APK for a television or Fire TV Stick. These are client apps; your household still needs its own running FCC server.',
+          'Open the app and choose a local server or enter its address. Public HTTPS also works. A Fire tablet can scan an FCC connection or invitation QR.',
+          'On Fire TV, scan the displayed QR with a signed-in parent’s phone and approve the TV, then choose a profile or Family display. D-pad moves focus, OK selects and Back returns. Menu offers profile, server and exit controls on remotes that provide it.',
+        ],
+        note: 'Fire tablets target Fire OS 6 or newer; Fire TV builds target Fire OS 5 or newer, but both need a usable WebView and physical-device validation. Development APKs are for sideloading; Amazon Appstore publication is a separate release and review step. Fire TV requests no camera permission. Tablet notifications currently need FCC running; they are not closed-app background push.',
+      },
+      {
         heading: 'Roku',
         steps: [
-          'Put the Roku in developer mode: Settings → System → Advanced system settings → Developer mode. Enable it and note the developer page address on the screen.',
-          'Open that address in a browser on the same network and upload family-command-center-<version>-roku.zip as a new app.',
+          'Activate Roku developer mode using the remote: Home three times, Up twice, then Right, Left, Right, Left, Right. Enable the Development Application Installer, accept the developer terms and set its password. Note the developer page address shown on the screen.',
+          'Open that address in a browser on the same network, sign in as rokudev with the password you created, and upload family-command-center-<version>-roku.zip as a new app.',
           'Open the app, enter the household server address, then approve the television with a signed-in parent’s phone by scanning the QR code.',
           'Choose a personal profile or Family display. Up and Down move through the read-only list, OK opens a row, and Back returns to the profiles.',
         ],
-        note: 'The Roku ZIP is a developer-mode sideload source package, not a signed Roku store channel; Roku signs it on the television. It does not show the web dashboard, Kiosk Studio pages, custom photos or weather animation yet.',
+        note: 'The Roku ZIP is a developer-mode sideload source package, not a signed Roku store channel. It does not show the web dashboard, Kiosk Studio pages, custom photos or weather animation yet. Developer-mode instructions: https://developer.roku.com/dev/docs/developer-setup.',
       },
       {
         heading: 'Raspberry Pi card image',
@@ -625,7 +638,7 @@ const TOPICS: HelpTopic[] = [
         heading: 'Open TV mode',
         bullets: [
           'Add ?tv=1 to the app address, or use the Open TV layout button in Settings → Branding & Appearance.',
-          'The TV layout uses larger text and focusable controls designed for arrow-key navigation, with a clear Exit TV button in the header.',
+          'The TV layout uses larger text and focusable controls designed for arrow-key navigation. Ordinary browsers have an Exit TV button; the dedicated TV apps stay in TV mode.',
           'An ordinary browser leaves TV mode when ?tv=1 is removed or ?tv=0 is used. Exit TV is also in the TV hint bar.',
         ],
       },
@@ -668,7 +681,7 @@ const TOPICS: HelpTopic[] = [
           'A TV session starts with household finances hidden. A parent can unlock them on the TV.',
           'TVs are view-only: they cannot add, edit, check off, approve or delete household items. Do that from a phone or computer.',
           'Unlocking finances only reveals amounts. It does not unlock editing, so the TV remains read-only.',
-          'If a device is stuck in TV mode, use Exit TV mode or remove the tv parameter from the address. Back leaves kiosk mode first.',
+          'In an ordinary browser, use Exit TV mode or remove the tv parameter from the address. Dedicated Tizen, Google TV and Fire TV apps stay in TV mode; use their profile, server and app-exit controls instead. Back leaves kiosk mode first.',
         ],
         note: 'The TV editing lock is on by default and is separate from finance privacy. An administrator can turn it off under Settings → Profiles → Family management & safety on another device. Turning it off lets TV sessions use the signed-in profile’s normal editing permissions.',
       },
@@ -845,17 +858,18 @@ const TOPICS: HelpTopic[] = [
     title: 'Weather and the animated sky',
     summary: 'Live conditions with icons, a three-day forecast and rain, snow, fog or lightning drawn across the dashboard.',
     icon: 'sun',
-    keywords: ['weather', 'forecast', 'rain', 'snow', 'thunder', 'lightning', 'hail', 'fog', 'wind', 'temperature', 'open-meteo', 'location', 'icons', 'conditions', 'animation', 'reduced motion'],
+    keywords: ['weather', 'forecast', 'rain', 'snow', 'thunder', 'lightning', 'hail', 'fog', 'wind', 'temperature', 'nws', 'met norway', 'open-meteo', 'location', 'icons', 'conditions', 'animation', 'reduced motion'],
     sections: [
       {
         heading: 'Turn weather on',
         steps: [
           'Sign in as an administrator.',
           'Open Settings → Colour scheme and household display appearance → Weather & countryside scenes.',
-          'Search for your city or ZIP code and pick the closest match. A nearby city is enough; a street address is never needed.',
+          'If location search is configured, search for your city or ZIP code and pick the closest match. Otherwise enter latitude and longitude under Advanced, or ask the server operator to configure location search. A nearby city is enough; a street address is never needed.',
+          'Keep “Automatic” selected. It uses the US National Weather Service in the US and MET Norway elsewhere.',
           'Choose Fahrenheit or Celsius, leave “Animate the current weather on the dashboard” switched on, and save.',
         ],
-        note: 'Only the latitude, longitude, units and time zone leave the household, and only to Open-Meteo. The app asks the household server, which caches the answer for a few minutes, instead of every screen polling the provider.',
+        note: 'The selected coordinates and any units or time-zone parameters needed by the weather provider leave the household. Configured location search also sends the text you type to its search provider. The household server caches results for every screen. Provider requests identify FCC and include the configured operator contact (FCC_WEATHER_CONTACT), or the published project support contact. NWS and MET Norway need no account. Open-Meteo is optional and needs a commercial key, or FCC_OPEN_METEO_ALLOW_FREE=1 for a non-commercial install.',
       },
       {
         heading: 'What you see',
@@ -881,7 +895,8 @@ const TOPICS: HelpTopic[] = [
       {
         heading: 'When data is missing',
         bullets: [
-          'If Open-Meteo cannot be reached, the last saved condition is shown and marked “last update”; after a day the badge falls back to a clear sky.',
+          'If the selected provider cannot be reached, the last saved condition is shown and marked “last update”. A US location tries MET Norway as a backup before it falls back to a clear sky.',
+          'If no provider succeeds for 24 hours, the last reading is discarded and the sky uses the clear-weather fallback. The badge never invents a condition.',
           'Weather is optional and independent of the calendar, chores and the rest of the household data.',
         ],
       },
@@ -1200,6 +1215,7 @@ const TOPICS: HelpTopic[] = [
         bullets: [
           'About, Privacy and Terms are available from the links in the sidebar and as public pages at /about, /privacy and /terms.',
           'They are templates for the operator to adapt, not legal advice. Replace the contact and jurisdiction placeholders before distribution.',
+          'FCC is source-available proprietary. The full software license is available at /licenses/LICENSE.txt; dependency notices and licenses are at /licenses/THIRD_PARTY_NOTICES.md and /licenses/frontend-dependencies.txt. These software licenses are separate from the operator’s privacy policy and service terms.',
         ],
       },
     ],
@@ -1409,6 +1425,9 @@ export function HelpPage() {
             <span>Family Command Center · Help center · version {version}</span>
             <span>
               <Link to="/about">About</Link> · <Link to="/privacy">Privacy</Link> · <Link to="/terms">Terms</Link>
+              {' · '}<a href="/licenses/LICENSE.txt">Software license</a>
+              {' · '}<a href="/licenses/THIRD_PARTY_NOTICES.md">Third-party notices</a>
+              {' · '}<a href="/licenses/frontend-dependencies.txt">Frontend licenses</a>
             </span>
           </footer>
         </main>

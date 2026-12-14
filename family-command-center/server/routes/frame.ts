@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AppConfig } from '../config.js';
 import { requireAuth, assertSameOrigin } from '../auth/guards.js';
+import { FAMILY_READ_ONLY_MESSAGE } from '../auth/tv-family-policy.js';
 import { requestBoundary } from '../auth/request-boundary.js';
 import { ApiError } from '../lib/http.js';
 import { commit } from '../http/helpers.js';
@@ -50,13 +51,19 @@ const deviceSchema = z.object({
   startOnPhotos: z.boolean().optional(),
   idleMinutes: z.number().int().min(0).max(240).optional(),
   slideshowSeconds: z.number().int().min(5).max(120).optional(),
+  interactionMode: z.enum(['display', 'remote', 'touch']).optional(),
+  pinInput: z.enum(['physical', 'keypad', 'hybrid']).optional(),
 });
 const idSchema = z.object({ id: z.string().min(1).max(80) });
 const tokenSchema = z.object({ token: z.string().min(20).max(80) });
 
-/** Albums are household management, not a child's or guest's toy. */
+/** Albums are household management, not a child's, guest's or family TV's toy. */
 function manager(request: Parameters<typeof requireAuth>[0]) {
   const ctx = requireAuth(request);
+  // The shared family session keeps the approving parent's role, so the role
+  // alone cannot authorize album management. The route policy already refuses
+  // it; this keeps a future frame route from bypassing that decision.
+  if (ctx.tvFamilyMode) throw ApiError.forbidden(FAMILY_READ_ONLY_MESSAGE);
   if (ctx.profile.role !== 'admin' && ctx.profile.role !== 'parent') {
     throw ApiError.forbidden('Only a parent can change the family albums.');
   }
@@ -252,6 +259,17 @@ export default async function frameRoutes(app: FastifyInstance, config: AppConfi
     assertSameOrigin(request, config.allowedOrigins);
     const ctx = manager(request);
     const body = deviceSchema.parse(request.body);
+    // A TV may change its own album and name, but the household decides
+    // whether that screen accepts remote or touch input. Allowing a TV session
+    // to write the mode would let it unlock its own actions.
+    if (ctx.device === 'tv') {
+      const current = deviceSettings(ctx.household.id, body.key);
+      const modeChanged = body.interactionMode !== undefined && body.interactionMode !== current.interactionMode;
+      const pinChanged = body.pinInput !== undefined && body.pinInput !== current.pinInput;
+      if (modeChanged || pinChanged) {
+        throw new ApiError(403, 'tv_mode_locked', 'Change this TV\u2019s interaction mode or PIN method from a phone or computer.');
+      }
+    }
     const settings = saveDeviceSettings(ctx.household.id, body);
     commit(['frame'], ctx.profile.id);
     return settings;

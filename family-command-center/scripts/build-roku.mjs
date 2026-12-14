@@ -17,7 +17,8 @@ for(const [key,value]of Object.entries({major_version:major,minor_version:minor,
 writeFileSync(path.join(stage,'manifest'),manifest);
 mkdirSync(path.join(stage,'images'),{recursive:true});
 copyFileSync(path.join(root,'web/public/icons/icon-512.png'),path.join(stage,'images/icon.png'));
+for(const file of ['LICENSE.txt','THIRD_PARTY_NOTICES.md'])copyFileSync(path.join(root,file),path.join(stage,file));
 mkdirSync(path.dirname(output),{recursive:true});
-const done=spawnSync('zip',['-qr',output,'manifest','source','components','images'],{cwd:stage,stdio:'inherit'});
+const done=spawnSync('zip',['-qr',output,'manifest','source','components','images','LICENSE.txt','THIRD_PARTY_NOTICES.md'],{cwd:stage,stdio:'inherit'});
 if(done.status!==0)throw Error('Roku source ZIP could not be assembled.');
 console.log(`Roku sideload source: ${output} (version ${version}); not a signed store package.`);

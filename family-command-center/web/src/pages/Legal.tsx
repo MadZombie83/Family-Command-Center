@@ -4,7 +4,7 @@ import { BrandMark } from '../components/ui.js';
 import { useBranding } from '../lib/branding.js';
 import { useApp } from '../lib/store.js';
 
-const UPDATED = 'November 15, 2026';
+const UPDATED = 'December 13, 2026';
 
 function Shell({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   const { branding } = useBranding();
@@ -71,10 +71,21 @@ export function AboutPage() {
           Version <strong>{version}</strong>. The application is self-hosted software. Distribution builds include
           <code>THIRD_PARTY_NOTICES.md</code> with the Caddy, Node.js, font and dependency licences and attributions.
         </p>
+        <p>
+          FCC-original software is source-available proprietary under the{' '}
+          <a href="/licenses/LICENSE.txt" target="_blank" rel="noreferrer">FCC license</a>.
+          It permits source inspection and private household builds; resale and public redistribution require separate
+          permission. Third-party components keep their own licenses. Read the{' '}
+          <a href="/licenses/THIRD_PARTY_NOTICES.md" target="_blank" rel="noreferrer">third-party notices</a> and{' '}
+          <a href="/licenses/frontend-dependencies.txt" target="_blank" rel="noreferrer">bundled license texts</a>.
+          Future pricing remains undecided.
+        </p>
         <h2>Contact</h2>
         <p>
-          For support, privacy requests or security reports, contact the operator of this installation. Replace this paragraph
-          with the distributor&apos;s support address before distributing the app.
+          For access to your household data or installation-specific privacy requests, contact your household administrator.
+          For FCC software support or private security reports, contact Chezburber Studios at{' '}
+          <a href="mailto:chezburbermerch@gmail.com">chezburbermerch@gmail.com</a>. Do not send passwords, invitation
+          links, signing keys or full household backups.
         </p>
       </div>
     </Shell>
@@ -124,7 +135,22 @@ export function PrivacyPage() {
         <p>
           The software does not share household data with the app distributor. Data may be disclosed if the operator is legally
           required to do so, or as part of a backup or export the operator deliberately creates. Guest invitation links expose
-          only the single event described on the invitation page.
+          only the single event described on the invitation page. Household invitations and TV approval links are
+          different: accepting one grants the access described on its approval screen. Treat every invitation and QR
+          sign-in link as sensitive.
+        </p>
+        <p>
+          Optional weather requests send your configured coordinates and request options to the selected weather provider,
+          along with the server&apos;s IP address and an application identifier and contact. Automatic weather may use
+          MET Norway as a backup to the US National Weather Service. If location search is configured, the text you
+          explicitly submit goes to the operator&apos;s configured Nominatim-compatible service; it also receives the
+          server&apos;s IP address and application contact. Use a nearby city instead of a street address, or enter
+          coordinates manually to avoid a search request. Provider privacy policies and terms apply separately.
+        </p>
+        <p>
+          Optional Carribrary and Reelcipe connections exchange the reading, recipe or meal information you explicitly
+          authorize with those services. Scanned QR codes can contain server addresses and invitation credentials.
+          The Android scanner decodes camera frames on the device; camera images are not sent to a QR service.
         </p>
         <h2>7. Retention and deletion</h2>
         <p>
@@ -181,6 +207,12 @@ export function TermsPage() {
         <p>
           Family Command Center is self-hosted software. The operator supplies the server, storage, network access and any
           support. The software is provided as-is; features may change and integrations depend on third parties.
+        </p>
+        <p>
+          Use of FCC-original code and builds is governed by the{' '}
+          <a href="/licenses/LICENSE.txt" target="_blank" rel="noreferrer">FCC Source-Available Proprietary License</a>.
+          These installation terms do not grant additional rights to redistribute or sell FCC and do not limit rights
+          granted by third-party licenses. Separate purchase terms may apply to future paid products or services.
         </p>
         <h2>3. Accounts and household rules</h2>
         <p>

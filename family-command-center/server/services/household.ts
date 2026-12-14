@@ -67,7 +67,14 @@ export function requireHouseholdRow(): HouseholdRow {
 
 export function getSettings(): HouseholdSettings {
   const row = requireHouseholdRow();
-  return { ...defaultSettings(), ...parseJson<Partial<HouseholdSettings>>(row.settings, {}) };
+  const parsed = parseJson<Partial<HouseholdSettings>>(row.settings, {});
+  return {
+    ...defaultSettings(),
+    ...parsed,
+    // Households saved before provider selection existed keep automatic
+    // selection instead of receiving an undefined provider in the UI.
+    weather: { ...DEFAULT_WEATHER, ...(parsed.weather ?? {}) },
+  };
 }
 
 export function getTimezone(): string {

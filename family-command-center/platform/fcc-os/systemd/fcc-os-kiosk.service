@@ -15,6 +15,12 @@ Environment=XDG_RUNTIME_DIR=/run/fcc-os-session
 Environment=XDG_SESSION_TYPE=wayland
 Environment=XDG_SEAT=seat0
 Environment=XDG_VTNR=1
+# The appliance hardware (for example the HP Pavilion p7-1234 with Radeon
+# HD 6530D) flickers when the graphics card composites the screen, so the
+# session draws in software. A 1080p interface is well within reach of the CPU.
+Environment=WLR_RENDERER=pixman
+Environment=WLR_NO_HARDWARE_CURSORS=1
+Environment=LIBGL_ALWAYS_SOFTWARE=1
 RuntimeDirectory=fcc-os-session
 RuntimeDirectoryMode=0700
 TTYPath=/dev/tty1

@@ -72,6 +72,8 @@ if (!existsSync(iconSource)) {
   process.exit(1);
 }
 cpSync(iconSource, path.join(appDir, 'icon.png'));
+cpSync(path.join(projectRoot, 'LICENSE.txt'), path.join(appDir, 'LICENSE.txt'));
+cpSync(path.join(projectRoot, 'THIRD_PARTY_NOTICES.md'), path.join(appDir, 'THIRD_PARTY_NOTICES.md'));
 
 const manifestPath = path.join(appDir, 'config.xml');
 let manifest = readFileSync(manifestPath, 'utf8');

@@ -118,7 +118,7 @@ if (!skipAndroid) {
   }
 }
 
-for (const file of ['package.json', 'package-lock.json', 'README.md', 'THIRD_PARTY_NOTICES.md']) {
+for (const file of ['package.json', 'package-lock.json', 'README.md', 'THIRD_PARTY_NOTICES.md', 'LICENSE.txt']) {
   if (!existsSync(path.join(projectRoot, file))) {
     console.error(`Missing ${file}; cannot assemble a release.`);
     process.exit(1);

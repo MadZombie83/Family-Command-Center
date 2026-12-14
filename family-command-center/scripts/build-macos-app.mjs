@@ -15,6 +15,7 @@ import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSyn
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { projectRoot } from './lib/config.mjs';
+import { copyNodeLicense } from './lib/licenses.mjs';
 import { ensureCaddy } from './lib/caddy.mjs';
 
 const args = process.argv.slice(2);
@@ -106,6 +107,8 @@ mkdirSync(macos, { recursive: true });
 mkdirSync(resources, { recursive: true });
 
 cpSync(appSource, path.join(resources, 'app'), { recursive: true });
+copyNodeLicense(nodeX64, path.join(resources, 'app', 'docs', 'licenses'));
+copyNodeLicense(nodeArm64, path.join(resources, 'app', 'docs', 'licenses', 'node-arm64'));
 rmSync(path.join(resources, 'app', 'caddy'), { recursive: true, force: true });
 mkdirSync(path.join(resources, 'app', 'caddy'), { recursive: true });
 cpSync(caddyX64.binary, path.join(resources, 'app', 'caddy', 'caddy-x64'));

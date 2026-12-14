@@ -49,7 +49,13 @@ export interface Bootstrap {
   device: string | null;
   tvViewerId?: string | null;
   tvViewerMode?: boolean;
+  /** The shared family overview: authenticated TV with no personal viewer. */
+  tvFamilyMode?: boolean;
   tvViewerAvailable?: boolean;
+  /** How this screen is configured: passive, remote or touch. */
+  tvInteractionMode?: import('../../../shared/frame.js').TvInteractionMode;
+  /** Which PIN input methods this screen offers. */
+  tvPinInput?: import('../../../shared/frame.js').TvPinInputMode;
   /** TV sessions are view-only while the household lock is enabled. */
   readOnly: boolean;
   financesLocked: boolean;
@@ -95,7 +101,7 @@ interface AppContextValue {
     method: 'POST' | 'PATCH' | 'PUT' | 'DELETE',
     path: string,
     body?: unknown,
-    options?: { offline?: boolean; label?: string },
+    options?: { offline?: boolean; label?: string; tvInteractive?: boolean },
   ) => Promise<T>;
 }
 
@@ -307,9 +313,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       method: 'POST' | 'PATCH' | 'PUT' | 'DELETE',
       path: string,
       body?: unknown,
-      options?: { offline?: boolean; label?: string },
+      options?: { offline?: boolean; label?: string; tvInteractive?: boolean },
     ): Promise<T> => {
-      if (bootstrap?.readOnly) {
+      if (bootstrap?.readOnly && !options?.tvInteractive) {
         const message = 'TV mode is view-only. Make changes from a phone or computer.';
         notify(message, 'info');
         throw new ApiError(403, 'tv_read_only', message);

@@ -48,7 +48,7 @@ function AppScreens({ tv }: { tv: boolean }) {
   const { status, error, refresh, loading, bootstrap } = useApp();
   const location = useLocation();
   const navigate = useNavigate();
-  const [viewerPicker, setViewerPicker] = useState(true);
+  const [viewerPicker, setViewerPicker] = useState(() => tv && new URLSearchParams(window.location.search).get('kiosk') !== '1');
   const firstRouteIndex = useRef(Number(window.history.state?.idx ?? 0));
   const [kiosk, setKiosk] = useState(() => {
     if (!tv) return false;
@@ -84,6 +84,19 @@ function AppScreens({ tv }: { tv: boolean }) {
       });
   }, [tv, kiosk, bootstrap?.device, bootstrap?.tvViewerMode, navigate]);
 
+  const finishViewerSelection = (familyDisplay = false) => {
+    setViewerPicker(false);
+    setKioskMode(familyDisplay);
+    // Keep the TV shell and any other query in the address. Dropping ?tv=1
+    // after sign-in made later API calls look like an ordinary browser. A
+    // family overview stays in Kiosk mode after a reload.
+    const search = new URLSearchParams(window.location.search);
+    if (familyDisplay) search.set('kiosk', '1');
+    else search.delete('kiosk');
+    const query = search.toString();
+    navigate({ pathname: '/', search: query ? `?${query}` : '' }, { replace: true });
+  };
+
   const setKioskMode = (next: boolean) => {
     localStorage.setItem('fcc.kiosk', next ? '1' : '0');
     const url = new URL(window.location.href);
@@ -103,12 +116,18 @@ function AppScreens({ tv }: { tv: boolean }) {
 
   useEffect(() => {
     if (!tv) return;
-    const profiles = () => { if (bootstrap?.device === 'tv') setViewerPicker(true); };
+    const profiles = () => {
+      if (bootstrap?.device === 'tv') {
+        setViewerPicker(true);
+        if (bootstrap.tvFamilyMode) setKioskMode(false);
+      }
+    };
     const home = () => { setKioskMode(false); navigate('/'); window.scrollTo(0,0); };
     const back = () => {
       // The photos own Back while they are open; they close themselves.
       if (isFrameOverlayOpen()) return;
       if (viewerPicker && bootstrap?.device === 'tv') return;
+      if (bootstrap?.tvFamilyMode) { setViewerPicker(true); setKioskMode(false); return; }
       if (bootstrap?.tvViewerMode) { setViewerPicker(true); return; }
       const path = window.location.pathname;
       if (path === '/') { profiles(); return; }
@@ -120,7 +139,7 @@ function AppScreens({ tv }: { tv: boolean }) {
     document.addEventListener('visibilitychange',resume);
     window.addEventListener('fcc:tv-back',back); window.addEventListener('fcc:tv-home',home); window.addEventListener('fcc:tv-profiles',profiles);
     return () => { document.removeEventListener('visibilitychange',resume);window.removeEventListener('fcc:tv-back',back);window.removeEventListener('fcc:tv-home',home);window.removeEventListener('fcc:tv-profiles',profiles); };
-  }, [tv,viewerPicker,bootstrap?.device,bootstrap?.tvViewerMode,bootstrap?.tvViewerAvailable,location.pathname,navigate]);
+  }, [tv,viewerPicker,bootstrap?.device,bootstrap?.tvViewerMode,bootstrap?.tvFamilyMode,bootstrap?.tvViewerAvailable,location.pathname,navigate]);
 
   // Phone preferences stay local; TVs follow the server-managed display look.
   useEffect(() => {
@@ -193,14 +212,16 @@ function AppScreens({ tv }: { tv: boolean }) {
   }
 
   if (tv && bootstrap?.device === 'tv' && (viewerPicker || bootstrap.tvViewerAvailable === false)) {
-    return <TvProfilePicker onSelected={() => { setViewerPicker(false); setKioskMode(false); navigate('/',{replace:true}); }}
- />;
+    return <TvProfilePicker onSelected={finishViewerSelection} />;
   }
   // A signed-in person gets the same Kiosk Studio display as the household: the
   // saved pages, rotation, layouts and display protection. Exit kiosk returns to
   // the profile picker so the next person can sign in.
   if (tv && bootstrap?.tvViewerMode) {
     return <KioskPage key={bootstrap.tvViewerId} onExit={() => setViewerPicker(true)} onExitTv={exitTvMode} />;
+  }
+  if (tv && bootstrap?.tvFamilyMode && !viewerPicker) {
+    return <KioskPage key="family-overview" onExit={() => { setViewerPicker(true); setKioskMode(false); }} onExitTv={exitTvMode} />;
   }
 
   if (kiosk) {

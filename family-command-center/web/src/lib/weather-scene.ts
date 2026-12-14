@@ -26,7 +26,7 @@ export interface WeatherState {
   /** Absent only when an official hazard is the whole sky and weather is off. */
   phase?: DayPhase;
   intensity: WeatherIntensity;
-  /** km/h from Open-Meteo; drives wind streaks for every condition. */
+  /** km/h from the weather provider; drives wind streaks for every condition. */
   windSpeed: number | null;
   /** Reserved for official alerts; routine weather never sets this. */
   emergency?: WeatherEmergency | null;

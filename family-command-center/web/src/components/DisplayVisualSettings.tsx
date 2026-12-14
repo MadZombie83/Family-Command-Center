@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { DEFAULT_EFFECTS,DEFAULT_WEATHER,EFFECTS,EFFECT_LABELS,WEATHER_CONDITIONS,WEATHER_INTENSITIES,WEATHER_INTENSITY_LABELS,WEATHER_LABELS,weatherImage,type WeatherCondition,type DayPhase,type EffectSettings,type WeatherSettings,type WeatherIntensity } from '../../../shared/display-visuals.js';
+import { DEFAULT_EFFECTS,DEFAULT_WEATHER,EFFECTS,EFFECT_LABELS,WEATHER_CONDITIONS,WEATHER_INTENSITIES,WEATHER_INTENSITY_LABELS,WEATHER_LABELS,WEATHER_PROVIDER_IDS,WEATHER_PROVIDER_LABELS,weatherImage,type WeatherCondition,type DayPhase,type EffectSettings,type WeatherSettings,type WeatherIntensity } from '../../../shared/display-visuals.js';
 import { WeatherIcon } from './WeatherIcon.js';
 import { WeatherAnimationPreview } from './WeatherAnimationPreview.js';
 import type { WeatherEmergency, WeatherState } from '../lib/weather-scene.js';
@@ -9,7 +9,7 @@ import { api } from '../lib/api.js';
 type LocationResult={id:number;label:string;latitude:number;longitude:number};
 export function DisplayVisualSettings(){
   const {settings,can,mutate,notify}=useApp();
-  const [weather,setWeather]=useState<WeatherSettings>(()=>settings?.weather??DEFAULT_WEATHER);
+  const [weather,setWeather]=useState<WeatherSettings>(()=>({...DEFAULT_WEATHER,...(settings?.weather??{})}));
   const [effects,setEffects]=useState<EffectSettings>(()=>({...DEFAULT_EFFECTS,...(settings?.displayEffects??{})}));
   const [condition,setCondition]=useState<WeatherCondition>('clear');
   const [phase,setPhase]=useState<DayPhase>('day');
@@ -36,11 +36,17 @@ export function DisplayVisualSettings(){
   }
   return <div className="display-visual-settings stack gap-16">
     <h3>Weather & countryside scenes</h3>
-    <p className="muted">Weather is optional. Enabling it sends only the configured latitude, longitude, units and timezone to Open-Meteo. Sunrise and sunset are calculated on your server. The landscape images stay local.</p>
+    <p className="muted">Weather is optional. Automatic uses the US National Weather Service in the US and MET Norway elsewhere, including as a US backup. The provider receives your configured coordinates and request options, your server’s IP address, and an application identifier and contact. Sunrise and sunset are calculated on your server. The landscape images stay local.</p>
     <label><input type="checkbox" checked={weather.enabled} disabled={!allowed||busy} onChange={e=>setWeather({...weather,enabled:e.target.checked})}/> Enable weather updates</label>
+    <Field label="Weather provider" hint="Automatic is free and needs no account. Open-Meteo is optional and needs a commercial key on the server.">
+      <select className="select" value={weather.provider} disabled={!allowed||busy} onChange={e=>setWeather({...weather,provider:e.target.value as WeatherSettings['provider']})}>
+        {WEATHER_PROVIDER_IDS.map(provider=><option key={provider} value={provider}>{WEATHER_PROVIDER_LABELS[provider]}</option>)}
+      </select>
+    </Field>
+    <p className="muted">The server shares cached weather with all your screens. US locations try NWS first and MET Norway as a backup. Other locations use MET Norway.</p>
     <Field label="City or ZIP/postal code"><input className="input" value={query} maxLength={120} placeholder="City, state/country or ZIP code" disabled={!allowed||busy||searching} onChange={e=>{setQuery(e.target.value);setResults([]);setSearched(false);setSearchError('');}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();if(query.trim().length>=2)void search();}}}/></Field>
     <button className="btn" type="button" disabled={!allowed||busy||searching||query.trim().length<2} onClick={()=>void search()}>{searching?'Searching…':'Search location'}</button>
-    <p className="muted">A nearby city is enough for weather. Search sends this text to Open-Meteo; a street address is not needed or supported. Location data: <a href="https://open-meteo.com/en/docs/geocoding-api" target="_blank" rel="noreferrer">Open-Meteo / GeoNames</a>.</p>
+    <p className="muted">A nearby city is enough for weather. Search needs a location service configured by your server operator; it sends the text you submit to that service. You can also enter coordinates under Advanced without searching. A street address is not needed. Location data: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a> (ODbL).</p>
     {searchError?<p role="alert" className="auth-error">{searchError}</p>:null}
     {searched&&!results.length?<p role="status">No matching places. Try a nearby city and state or country.</p>:null}
     <div className="stack gap-8">{results.map(place=><button className="btn" type="button" key={place.id} disabled={!allowed||busy||searching} onClick={()=>{setWeather({...weather,latitude:place.latitude,longitude:place.longitude});setLocation(place.label);setResults([]);setSearched(false);}}>{place.label}</button>)}</div>
@@ -55,7 +61,7 @@ export function DisplayVisualSettings(){
     <label><input type="checkbox" checked={weather.effects} disabled={!allowed||busy} onChange={e=>setWeather({...weather,effects:e.target.checked})}/> Animate the current weather on the dashboard</label>
     <Field label="Weather animation intensity"><select className="select" value={weather.weatherIntensity} disabled={!allowed||busy||!weather.effects} onChange={e=>setWeather({...weather,weatherIntensity:e.target.value as WeatherIntensity})}>{WEATHER_INTENSITIES.map(level=><option key={level} value={level}>{WEATHER_INTENSITY_LABELS[level]}</option>)}</select></Field>
     <p className="muted">Rain falls when it is raining, snow drifts when it is snowing, thunderstorm clouds flash during a thunderstorm and fog banks roll through when it is misty. The sky is built from the supplied art pack's cartoon pieces — flat clouds, sun, storm, fog and wind — with the falling rain, snow or hail drawn from the pack's own pieces beneath the seasonal scenes. Subtle suits a low-power TV; reduced motion and low-power display mode always stop it.</p>
-    <p className="muted">Select “Countryside weather & time” in Appearance to use the pack. Existing photos and colors stay selected until you choose it. Weather failures keep the last available condition, then use a clear-weather fallback.</p>
+    <p className="muted">Select “Countryside weather & time” in Appearance to use the pack. Existing photos and colors stay selected until you choose it. A failed refresh keeps the last available condition and marks it “last update”; after 24 hours without a successful refresh the badge uses a clear-weather fallback.</p>
     <button className="btn" disabled={!allowed||busy} onClick={()=>void save('weather')}>Save weather settings</button>
     <details><summary>Preview countryside pack</summary><div className="form-grid">
       <Field label="Preview condition"><select className="select" value={condition} onChange={e=>setCondition(e.target.value as WeatherCondition)}>{WEATHER_CONDITIONS.map(v=><option key={v} value={v}>{WEATHER_LABELS[v]}</option>)}</select></Field>

@@ -16,6 +16,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } 
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { projectRoot } from './lib/config.mjs';
+import { copyNodeLicense } from './lib/licenses.mjs';
 import { ensureCaddy } from './lib/caddy.mjs';
 
 const args = process.argv.slice(2);
@@ -114,6 +115,7 @@ function findMakensis() {
 }
 
 const nodeExe = await ensureNodeExe();
+copyNodeLicense(nodeExe, path.join(appDir, 'docs', 'licenses'));
 const bundledCaddy = path.join(appDir, 'caddy', 'caddy.exe');
 const caddyExe = existsSync(bundledCaddy) ? null : await ensureCaddy('win32', 'x64');
 const makensis = findMakensis();

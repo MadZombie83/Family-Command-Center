@@ -81,7 +81,9 @@ per place per refresh, at most every five minutes, cached in SQLite.
   active alert. It can be dismissed for the current set; a new alert reappears.
 - `/alerts` lists every active alert with its official text and instructions,
   shows a stale notice when appropriate, and lets a parent add or remove watched
-  places by city/ZIP (Open-Meteo geocoding) or coordinates.
+  places by city/ZIP when the operator configures a Nominatim-compatible search
+  provider, or by coordinates. See `WEATHER_PROVIDERS.md` for search setup and
+  public-service restrictions.
 - On the dashboard, the sky follows an official hazard: a Severe or Extreme
   tornado, flood or wildfire **warning** draws the matching scene and pauses
   seasonal decorations. Other alerts stay text, and the scene never replaces the

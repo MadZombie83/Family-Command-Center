@@ -7,6 +7,7 @@ import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.net.Uri;
 import android.net.http.SslError;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.WindowManager;
@@ -41,7 +42,7 @@ public final class GoogleTvActivity extends Activity {
         try { web = new WebView(this); }
         catch (RuntimeException unavailable) {
             TextView notice = new TextView(this);
-            notice.setText("FCC for Google TV requires a working Android System WebView. Update or enable the TV’s WebView provider, then reopen FCC. Press Back to exit.");
+            notice.setText("FCC for TV requires a working Android System WebView. Update or enable the TV’s WebView provider, then reopen FCC. Press Back to exit.");
             notice.setTextSize(26); notice.setTextColor(Color.WHITE); notice.setPadding(60,60,60,60);
             setContentView(notice); return;
         }
@@ -50,24 +51,13 @@ public final class GoogleTvActivity extends Activity {
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setAllowContentAccess(false);
         web.getSettings().setAllowFileAccess(true);
+        web.getSettings().setAllowFileAccessFromFileURLs(false);
+        web.getSettings().setAllowUniversalAccessFromFileURLs(false);
         web.getSettings().setUserAgentString(web.getSettings().getUserAgentString() + " FCCGoogleTV/1");
         web.addJavascriptInterface(new TvBridge(), "FCCGoogleTV");
-        web.setWebViewClient(new WebViewClient() {
-            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                return !trusted(request.getUrl().toString());
-            }
-            @Override public void onPageFinished(WebView view, String url) {
-                if (SETUP.equals(url)) {
-                    web.evaluateJavascript("window.fccTvSetup && window.fccTvSetup(" + JSONObject.quote(server) + "," + JSONObject.quote(problem) + ")", null);
-                } else stopDiscovery();
-            }
-            @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                if (request.isForMainFrame() && !setup) showSetup("Server connection interrupted. Retry, search again or change the address.");
-            }
-            @Override public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
-                handler.cancel(); showSetup("The HTTPS certificate could not be verified. Check the server address and TV date/time.");
-            }
-        });
+        // WebResourceError is API 23. Keep that override in a separate class so
+        // the Fire OS 5 (API 22) verifier never loads a missing type.
+        web.setWebViewClient(Build.VERSION.SDK_INT >= 23 ? new ModernTvClient() : new TvClient());
         String saved = ServerAddress.normalize(prefs.getString("server", ""));
         server = saved == null ? "" : saved;
         showSetup("");
@@ -76,11 +66,43 @@ public final class GoogleTvActivity extends Activity {
 
     private boolean trusted(String url) {
         if (setup && SETUP.equals(url)) return true;
-        try {
-            Uri parsed = Uri.parse(url);
-            String origin = ServerAddress.normalize(parsed.getScheme() + "://" + parsed.getEncodedAuthority());
-            return !server.isEmpty() && server.equals(origin);
-        } catch (Exception invalid) { return false; }
+        return ServerAddress.isSameOrigin(url, server);
+    }
+
+    /** Callbacks available on every supported Fire OS version. */
+    private class TvClient extends WebViewClient {
+        @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            return !trusted(request.getUrl().toString());
+        }
+        // Fire OS 5 (API 22) calls this older callback instead of the
+        // WebResourceRequest overload. Keep the same origin check there.
+        @SuppressWarnings("deprecation")
+        @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
+            return !trusted(url);
+        }
+        @Override public void onPageFinished(WebView view, String url) {
+            if (SETUP.equals(url)) {
+                web.evaluateJavascript("window.fccTvSetup && window.fccTvSetup(" + JSONObject.quote(server) + "," + JSONObject.quote(problem) + ")", null);
+            } else stopDiscovery();
+        }
+        // Fire OS 5 (API 22) has no WebResourceRequest error callback. A failed
+        // top-level load must return to setup, not a dead-end error page.
+        @SuppressWarnings("deprecation")
+        @Override public void onReceivedError(WebView view, int errorCode, String description, String failingUrl) {
+            if (!setup && failingUrl != null && failingUrl.equals(view.getUrl())) {
+                showSetup("Server connection interrupted. Retry, search again or change the address.");
+            }
+        }
+        @Override public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
+            handler.cancel(); showSetup("The HTTPS certificate could not be verified. Check the server address and TV date/time.");
+        }
+    }
+
+    /** API 23+ error details; never loaded on Fire OS 5. */
+    private final class ModernTvClient extends TvClient {
+        @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+            if (request.isForMainFrame() && !setup) showSetup("Server connection interrupted. Retry, search again or change the address.");
+        }
     }
 
     private void showSetup(String message) {

@@ -9,3 +9,10 @@ Reports are reviewed as available; no response-time guarantee or paid bounty is
 offered. No stable/preview release line is currently published. Revoke exposed
 credentials or device grants through the relevant service; removing a public
 post does not invalidate a credential or erase copies.
+
+## Source review
+
+The [December 13 review](family-command-center/docs/REVIEW_2026-12-13.md)
+records fixes and validation for current development source. It is not a
+penetration test or a guarantee of security. Protect the server, signing keys,
+backups and optional provider credentials, and keep every client updated.

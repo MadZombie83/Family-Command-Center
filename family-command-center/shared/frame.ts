@@ -44,6 +44,23 @@ export interface FrameInvite {
   url?: string;
 }
 
+/** How people use one screen. A display is passive; the other two accept input. */
+export type TvInteractionMode = 'display' | 'remote' | 'touch';
+
+/** How the PIN screen accepts digits on one television. */
+export type TvPinInputMode = 'physical' | 'keypad' | 'hybrid';
+
+export const TV_INTERACTION_MODES: TvInteractionMode[] = ['display', 'remote', 'touch'];
+export const TV_PIN_INPUT_MODES: TvPinInputMode[] = ['physical', 'keypad', 'hybrid'];
+
+export function normalizeTvInteractionMode(value: unknown): TvInteractionMode {
+  return value === 'remote' || value === 'touch' ? value : 'display';
+}
+
+export function normalizeTvPinInputMode(value: unknown): TvPinInputMode {
+  return value === 'physical' || value === 'keypad' ? value : 'hybrid';
+}
+
 /**
  * One television's own settings. A TV keeps a random key in local storage, so
  * two TVs in one house can start on different screens.
@@ -58,6 +75,10 @@ export interface FrameDeviceSettings {
   /** Minutes without input before the photos take over. 0 keeps them off. */
   idleMinutes: number;
   slideshowSeconds: number;
+  /** A display only shows; a remote or touch screen accepts household actions. */
+  interactionMode: TvInteractionMode;
+  /** Physical number keys, the on-screen keypad, or both. */
+  pinInput: TvPinInputMode;
   /** Last time the TV asked for its photos; null until the TV opens FCC. */
   lastSeenAt: string | null;
 }
@@ -125,6 +146,8 @@ export function normalizeFrameDeviceSettings(
     slideshowSeconds: Number.isFinite(seconds) && seconds > 0
       ? Math.min(120, Math.max(5, Math.round(seconds)))
       : FRAME_DEFAULT_SLIDESHOW_SECONDS,
+    interactionMode: normalizeTvInteractionMode(input.interactionMode),
+    pinInput: normalizeTvPinInputMode(input.pinInput),
   };
 }
 

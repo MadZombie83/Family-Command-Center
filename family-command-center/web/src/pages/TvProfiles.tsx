@@ -9,23 +9,25 @@ import { useApp, useResource } from '../lib/store.js';
 import { useBranding } from '../lib/branding.js';
 import '../styles/tv-profiles.css';
 
-export function TvProfilePicker({ onSelected, onCancel }: { onSelected: () => void; onCancel?: () => void }) {
+export function TvProfilePicker({ onSelected, onCancel }: { onSelected: (familyDisplay?: boolean) => void; onCancel?: () => void }) {
   const { household, refresh } = useApp();
   const { branding } = useBranding();
+  // TV profile PINs always use the arrow-key keypad. Some remotes do not send
+  // usable number-key events, and the keypad keeps the entered digits masked.
   const [ready,setReady]=useState(false);
   const [lockAttempt,setLockAttempt]=useState(0);
   const [preferred,setPreferred]=useState<string|null>(null);
   const locking=useRef<Promise<{previousId:string|null}>|null>(null);
   useEffect(()=>{let current=true;locking.current??=api.post('/api/tv/lock',{});void locking.current.then(async result=>{if(!current)return;await refresh();if(current){setPreferred(result.previousId);setReady(true);}}).catch(failure=>{if(current)setMessage(failure.message);});return()=>{current=false;};},[lockAttempt]);
-  const { data, error, refresh: reload } = useResource<{ profiles: TvViewer[]; householdApprover:string; selectedId: string | null }>(ready?'/api/tv/profiles':null);
-  const [target, setTarget] = useState<TvViewer | 'household' | null>(null);
+  const { data, error, refresh: reload } = useResource<{ profiles: TvViewer[]; selectedId: string | null }>(ready?'/api/tv/profiles':null);
+  const [target, setTarget] = useState<TvViewer | null>(null);
   const [secret, setSecret] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [showKeyboard, setShowKeyboard] = useState(false);
-  // The remote's number keys type straight into the PIN. No text field is
-  // focused, so the TV never opens its on-screen keyboard and nobody reading
-  // the screen sees which digits were pressed.
+  // Enter the PIN with the arrow-key keypad. Physical number keys are not
+  // accepted, so a remote that sends no usable digit events cannot trap the
+  // family at an empty PIN field. The entered digits stay masked.
   useEffect(() => {
     setShowKeyboard(false);
   }, [target]);
@@ -43,42 +45,14 @@ export function TvProfilePicker({ onSelected, onCancel }: { onSelected: () => vo
       ?? document.querySelector<HTMLElement>('.tv-viewers__grid [data-focusable]');
     tile?.focus();
   }, [data, preferred, target]);
-  useEffect(() => {
-    if (target === null) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.altKey || event.ctrlKey || event.metaKey) return;
-      const digit = /^[0-9]$/.test(event.key)
-        ? event.key
-        : event.keyCode >= 48 && event.keyCode <= 57
-          ? String(event.keyCode - 48)
-          : event.keyCode >= 96 && event.keyCode <= 105
-            ? String(event.keyCode - 96)
-            : '';
-      if (digit) {
-        event.preventDefault();
-        setSecret((old) => (old + digit).slice(0, 200));
-        return;
-      }
-      if (event.key === 'Backspace') {
-        event.preventDefault();
-        setSecret((old) => old.slice(0, -1));
-        return;
-      }
-      if (event.key === 'Escape' && !busy) {
-        event.preventDefault();
-        setTarget(null);
-      }
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [target, busy]);
-  async function choose(profile: TvViewer | 'household', credential = '') {
+  async function choose(profile: TvViewer | null, credential = '') {
     if (busy) return;
-    if ((profile === 'household' || profile.needsSecret) && !credential) { setTarget(profile); setSecret(''); setMessage(''); return; }
+    // The family overview has no PIN and opens the shared pages immediately.
+    if (profile?.needsSecret && !credential) { setTarget(profile); setSecret(''); setMessage(''); return; }
     setBusy(true); setMessage('');
     try {
-      await api.post('/api/tv/profile', { profileId: profile === 'household' ? null : profile.id, ...(credential ? { secret: credential } : {}) });
-      clearCaches(); await refresh(); onSelected();
+      await api.post('/api/tv/profile', { profileId: profile?.id ?? null, ...(credential ? { secret: credential } : {}) });
+      clearCaches(); await refresh(); onSelected(profile === null);
     } catch (failure) { setMessage((failure as Error).message); }
     finally { setBusy(false); }
   }
@@ -89,10 +63,10 @@ export function TvProfilePicker({ onSelected, onCancel }: { onSelected: () => vo
       {data?.profiles.map((profile) => <button key={profile.id} className="tv-viewer" disabled={busy} onClick={() => void choose(profile)}
         data-focusable data-focus-key={`viewer-${profile.id}`} data-focus-default={profile.id === (preferred??data.selectedId) || undefined}>
         <Avatar name={profile.displayName} avatar={profile.avatar} color={profile.color} size="xl" />
-        <strong>{profile.displayName}</strong><span>{profile.needsSecret ? 'Adult · PIN or password' : 'My day'}</span>
+        <strong>{profile.displayName}</strong><span>{profile.needsSecret ? 'PIN or password' : 'My day'}</span>
       </button>)}
-      <button className="tv-viewer tv-viewer--household" onClick={() => void choose('household')} disabled={busy || !data} data-focusable data-focus-key="viewer-household">
-        <Icon name="home" size={68} /><strong>Family display</strong><span>Adult sign-in</span>
+      <button className="tv-viewer tv-viewer--household" onClick={() => void choose(null)} disabled={busy || !ready} data-focusable data-focus-key="viewer-household">
+        <Icon name="home" size={68} /><strong>Family overview</strong><span>No PIN · everyone’s day</span>
       </button>
     </div>
     {error ? <div role="alert"><p>{error.message}</p><button className="btn" onClick={() => void reload()} data-focusable>Try again</button></div> : null}
@@ -102,17 +76,18 @@ export function TvProfilePicker({ onSelected, onCancel }: { onSelected: () => vo
       {hasNativeTvConnectionSettings() ? <button className="btn" onClick={openNativeTvConnectionSettings} data-focusable>Connection settings</button> : null}
       {isTvModeLocked() ? <button className="btn" onClick={requestExitTvApp} data-focusable aria-label="Exit and close the TV app"><Icon name="logout" size={20} /> Exit app</button> : null}
     </footer>
-    <Modal open={target !== null} title={target === 'household' ? `Family display · ${data?.householdApprover??'Approving parent'}` : `Sign in · ${target?.displayName ?? ''}`} onClose={() => { if (!busy) setTarget(null); }}>
+    <Modal open={target !== null} title={`Sign in · ${target?.displayName ?? ''}`} onClose={() => { if (!busy) setTarget(null); }}>
       <form className="stack gap-12" onSubmit={(event) => { event.preventDefault(); if (target) void choose(target, secret); }}>
         <p className="field__label" style={{ margin: 0 }}>PIN or password</p>
         <div className="tv-viewer-pin__display" role="status" aria-live="polite" aria-label={secret ? `${secret.length} characters entered` : 'No PIN entered yet'}>
           {secret
             ? Array.from({ length: secret.length }, (_, index) => <span key={index} className="tv-viewer-pin__dot" aria-hidden="true" />)
-            : <span className="tv-viewer-pin__empty">Enter your PIN with the remote’s number keys, or use the keypad below.</span>}
+            : <span className="tv-viewer-pin__empty">Choose a number with the arrow keys, then press OK. The digits stay hidden.</span>}
         </div>
         {showKeyboard ? <label className="field"><span className="field__label">Type your PIN or password</span><input className="input" type="password" autoComplete="off" maxLength={200} autoFocus value={secret} onChange={(event) => setSecret(event.target.value)} /></label> : null}
         <div className="tv-viewer-pin" role="group" aria-label="PIN keypad">
           {['1','2','3','4','5','6','7','8','9','Clear','0','⌫'].map((digit) => <button key={digit} className="btn" type="button" data-focusable disabled={busy}
+            data-focus-default={digit === '1' ? true : undefined}
             aria-label={digit === '⌫' ? 'Delete last digit' : digit} onClick={() => setSecret((old) => digit === 'Clear' ? '' : digit === '⌫' ? old.slice(0,-1) : (old + digit).slice(0,200))}>{digit}</button>)}
         </div>
         <button className="btn" type="button" data-focusable onClick={() => setShowKeyboard((value) => !value)}>{showKeyboard ? 'Hide the on-screen keyboard' : 'Use the TV keyboard for a password'}</button>

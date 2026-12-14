@@ -23,12 +23,12 @@ permission rules, lifecycle guarantees and verification.
 | --- | --- |
 | Household, auth | SQLite household row, password/PIN login, sessions table, same-origin checks on mutations, `assertSameOrigin` on every write route |
 | Roles | `admin`, `parent`, `child`, `guest` in `shared/types.ts`; a permission table in `shared/permissions.ts` with per-role defaults and explicit per-profile grants. Server-side `requirePermission` guards every route; UI hiding is never the control |
-| Devices | Phone QR approval plus pairing codes (`server/routes/pairing.ts`, `device-connect.ts`), revocable device grants, TV profiles with adult PIN views |
+| Devices | Phone QR approval plus pairing codes (`server/routes/pairing.ts`, `device-connect.ts`), revocable device grants, TV profiles, optional child PINs and the no-PIN read-only Family overview |
 | Live sync | Server-Sent Events at `/api/sync/stream`; scope names (`chores`, `bills`, `settings`, …) drive `useResource` refreshes |
 | Notifications | `notifications` table, `server/services/notifications.ts` generates chore/bill/event reminders (quiet hours respected), `GET /api/notifications`, read/read-all, an `admin/test-notification` endpoint. 0.8.0 adds real device delivery (see below) |
 | Calendars | Google and Microsoft OAuth connections, subscribed ICS feeds, guest invitations for one event, all-day support, per-profile visibility |
 | Routine modules | Chores and rewards, groceries, cookbook and meal planner, bills with a finance unlock, trips |
-| Weather | Open-Meteo `current` + 3-day `daily`, 15-minute SQLite cache, local solar phase, 16 local countryside images, and (0.8.0) ten WMO conditions, wind/precipitation/daylight, an icon badge and an animated sky from the supplied weather pack |
+| Weather | Automatic NWS (US) / MET Norway (worldwide), provider-specific shared SQLite cache with random refresh, NWS-to-MET fallback, optional Open-Meteo commercial key, local solar phase, 16 local countryside images, ten WMO conditions, wind/precipitation/daylight, an icon badge and an animated sky from the supplied weather pack |
 | Display | Canvas renderer for 16 seasonal scenes, kiosk panels and rotation, display protection, TV read-only mode and Exit confirmation |
 | Offline | Device-scoped change queue with safe replay, cached resources, service worker shell (no background push handler) |
 | Ops | One-command backup/restore/export, diagnostics, installers for Linux, Windows and macOS, Raspberry Pi archive and card image, Android and Google TV apps, Tizen widget, Roku sideload package and FCC OS images |

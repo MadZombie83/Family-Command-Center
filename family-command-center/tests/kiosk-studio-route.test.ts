@@ -196,7 +196,7 @@ test('a signed-in TV profile sees only their own chores and calendar', async (t)
   run('DELETE FROM event_participants WHERE event_id = ?', sharedEventId);
 
   const tv = await login(server, body.bootstrap.me.id, '1234', 'tv');
-  assert.equal((await tv.client.post('/api/tv/profile', { profileId: emma.id }, { origin: server.base })).status, 200);
+  assert.equal((await tv.client.post('/api/tv/profile', { profileId: emma.id, secret: '2468' }, { origin: server.base })).status, 200);
   const feed = await tv.client.json<any>(await tv.client.get('/api/kiosk/studio'));
   assert.deepEqual(feed.dashboard.choresByProfile.map((group: any) => group.profileId), [emma.id]);
   assert.equal(feed.dashboard.choresDueToday, 1, 'the count is the viewer own work');

@@ -69,9 +69,12 @@ export function DisplayVisuals(){
   const skyCondition=sky?.condition??null,skyPhase=sky?.phase??null,skyWind=sky?.windSpeed??null;
 
   // One renderer and one animation loop while the dashboard owns the ambient
-  // layer. A local scene that claims ownership stops this loop entirely.
+  // layer. A local scene that claims ownership stops this loop entirely. Wait
+  // for the app to become ready: on a fresh page load this component mounts
+  // while the bootstrap is still loading and renders no canvas, so an effect
+  // that only watched `yielded` would never bind the canvas that appears later.
   useEffect(()=>{
-    if(yielded)return;
+    if(status!=='ready'||yielded)return;
     const canvas=canvasRef.current;if(!canvas)return;
     const renderer=createRenderer(canvas);rendererRef.current=renderer;prefetchCartoon();prefetchParticles();prefetchWeatherArt();
     let frame=0,last=performance.now();
@@ -83,7 +86,7 @@ export function DisplayVisuals(){
     };
     frame=requestAnimationFrame(tick);
     return()=>{cancelAnimationFrame(frame);renderer.dispose();rendererRef.current=null;};
-  },[yielded]);
+  },[status,yielded,host]);
 
   useEffect(()=>{
     const show=ambientWeatherState(
@@ -97,7 +100,7 @@ export function DisplayVisuals(){
       },
     );
     rendererRef.current?.setWeather(show);
-  },[paused,weatherPreview,hazard,skyCondition,skyPhase,skyWind,weatherConfig.weatherIntensity,weatherConfig.effects]);
+  },[host,paused,weatherPreview,hazard,skyCondition,skyPhase,skyWind,weatherConfig.weatherIntensity,weatherConfig.effects]);
   useEffect(()=>{
     const run=(event:Event)=>{const detail=(event as CustomEvent<WeatherState>).detail;if(!detail)return;
       // Previews run for twelve seconds on this device only; they never change
@@ -119,7 +122,7 @@ export function DisplayVisuals(){
     let index=0;const tick=()=>show(choices[index++%choices.length] as Effect);
     tick();const timer=window.setInterval(tick,effectConfig.frequencySeconds*1000);
     return()=>window.clearInterval(timer);
-  },[scenesPaused,idle,effectConfig.enabled,effectConfig.frequencySeconds,effectConfig.durationSeconds,effectConfig.speed,effectConfig.size,effectConfig.opacity,effectConfig.effects.join(','),effectKey]);
+  },[host,scenesPaused,idle,effectConfig.enabled,effectConfig.frequencySeconds,effectConfig.durationSeconds,effectConfig.speed,effectConfig.size,effectConfig.opacity,effectConfig.effects.join(','),effectKey]);
   useEffect(()=>{const preview=(event:Event)=>{if(scenesPaused)return;
     // Previews run a short cycle so the sample reaches the screen in about a
     // second instead of waiting out the household's full display duration.
@@ -133,7 +136,7 @@ export function DisplayVisuals(){
   // household is running.
   if(status!=='ready')return null;
   return createPortal(<>{status==='ready'&&!yielded&&appearance?.background.kind==='weather'&&weather.data?.enabled?<aside className="weather-credit" data-sleeping={sleeping}>
-    Weather data: <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" tabIndex={-1} data-focus-skip>Open-Meteo</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer" tabIndex={-1} data-focus-skip>CC BY 4.0</a>
+    Weather data: <a href={weather.data.attributionUrl} target="_blank" rel="noreferrer" tabIndex={-1} data-focus-skip>{weather.data.providerLabel}</a> · <a href={weather.data.attributionLicenseUrl} target="_blank" rel="noreferrer" tabIndex={-1} data-focus-skip>{weather.data.attributionLicense}</a>
   </aside>:null}<div className="display-effects" aria-hidden="true" data-paused={scenesPaused} data-sleeping={sleeping} data-yielded={yielded} data-idle={idle} data-emergency={hazard??undefined}>
     <canvas ref={canvasRef} className="display-effects__canvas" />
   </div></>,host);

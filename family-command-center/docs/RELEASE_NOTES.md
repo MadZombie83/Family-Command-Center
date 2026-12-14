@@ -1,3 +1,41 @@
+# Unreleased
+
+- **Free weather without a mandatory Open-Meteo dependency.** Weather now selects
+  the US National Weather Service in the US and MET Norway elsewhere, with an
+  NWS-to-MET fallback. The shared server cache follows each provider's minimum
+  lifetime, refreshes with a random delay, and marks stale or backup readings.
+  Provider terms, the collective MET request limit, attribution and the optional
+  Open-Meteo commercial key are in [`WEATHER_PROVIDERS.md`](WEATHER_PROVIDERS.md).
+
+- **Amazon Fire tablets and Fire TV.** Two explicit build targets now produce
+  Amazon Appstore APKs: the existing tablet app and a Leanback TV app that works
+  on Fire OS 5 and later. Store builds accept an owner's release key instead of
+  the debug key. The Tablet and TV manifests, store icon assets, signing and
+  reviewer-access checklist are in [`FIRE_OS.md`](FIRE_OS.md).
+
+- **The remote can run the wall display.** A TV set to **Interactive remote** or
+  **Interactive touch** can tick its own chores and check groceries from Kiosk
+  Studio, with the same permissions as the signed-in profile. A parent who can
+  approve chores can also approve a waiting chore. Display-only screens keep the
+  existing lock, and every other write still needs a phone or computer.
+- **The mode belongs to the paired screen.** The interaction mode and PIN method
+  are stored on the TV session at pairing or sign-in. A later request header
+  cannot move an existing session to another screen's mode. TV sessions from
+  before this release are signed out once on upgrade, so pair or sign in again;
+  a new session with no stored screen key stays display-only. The QR connection
+  page also sends the screen key when it redeems the session. A TV cannot change
+  its own mode or PIN method, and a TV with nobody signed in gets no action
+  permissions.
+- **PIN entry is private and physical.** Samsung number keys are registered with
+  TVInputDevice, the on-screen keypad can be hidden, and physical digits never
+  move or highlight a keypad key, show the digit, or make a digit-specific
+  sound. Duplicate native/browser key events are swallowed; only masked dots
+  appear. Each TV can choose physical keys, the on-screen keypad, or both.
+- **Each screen chooses its mode.** Administrators set display-only, remote or
+  touch interaction and the PIN method per TV in Settings → Family Frame → TV
+  screens. Kiosk Back now closes an open dialog first, and action focus is
+  restored after a refresh.
+
 # 0.9.8
 
 Built December 11, 2026. The Cookbook page on the wall fills the screen.

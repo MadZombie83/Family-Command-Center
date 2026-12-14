@@ -43,6 +43,10 @@ lsinitramfs "/boot/initrd.img-$(uname -r)" | grep -q '^usr/sbin/plymouthd$' \
 systemd-sysusers
 systemd-tmpfiles --create
 systemctl enable NetworkManager avahi-daemon nftables
+# polkitd authorizes the fcc-server account to run systemctl poweroff. Its unit
+# is normally D-Bus activated, but enable it when the package provides an alias
+# so a rule can never sit behind a daemon that nothing starts.
+systemctl enable polkit 2>/dev/null || true
 systemctl disable systemd-networkd 2>/dev/null || true
 # Never ship a passwordless Debian live account, sudo grant, or installed SSH.
 rm -f /etc/sudoers.d/live /etc/sudoers.d/live-config /etc/systemd/system/fcc-os-build.service

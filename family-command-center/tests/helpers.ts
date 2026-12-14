@@ -15,7 +15,7 @@ export interface TestServer {
 
 export interface Client {
   cookie: string;
-  get: (url: string) => Promise<Response>;
+  get: (url: string, headers?: Record<string, string>) => Promise<Response>;
   post: (url: string, body?: unknown, headers?: Record<string, string>) => Promise<Response>;
   patch: (url: string, body?: unknown) => Promise<Response>;
   put: (url: string, body?: unknown) => Promise<Response>;
@@ -23,7 +23,12 @@ export interface Client {
   json: <T = any>(res: Response) => Promise<T>;
 }
 
-export async function startServer(options: { dir?: string; dbFile?: string; config?: Partial<AppConfig> } = {}): Promise<TestServer> {
+export async function startServer(options: {
+  dir?: string;
+  dbFile?: string;
+  config?: Partial<AppConfig>;
+  onRoute?: (route: { method: string | string[]; url: string }) => void;
+} = {}): Promise<TestServer> {
   const dir = options.dir ?? mkdtempSync(path.join(tmpdir(), 'fcc-test-'));
   const previousDataDir = process.env.FCC_DATA_DIR;
   process.env.FCC_DATA_DIR = dir;
@@ -44,7 +49,7 @@ export async function startServer(options: { dir?: string; dbFile?: string; conf
     logLevel: 'error' as const,
     ...options.config,
   };
-  const app = await buildApp({ config, databasePath: config.databasePath, serveStatic: false, logger: false });
+  const app = await buildApp({ config, databasePath: config.databasePath, serveStatic: false, logger: false, onRoute: options.onRoute });
   await app.listen({ host: '127.0.0.1', port: 0 });
   const address = app.server.address();
   if (!address || typeof address === 'string') throw new Error('Server did not bind');
@@ -91,7 +96,7 @@ export function client(server: TestServer, cookie = ''): Client {
     get cookie() {
       return cookie;
     },
-    get: (url) => request(url),
+    get: (url, headers) => request(url, { headers }),
     post: (url, body, headers) =>
       request(url, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body), headers }),
     patch: (url, body) => request(url, { method: 'PATCH', body: JSON.stringify(body ?? {}) }),
@@ -123,9 +128,15 @@ export async function setupHousehold(server: TestServer, options: { sample?: boo
   return { cookie, admin: client(server, cookie), body };
 }
 
-export async function login(server: TestServer, profileId: string, secret: string, device = 'web') {
+export async function login(
+  server: TestServer,
+  profileId: string,
+  secret: string,
+  device = 'web',
+  headers?: Record<string, string>,
+) {
   const anon = client(server);
-  const res = await anon.post('/api/auth/login', { profileId, secret, device });
+  const res = await anon.post('/api/auth/login', { profileId, secret, device }, headers);
   if (res.status !== 200) throw new Error(`login failed: ${res.status} ${await res.text()}`);
   return { cookie: cookieFrom(res), client: client(server, cookieFrom(res)), body: (await res.json()) as any };
 }

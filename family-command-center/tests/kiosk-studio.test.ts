@@ -20,7 +20,6 @@ import {
   nextPageId,
   nominalRotationSeconds,
   normalizeKioskStudio,
-  overviewFromPanels,
   pageAccessAllowed,
   personalPage,
   presetPage,
@@ -39,26 +38,27 @@ test('the default studio is the kiosk', () => {
   assert.equal(kioskStudioSchema.safeParse(studio).success, true);
 });
 
-test('overview migration retains the configured panels and adds no bills', () => {
-  const two = overviewFromPanels(['calendar', 'chores']);
-  assert.equal(two.layout, 'two-columns');
-  assert.deepEqual(two.modules, ['appointments', 'chores']);
-
-  const all = overviewFromPanels(['calendar', 'chores', 'groceries', 'trips']);
-  assert.equal(all.layout, 'four-panels');
-  assert.deepEqual(all.modules, ['appointments', 'chores', 'groceries', 'trips']);
-
-  const one = overviewFromPanels(['groceries']);
-  assert.equal(one.layout, 'full');
-  assert.deepEqual(one.modules, ['groceries']);
-});
-
-test('the default Home page shows the calendar and chores', () => {
+test('the default Home page is the family overview with chores and the calendar', () => {
   const home = defaultKioskStudio().pages.find((page) => page.id === 'overview');
   assert.ok(home);
+  assert.equal(home.name, 'Family overview');
   assert.equal(home.layout, 'two-columns');
-  assert.deepEqual(home.modules, ['appointments', 'chores']);
+  assert.deepEqual(home.modules, ['chores', 'calendar']);
   assert.equal(kioskStudioSchema.safeParse(defaultKioskStudio()).success, true);
+});
+
+test('an untouched legacy household overview moves to the family overview', () => {
+  const studio = normalizeKioskStudio({
+    homePageId: 'overview',
+    pages: [{
+      id: 'overview', name: 'Household overview', preset: 'overview', enabled: true,
+      layout: 'two-columns', modules: ['appointments', 'chores'],
+    }],
+  });
+  const home = studio.pages.find((page) => page.id === 'overview');
+  assert.ok(home);
+  assert.equal(home.name, 'Family overview');
+  assert.deepEqual(home.modules, ['chores', 'calendar']);
 });
 
 test('named displays keep independent pages and fall back to the household profile', () => {

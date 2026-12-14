@@ -6,8 +6,8 @@ Source handoff, November 22, 2026. Package builds are left to the owner.
 
 Approve the TV using the existing phone QR flow. The TV opens **Who’s here?**
 on launch. Choose a child/guest avatar to open that person's day. Adult profiles
-require their PIN or password. **Family display** uses the credentials of the
-parent who approved the device and retains the existing household dashboard.
+and children with a PIN/password require it. **Family overview** opens without a
+PIN, is read-only, and retains the shared household dashboard.
 
 A signed-in person gets the Kiosk Studio display, not a fixed screen: the same
 pages, rotation and layouts as the household kiosk, with the person's own
@@ -53,18 +53,20 @@ a viewer again. An adult's previous view cannot be restored with Back.
 Weather starts disabled. In Settings → Branding & Appearance, search for a city
 or ZIP/postal code, choose the matching place, select temperature units, enable
 weather and save. A street address is unnecessary and not supported. Search is
-explicit (no requests while typing), uses Open-Meteo's GeoNames location data,
-and sends only the search text to its geocoding service. Only coordinates are
-saved in household weather settings; the typed text and result labels are not
-stored in the database. Search results are cached in server memory for a day,
-with at most one new provider search per second. Manual coordinates remain
-available under Advanced. Search does not change the household timezone.
-See [location search documentation](https://open-meteo.com/en/docs/geocoding-api).
-For ongoing weather updates, only coordinates, timezone and weather parameters are sent to
-[Open-Meteo](https://open-meteo.com/en/docs). No names, profiles, household events,
-sessions or credentials are sent. The current adapter uses its non-commercial
-public endpoint; [provider terms](https://open-meteo.com/en/terms) apply. A future
-commercial distribution needs the appropriate provider arrangement.
+explicit (no requests while typing), uses OpenStreetMap Nominatim, and sends only
+the search text. Only coordinates are saved in household weather settings; the
+typed text and result labels are not stored in the database. Search results are
+cached in server memory for a day, with at most one new provider search per
+second. Manual coordinates remain available under Advanced. Search does not
+change the household timezone. See [Nominatim](https://nominatim.org/release-docs/latest/api/Search/)
+and [OpenStreetMap attribution](https://www.openstreetmap.org/copyright).
+
+Automatic weather uses the US National Weather Service in the US and MET Norway
+elsewhere. A US reading falls back to MET Norway when NWS is unavailable. No
+account, key or subscription is needed. Only coordinates, units, timezone and
+weather parameters leave the server. No names, profiles, household events,
+sessions or credentials are sent. See
+[provider terms and cache rules](WEATHER_PROVIDERS.md).
 
 Selecting **Countryside weather & time** in Appearance opts into the supplied
 landscape pack. Enabling weather alone does not replace an existing photo.
@@ -74,11 +76,14 @@ clear. The local solar calculation uses coordinates and household timezone,
 including DST and polar day/night. Dawn and dusk span 45 minutes either side of
 the computed sunrise/sunset. Without coordinates, a local clock fallback is used.
 
-Provider requests are deduplicated and cached in SQLite for 15 minutes. A failed
-refresh retains the last available condition for up to 24 hours, then uses the
-clear fallback. Solar phase is recalculated independently. A new image loads
-before replacing the current one; a failed preload leaves the current image.
-All sixteen images are packaged locally and precached by the service worker.
+Provider requests are deduplicated and cached in SQLite for every screen on the
+server. NWS caches for at least 30 minutes; MET Norway caches for 30 minutes in
+the Nordic region and 3 hours elsewhere; the later provider `Expires` time wins.
+Refreshes are delayed by a random pause. A failed refresh retains the last
+available condition for up to 24 hours, then uses the clear fallback. Solar phase
+is recalculated independently. A new image loads before replacing the current
+one; a failed preload leaves the current image. All sixteen images are packaged
+locally and precached by the service worker.
 
 The shared viewport background renderer is reused. Cover, Contain, Stretch,
 position, tint, blur and panel opacity keep their existing meanings. Switching
@@ -86,16 +91,16 @@ weather/time does not reset those adjustments. Blur is prepared as a bitmap,
 not continuously filtered on the television. The previous scrolling/background
 architecture fix remains intact.
 
-Data credit links accompany displayed weather. FCC groups weather codes and
-rounds display temperatures. Data attribution/license: [Open-Meteo](https://open-meteo.com/en/licence),
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Local solar formulas
-follow the NOAA fractional-year approach; [calculation context](https://gml.noaa.gov/grad/solcalc/calcdetails.html).
+Data credit links accompany displayed weather: NWS/public domain or MET
+Norway/CC BY 4.0. FCC groups weather codes and rounds display temperatures. Local
+solar formulas follow the NOAA fractional-year approach;
+[calculation context](https://gml.noaa.gov/grad/solcalc/calcdetails.html).
 These approximations select decorative scenes, not astronomical appointments.
 
 ## Living weather (0.8.0)
 
 Weather is no longer only a background photograph. Ten conditions are mapped
-from the WMO codes Open-Meteo returns — clear, partly cloudy, cloudy, fog,
+from the WMO codes the provider returns — clear, partly cloudy, cloudy, fog,
 drizzle, rain, thunderstorms, hail, snow and sleet — and both the badge and the
 sky follow the live reading.
 
@@ -253,7 +258,14 @@ Verified November 22: typecheck and all 98 source tests passed, with no skips.
 Run the additional source-only Chrome regression with
 `node --import tsx tests/browser/tizen-display.mjs` (requires local Google
 Chrome). It starts isolated development servers without building packages.
-Remote selection/scrolling, adult PIN checks, profile isolation, disclosure OK
+
+Run the focused TV weather fallback check with
+`npm run test:browser:tv-weather` (also requires local Google Chrome). It makes
+NWS fail, serves a MET Norway fallback, and checks the real Family overview
+Kiosk Weather page for linked MET Norway and CC BY 4.0 attribution and the
+“Backup provider” label.
+Remote selection/scrolling, protected-profile PIN/password checks, no-PIN
+Family overview, profile isolation, disclosure OK
 activation, safe Back, weather changes, all sixteen cached images, effect limits,
 city/ZIP selection and saving, and reduced-motion/low-power handling passed. Picker, personal day, weather and
 settings screenshots were visually reviewed.

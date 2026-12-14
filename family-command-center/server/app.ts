@@ -12,6 +12,8 @@ import { ensureDirs } from './config.js';
 import { buildDashboard } from './services/dashboard.js';
 import { listProfiles } from './services/profiles.js';
 import { assertSameOrigin, isSecureRequest, optionalAuth, requireAuth } from './auth/guards.js';
+import { isTvInteractiveAction } from './auth/tv-interaction.js';
+import { FAMILY_READ_ONLY_MESSAGE, familyRouteAccess } from './auth/tv-family-policy.js';
 import { getSettings } from './services/household.js';
 import { closeAll } from './realtime/hub.js';
 import { generateNotifications } from './services/notifications.js';
@@ -55,6 +57,8 @@ export interface BuildOptions {
   databasePath?: string;
   serveStatic?: boolean;
   logger?: boolean;
+  /** Test hook: observes every route as Fastify registers it. */
+  onRoute?: (route: { method: string | string[]; url: string }) => void;
 }
 
 const PUBLIC_CAPABILITIES = new Set([
@@ -162,6 +166,7 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
     logController: new LogController({ disableRequestLogging: true }),
     bodyLimit: 4 * 1024 * 1024,
   });
+  if (options.onRoute) app.addHook('onRoute', (route) => options.onRoute?.(route));
 
   // Browsers, TVs and simple API clients often POST/DELETE with a JSON content
   // type and no body. Treat that as an empty object instead of a 400.
@@ -191,6 +196,16 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
     if (boundary.kind === 'invalid') {
       const status = path === '/api/shared-https-probe' ? 404 : 421;
       return reply.code(status).send({ error: 'unavailable', message: 'This address is unavailable.' });
+    }
+
+    // Check the family policy in the first shared request hook, before any
+    // route-level hook or body parsing. The auth guard repeats this check for
+    // routes reached outside the normal request path.
+    if (MUTATING.has(request.method) && request.url.startsWith('/api/')) {
+      const family = optionalAuth(request);
+      if (family?.tvFamilyMode && familyRouteAccess(request.method, request.url) === 'denied') {
+        throw ApiError.forbidden(FAMILY_READ_ONLY_MESSAGE);
+      }
     }
 
     if (MUTATING.has(request.method) && !request.url.startsWith('/api/reelcipe/')) {
@@ -248,10 +263,18 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
   app.addHook('preHandler', async (request, reply) => {
     if (!MUTATING.has(request.method) || !request.url.startsWith('/api/')) return;
     const path = request.url.split('?')[0];
-    if (TV_SESSION_ACTIONS.has(path)) return;
     const ctx = optionalAuth(request);
+    if (TV_SESSION_ACTIONS.has(path)) return;
     if (ctx?.device === 'tv' && (getSettings().tvReadOnly || ctx.tvViewerMode)) {
-      throw new ApiError(403, 'tv_read_only', 'TV mode is view-only. Make changes from a phone or computer.');
+      const interactiveAction = ctx.tvViewerMode && ctx.tvInteractionMode !== 'display'
+        && isTvInteractiveAction(request.method, request.url);
+      // A signed-in person may tick their own chore on any TV. The chore route
+      // checks ownership; the family overview has no viewer and stays blocked.
+      const ownChoreAction = ctx.tvViewerMode && request.method === 'POST'
+        && /^\/api\/assignments\/[^/]+\/status$/.test(path);
+      if (!interactiveAction && !ownChoreAction) {
+        throw new ApiError(403, 'tv_read_only', 'TV mode is view-only. Make changes from a phone or computer.');
+      }
     }
 
     const key = request.headers['idempotency-key'];

@@ -12,6 +12,7 @@ import { createServer as createViteServer } from 'vite';
 import { buildApp } from '../../server/app.ts';
 
 const root = process.cwd();
+process.env.FCC_OPEN_METEO_ALLOW_FREE='1';
 process.env.npm_package_version=JSON.parse(readFileSync(path.join(root,'package.json'),'utf8')).version;
 const dir = mkdtempSync(path.join(root, '.temp/verification/browser-'));
 const listener = createServer();
@@ -38,9 +39,9 @@ let weatherCode=61,weatherCalls=0;
 const realFetch=globalThis.fetch;
 globalThis.fetch=async(input,options)=>{
   const url=new URL(typeof input==='string'?input:input instanceof URL?input.href:input.url);
-  if(url.hostname==='geocoding-api.open-meteo.com'){
-    assert.equal(url.searchParams.get('name'),'Springfield, VA');
-    return new Response(JSON.stringify({results:[{id:1,name:'Springfield',admin1:'Virginia',country:'United States',latitude:38.789,longitude:-77.187}]}));
+  if(url.hostname==='nominatim.openstreetmap.org'){
+    assert.equal(url.searchParams.get('q'),'Springfield, VA');
+    return new Response(JSON.stringify([{place_id:1,display_name:'Springfield, Virginia, United States',lat:'38.789',lon:'-77.187'}]));
   }
   if(url.hostname==='api.open-meteo.com'){
     weatherCalls++;assert.ok(!url.search.includes('Household'));return new Response(JSON.stringify({current:{temperature_2m:72,weather_code:weatherCode},daily:{time:['2026-11-22'],temperature_2m_min:[60],temperature_2m_max:[80],weather_code:[weatherCode]}}));

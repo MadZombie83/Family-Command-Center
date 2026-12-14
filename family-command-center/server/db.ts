@@ -1191,6 +1191,43 @@ const MIGRATIONS: { version: number; name: string; sql: string }[] = [
     name: 'shared rate limits',
     sql: 'ALTER TABLE pair_attempts RENAME TO rate_limits;',
   },
+  {
+    // 0.9.9: a television can be a passive display, a remote-controlled
+    // dashboard or a touchscreen. Its PIN entry can use the physical number
+    // keys, the on-screen keypad, or both. Existing screens stay passive and
+    // keep both PIN methods until an administrator chooses.
+    version: 26,
+    name: 'TV interaction and PIN preferences',
+    sql: `
+      ALTER TABLE frame_tv_settings ADD COLUMN interaction_mode TEXT NOT NULL DEFAULT 'display';
+      ALTER TABLE frame_tv_settings ADD COLUMN pin_input TEXT NOT NULL DEFAULT 'hybrid';
+    `,
+  },
+  {
+    // 0.9.9: a TV session is bound to the screen that paired it. The mode is
+    // read from this session, never from a header another client can spoof.
+    // A TV session from before this release has no key, so sign it out once
+    // and let the TV pair or sign in again. A later header cannot claim it.
+    version: 27,
+    name: 'bind TV sessions to their screen',
+    sql: `
+      ALTER TABLE sessions ADD COLUMN device_key TEXT;
+      DELETE FROM sessions WHERE device = 'tv';
+    `,
+  },
+  {
+    // 0.9.9: weather moved from one Open-Meteo request to NWS/MET Norway with
+    // provider-specific cache lifetimes and randomized refresh. Old rows stay
+    // readable but are ignored because their key has no provider dimension.
+    version: 28,
+    name: 'provider-aware weather cache',
+    sql: `
+      ALTER TABLE display_weather_cache ADD COLUMN provider TEXT NOT NULL DEFAULT '';
+      ALTER TABLE display_weather_cache ADD COLUMN refresh_at INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE display_weather_cache ADD COLUMN expires_at INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE display_weather_cache ADD COLUMN last_modified TEXT;
+    `,
+  },
 ];
 
 /** Add decorations introduced after a household saved its effect list. */

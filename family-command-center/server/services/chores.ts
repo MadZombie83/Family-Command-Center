@@ -316,8 +316,10 @@ export function reassignAssignment(id: string, profileId: string): void {
 
 export function awaitingApproval(): ChoreAssignment[] {
   return all<AssignmentRow>(
-    `SELECT a.* FROM chore_assignments a WHERE a.status = 'awaiting_approval' ORDER BY a.completed_at`,
-  ).map(toAssignment);
+    `SELECT a.*, c.title AS chore_title
+       FROM chore_assignments a JOIN chores c ON c.id = a.chore_id
+      WHERE a.status = 'awaiting_approval' ORDER BY a.completed_at`,
+  ).map((row) => ({ ...toAssignment(row), choreTitle: row.chore_title ?? '' }));
 }
 
 /** Consecutive days (ending today or yesterday) with at least one approved chore. */

@@ -15,7 +15,7 @@ rotate() {
   [ "$(stat -c %s "$1" 2>/dev/null || echo 0)" -gt 4194304 ] || return 0
   mv -f "$1" "$1.1" 2>/dev/null || true
 }
-log "session start, uptime $(cut -d' ' -f1 /proc/uptime)s"
+log "session start, uptime $(cut -d' ' -f1 /proc/uptime)s, software rendering (WLR_RENDERER=${WLR_RENDERER:-unset})"
 # The virtual keyboard is an optional capability, not a reason to crash a kiosk.
 if command -v wvkbd-mobintl >/dev/null 2>&1; then
   rotate "$LOG_DIR/wvkbd.log"
@@ -43,9 +43,14 @@ while :; do
   attempt=$((attempt + 1))
   rotate "$LOG_DIR/chromium.log"
   log "chromium attempt $attempt start"
+  # Software rendering: the old graphics chip on the appliance drops the
+  # picture when Chromium composites on it. The page is mostly static, so the
+  # CPU copes and the display stays steady.
   /usr/bin/chromium --kiosk --no-first-run --no-default-browser-check \
   --disable-session-crashed-bubble --enable-features=UseOzonePlatform \
-  --ozone-platform=wayland --user-data-dir=/var/lib/fcc-os/kiosk/chromium \
+  --ozone-platform=wayland --disable-gpu --disable-gpu-compositing \
+  --disable-accelerated-2d-canvas \
+    --user-data-dir=/var/lib/fcc-os/kiosk/chromium \
     --disk-cache-dir="$XDG_CACHE_HOME/chromium" http://127.0.0.1:8125/ \
     >>"$LOG_DIR/chromium.log" 2>&1
   status=$?

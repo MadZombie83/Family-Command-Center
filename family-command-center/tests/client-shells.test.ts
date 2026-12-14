@@ -84,6 +84,10 @@ test('native Android origin parser accepts the reported HTTPS host, rejects cred
         for (String invalid : new String[]{"https://name:password@fcc.example.org", "https://fcc.example.org/household-invite#secret",
           "https://fcc.example.org?token=secret", "file:///etc/hosts", "https://fcc.example.org:99999", "https://fcc.example.org:0", "not an address"})
           if (ServerAddress.normalize(invalid) != null) throw new AssertionError(invalid);
+        for (String document : new String[]{"https://FCC.EXAMPLE.ORG:443/calendar?day=today#event", "https://fcc.example.org/tv-connect"})
+          if (!ServerAddress.isSameOrigin(document, "https://fcc.example.org")) throw new AssertionError("same-origin " + document);
+        for (String document : new String[]{"https://fcc.example.org.attacker.invalid/", "http://fcc.example.org/", "https://fcc.example.org:8123/", "https://fcc.example.org@attacker.invalid/", "https://attacker@fcc.example.org/", "file:///android_asset/other.html", "javascript:alert(1)", "not a URL"})
+          if (ServerAddress.isSameOrigin(document, "https://fcc.example.org")) throw new AssertionError("untrusted document " + document);
         String token = new String(new char[43]).replace('\\0', 'a');
         String invite = "https://fcc.example.org/household-invite#" + token;
         ConnectionLink link = ConnectionLink.parse(invite);

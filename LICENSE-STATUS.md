@@ -9,3 +9,7 @@ See [LICENSE.txt](LICENSE.txt) for the full terms. Third-party components retain
 their own licenses.
 
 See the application’s [third-party notices](family-command-center/THIRD_PARTY_NOTICES.md).
+
+See [artwork provenance](family-command-center/docs/ARTWORK_PROVENANCE.md) for
+external artwork rights still needing evidence before commercial distribution.
+FCC OS base packages retain separate license and corresponding-source duties.

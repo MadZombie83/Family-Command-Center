@@ -42,7 +42,7 @@ test('native Roku pairing uses the existing revocable TV grant and shared appear
   assert.equal((await call('/api/tv/display')).status,409);
   assert.equal((await call('/api/tv/profile',{profileId:body.bootstrap.me.id,secret:'wrong'})).status,401);
   assert.equal((await call('/api/tv/profiles')).status,200,'wrong adult PIN does not invalidate device approval');
-  assert.equal((await call('/api/tv/profile',{profileId:child.id})).status,200);
+  assert.equal((await call('/api/tv/profile',{profileId:child.id,secret:'5678'})).status,200);
   const look={theme:{id:'custom',auto:false,darkId:'slate',lightId:'warm',custom:{...THEMES[0].tokens,bg:'#112233',text:'#ffffff',accent:'#eedd88'}},background:{kind:'theme',value:'theme'},tint:0,tintMode:'dark',blur:0,panelOpacity:100,preset:'clear'};
   assert.equal((await admin.patch('/api/settings',{settings:{displayAppearance:look}})).status,200);
   const display=await call('/api/tv/display');assert.equal(display.status,200);assert.match(display.headers.get('cache-control')??'',/no-store/);

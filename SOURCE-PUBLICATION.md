@@ -23,3 +23,11 @@ companion entitlements are not copied to FCC.
 The source is supplied for development review. Existing test/validation documents
 are historical records, not a claim that this exact snapshot or every physical
 platform has passed a new acceptance run. See the platform-specific limits.
+
+## December 13, 2026 update
+
+Refreshed the sanitized application snapshot after reviewing current weather,
+Fire/TV, help, license-delivery and security changes. See
+[review results](family-command-center/docs/REVIEW_2026-12-13.md).
+Source version remains 0.9.8; no package rebuild or version bump was performed.
+The repository remains private and no release, tag or built package was created.

@@ -22,7 +22,7 @@ addresses remain available. Packaged files contain no household hostname.
 The TV opens `/tv-connect` directly so an unapproved TV receives phone-approval
 QR pairing even over public HTTPS. Approved devices open the existing FCC web TV
 interface: profile picker, then the Kiosk Studio display for the person who
-signed in, with that person's own chores and calendar. The family display keeps
+signed in, with that person's own chores and calendar. The Family overview keeps
 the household view. Weather and the server-published appearance apply to both. Google TV's user-agent
 marker and persisted shell flag keep TV mode locked through navigation/reloads.
 An expired/revoked managed TV returns to QR pairing instead of a phone login.
@@ -45,6 +45,9 @@ npm run google-tv:build
 adb install -r android/build-google-tv/family-command-center-google-tv.apk
 ```
 
+Amazon Fire TV uses the same TV shell with a Fire OS 5+ minimum and a separate
+output. See [`FIRE_OS.md`](FIRE_OS.md).
+
 `npm run package` also builds this APK when an Android SDK is found.
 
 This build flavor has its own output directory and uses the existing persistent
@@ -60,18 +63,37 @@ Roku is a native BrightScript/SceneGraph client in `roku/`, not a WebView port.
    gets FCC's default 8123 port; complete URLs use their explicit/default port.
 2. Scan the TV approval QR using a signed-in parent's FCC phone, compare its code
    and approve it. There is no parent password or invitation token baked in.
-3. Select a personal profile, or Family display. Adults/Family display require
-   the existing adult PIN/password check. A wrong secret does not erase the
-   device approval.
+3. Select a personal profile, or Family overview. Adults and children with a
+   PIN or password require it; the Family overview opens without a secret. A
+   wrong secret does not erase the device approval.
 4. Navigate the read-only list with Up/Down/OK; select a row for its details.
    Back returns to profiles. Options switches profile or changes the server.
 
 Personal display includes today's/overdue/upcoming chores, points, savings goal,
-reward catalog and relevant dates. Family display includes calendar, household
-chores and shopping. Data refreshes every 30 seconds; interrupted connections
-retain the last display with a retry notice. Session revocation removes approval
-and returns to pairing. Profile switching clears the old display before locking
-it on the server. No previous adult view is restored on app launch.
+reward catalog and relevant dates. Family overview includes calendar, household
+chores and shopping for the whole household. It has no edit or check-off action.
+Data refreshes every 30 seconds; interrupted connections retain the last display
+with a retry notice. Session revocation removes approval and returns to pairing.
+Profile switching clears the old display before locking it on the server. No
+previous adult view is restored on app launch.
+
+### Manual Roku acceptance: Family overview
+
+Run this on a paired Roku with a phone. The automated Roku test checks the API
+and the scene source, not the scene on the device.
+
+- [ ] Open **Options → Switch profile**. Confirm **Family overview** is listed.
+- [ ] Select **Family overview**. Confirm no PIN or password dialog opens.
+- [ ] Confirm the display shows the household name, calendar, chores for more
+  than one member, and the shopping list.
+- [ ] Confirm there are no edit or check-off controls. Section headings do
+  nothing; data rows open details only.
+- [ ] On the phone, turn **Settings → TV editing lock** off. Reopen the Family
+  overview; confirm it still has no edit controls.
+- [ ] Select a parent or a child with a PIN/password. Confirm the secret dialog
+  opens. Select a child without a secret; confirm it opens directly.
+- [ ] Press Back from the Family overview. Confirm the chooser opens. Relaunch the
+  app; confirm it starts at the chooser, not the previous adult display.
 
 Built-in/custom palette colors come from the same shared theme module as the
 web app. The native endpoint reuses existing permission-filtered household/day

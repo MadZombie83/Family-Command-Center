@@ -18,6 +18,7 @@
                      required_version="6.0" />
   <content src="index.html" />
   <feature name="http://tizen.org/feature/network.internet" />
+  <feature name="http://tizen.org/feature/tv.inputdevice" />
   <name>Family Command Center</name>
   <description>Shared household dashboard for the whole family.</description>
   <icon src="icon.png" />
@@ -26,6 +27,9 @@
   <tizen:profile name="tv-samsung" />
   <tizen:privilege name="http://tizen.org/privilege/internet" />
   <tizen:privilege name="http://tizen.org/privilege/application.launch" />
+  <!-- Number keys on a Samsung remote are not delivered to the page until the
+       TV app registers them with the TVInputDevice API. -->
+  <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice" />
 
   <!-- The household server runs on the home LAN over plain HTTP. -->
   <access origin="*" subdomains="true" />

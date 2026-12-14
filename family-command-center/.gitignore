@@ -29,4 +29,6 @@ coverage/
 # Local Android SDK and JDK used by the packaging scripts
 .tools/
 android/build-google-tv/
+android/build-fire-tablet/
+android/build-fire-tv/
 __pycache__/

@@ -1,0 +1,22 @@
+[Unit]
+Description=FCC OS boot log on household storage
+After=fcc-os-storage.service
+Wants=fcc-os-storage.service
+ConditionPathExists=/var/lib/fcc-os
+ConditionKernelCommandLine=!fcc.build=1
+
+[Service]
+Type=simple
+# The live journal lives in memory and is lost when the power goes off, so a
+# screen that drops or a browser that restarts leaves no evidence. Copy the
+# journal to the storage volume while the appliance runs; the file is capped
+# so a long session cannot fill the stick.
+ExecStartPre=/bin/sh -c 'f=/var/lib/fcc-os/log/boot.log; if [ -f "$f" ] && [ "$(stat -c %s "$f")" -gt 8388608 ]; then mv -f "$f" "$f.1"; fi; true'
+ExecStart=/bin/sh -c 'mkdir -p /var/lib/fcc-os/log && exec journalctl -f --no-tail -o short-iso'
+StandardOutput=append:/var/lib/fcc-os/log/boot.log
+StandardError=append:/var/lib/fcc-os/log/boot.log
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

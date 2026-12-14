@@ -181,6 +181,13 @@ test('the OS boot keeps the FCC artwork on screen with plymouth',async()=>{
   assert.equal(overlay.includes("'plymouth'"),true);
   const kiosk=await readFile(new URL('../systemd/fcc-os-kiosk.service',live),'utf8');
   assert.equal(kiosk.includes('plymouth-quit.service'),true);
+  // Old appliance graphics chips drop the picture when they composite, so the
+  // session and the browser draw in software.
+  assert.equal(kiosk.includes('WLR_RENDERER=pixman'),true);
+  assert.equal(kiosk.includes('WLR_NO_HARDWARE_CURSORS=1'),true);
+  const session=await readFile(new URL('../bin/browser-session.sh',live),'utf8');
+  assert.equal(session.includes('--disable-gpu'),true);
+  assert.equal(session.includes('--disable-gpu-compositing'),true);
   const harness=await readFile(new URL('boot-harness.mjs',import.meta.url),'utf8');
   assert.equal(harness.includes('MENU_MAX_DIFFERENCE'),true);
   assert.equal(harness.includes('menuLikeFrames'),true);

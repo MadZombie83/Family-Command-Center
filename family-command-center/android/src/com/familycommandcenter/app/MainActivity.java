@@ -93,6 +93,8 @@ public class MainActivity extends Activity {
         // The setup screen is a bundled asset; remote pages cannot read local files.
         settings.setAllowFileAccess(true);
         settings.setAllowContentAccess(false);
+        settings.setAllowFileAccessFromFileURLs(false);
+        settings.setAllowUniversalAccessFromFileURLs(false);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
         }
@@ -101,12 +103,19 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                Uri uri = request.getUrl();
-                String scheme = uri.getScheme();
-                if ("http".equals(scheme) || "https".equals(scheme)) return false;
-                // Only the bundled setup page may use file://; never hand a household
-                // session to another app.
-                return !(setupMode && "file".equals(scheme));
+                String url = request.getUrl().toString();
+                if (trustedPage(url)) return false;
+                // The native bridge belongs only to the bundled setup and this
+                // household. Open deliberate external links in a browser instead.
+                String scheme = request.getUrl().getScheme();
+                if (request.isForMainFrame() && request.hasGesture()
+                        && ("https".equals(scheme) || "http".equals(scheme))) {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, request.getUrl())); }
+                    catch (ActivityNotFoundException missing) {
+                        Toast.makeText(MainActivity.this, "No browser is available", Toast.LENGTH_SHORT).show();
+                    }
+                }
+                return true;
             }
 
             @Override
@@ -181,6 +190,11 @@ public class MainActivity extends Activity {
     private void showSetup() {
         setupMode = true;
         web.loadUrl("file:///android_asset/setup.html");
+    }
+
+    private boolean trustedPage(String url) {
+        return setupMode && "file:///android_asset/setup.html".equals(url)
+                || ServerAddress.isSameOrigin(url, prefs.getString(SERVER, ""));
     }
 
     private String safeLogUrl(String url) {

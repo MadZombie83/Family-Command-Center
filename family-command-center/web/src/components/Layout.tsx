@@ -189,7 +189,7 @@ export function Sidebar() {
         </span>
       </div>
       <div className="sidebar__foot">
-        <Icon name="shield" size={14} /> Self-hosted on your own network. Your household data never leaves the house.
+        <Icon name="shield" size={14} /> Your household database stays on your server. Optional connections share the data you authorize.
         <div className="sidebar__legal-links">
           <NavLink to="/help">Help</NavLink>
           <NavLink to="/about">About</NavLink>

@@ -11,6 +11,7 @@ import { ApiError } from '../lib/http.js';
 import { nowIso } from '../lib/time.js';
 import { qrPngDataUrl } from '../lib/qr-png.js';
 import { noteAttempt } from '../lib/rate-limit.js';
+import { tvDeviceKeyFromRequest } from '../auth/tv-interaction.js';
 
 const tokenSchema = z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/) }).strict();
 interface Connection {
@@ -98,7 +99,14 @@ export default async function deviceConnectRoutes(app: FastifyInstance, config: 
       }
       const profile = get<{ role: string; active: number }>('SELECT role, active FROM profiles WHERE id=?', row.profile_id);
       if (!profile?.active || !['admin', 'parent'].includes(profile.role)) throw ApiError.forbidden();
-      const sessionToken = createSession(row.profile_id, 'tv', 'tv', config.sessionDays, row.household_invite_id);
+      const sessionToken = createSession(
+        row.profile_id,
+        'tv',
+        'tv',
+        config.sessionDays,
+        row.household_invite_id,
+        tvDeviceKeyFromRequest(request),
+      );
       run("UPDATE device_connections SET status='redeemed' WHERE id=?", row.id);
       return sessionToken;
     });

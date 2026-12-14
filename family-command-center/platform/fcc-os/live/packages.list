@@ -9,6 +9,7 @@ network-manager
 avahi-daemon
 libnss-mdns
 dbus-user-session
+polkitd
 fonts-dejavu-core
 fonts-noto-color-emoji
 mesa-utils

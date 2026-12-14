@@ -37,6 +37,8 @@ export interface SessionRecord {
   household_invite_id: string | null;
   token_hash: string;
   device: string;
+  /** The screen a TV session belongs to; null on web sessions and before binding. */
+  device_key: string | null;
   kind: string;
   tv_viewer_id: string | null;
   tv_viewer_mode: string;
@@ -45,17 +47,25 @@ export interface SessionRecord {
   expires_at: string;
 }
 
-export function createSession(profileId: string, device: string, kind: string, days = 30, invitationId: string | null = null): string {
+export function createSession(
+  profileId: string,
+  device: string,
+  kind: string,
+  days = 30,
+  invitationId: string | null = null,
+  deviceKey: string | null = null,
+): string {
   const token = newToken();
   const now = new Date();
   const expires = new Date(now.getTime() + days * 86_400_000);
   run(
-    `INSERT INTO sessions (id, token_hash, profile_id, device, kind, created_at, last_seen_at, expires_at, household_invite_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO sessions (id, token_hash, profile_id, device, device_key, kind, created_at, last_seen_at, expires_at, household_invite_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     newId('ses'),
     tokenHash(token),
     profileId,
     device,
+    device === 'tv' ? deviceKey : null,
     kind,
     now.toISOString(),
     now.toISOString(),

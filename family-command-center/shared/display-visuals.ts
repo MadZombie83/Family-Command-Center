@@ -2,6 +2,15 @@ import { z } from 'zod';
 export const EFFECTS = ['spiders','witch','leaves','bats','pumpkins','turkey','harvest','pilgrims','santa','snowflakes','elves','lights','balloons','confetti','fireworks','hearts'] as const;
 export type Effect = typeof EFFECTS[number];
 export const EFFECT_LABELS: Record<Effect,string> = {spiders:'Spiders and webs',witch:'Flying witch',leaves:'Autumn leaves',bats:'Bats',pumpkins:'Pumpkins',turkey:'Thanksgiving turkey',harvest:'Harvest cornucopia',pilgrims:'Pilgrims',santa:'Santa and sleigh',snowflakes:'Snowflakes',elves:'Elves',lights:'Holiday lights',balloons:'Balloons',confetti:'Confetti',fireworks:'Fireworks',hearts:'Floating hearts'};
+export const WEATHER_PROVIDER_IDS = ['auto','nws','metno','open-meteo'] as const;
+export type WeatherProviderSetting = typeof WEATHER_PROVIDER_IDS[number];
+export type WeatherProvider = 'nws'|'metno'|'open-meteo';
+export const WEATHER_PROVIDER_LABELS: Record<WeatherProviderSetting,string> = {
+  auto:'Automatic (NWS in the US, MET Norway elsewhere)',
+  nws:'National Weather Service (US, no account)',
+  metno:'MET Norway (worldwide, no account)',
+  'open-meteo':'Open-Meteo (optional, commercial key)',
+};
 export const WEATHER_INTENSITIES = ['subtle','standard','full'] as const;
 /**
  * The hazards the weather pack paints. Only an official alert may select one;
@@ -11,9 +20,9 @@ export const WEATHER_INTENSITIES = ['subtle','standard','full'] as const;
 export type WeatherEmergency = 'flood' | 'tornado' | 'wildfire';
 export type WeatherIntensity = typeof WEATHER_INTENSITIES[number];
 export const WEATHER_INTENSITY_LABELS: Record<WeatherIntensity,string> = {subtle:'Subtle',standard:'Standard',full:'Enhanced'};
-export const weatherSettingsSchema = z.object({enabled:z.boolean(), latitude:z.number().min(-90).max(90).nullable(),longitude:z.number().min(-180).max(180).nullable(),units:z.enum(['celsius','fahrenheit']),effects:z.boolean().default(true),weatherIntensity:z.enum(WEATHER_INTENSITIES).default('standard')}).refine(v=>!v.enabled || v.latitude!==null&&v.longitude!==null,'Set latitude and longitude before enabling weather.');
+export const weatherSettingsSchema = z.object({enabled:z.boolean(),provider:z.enum(WEATHER_PROVIDER_IDS).default('auto'),latitude:z.number().min(-90).max(90).nullable(),longitude:z.number().min(-180).max(180).nullable(),units:z.enum(['celsius','fahrenheit']),effects:z.boolean().default(true),weatherIntensity:z.enum(WEATHER_INTENSITIES).default('standard')}).refine(v=>!v.enabled || v.latitude!==null&&v.longitude!==null,'Set latitude and longitude before enabling weather.');
 export type WeatherSettings = z.infer<typeof weatherSettingsSchema>;
-export const DEFAULT_WEATHER: WeatherSettings = {enabled:false,latitude:null,longitude:null,units:'fahrenheit',effects:true,weatherIntensity:'standard'};
+export const DEFAULT_WEATHER: WeatherSettings = {enabled:false,provider:'auto',latitude:null,longitude:null,units:'fahrenheit',effects:true,weatherIntensity:'standard'};
 const calendarDate=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value=>{const date=new Date(value+'T00:00:00Z');return !Number.isNaN(date.valueOf())&&date.toISOString().slice(0,10)===value;},'Use a valid calendar date.');
 export const effectSettingsSchema = z.object({
   enabled:z.boolean(), seasonal:z.boolean(), celebrations:z.boolean(), disableLowPower:z.boolean(),lowPower:z.boolean(),
@@ -35,16 +44,18 @@ export const WEATHER_LABELS: Record<WeatherCondition,string> = {clear:'Clear',pa
  * a second, frozen layer. The moving particles are the only precipitation.
  */
 export const WEATHER_SCENERY: Record<WeatherCondition,'clear'|'cloudy'|'rain'|'snow'> = {clear:'clear',partly:'cloudy',cloudy:'cloudy',fog:'cloudy',drizzle:'cloudy',rain:'cloudy',thunder:'cloudy',hail:'cloudy',snow:'cloudy',sleet:'cloudy'};
-/** Routine conditions an Open-Meteo sky is allowed to create on its own. */
+/** Routine conditions a weather provider is allowed to create on its own. */
 export const WEATHER_CONDITIONS: WeatherCondition[] = ['clear','partly','cloudy','fog','drizzle','rain','thunder','hail','snow','sleet'];
 export type DayPhase='dawn'|'day'|'dusk'|'night';
 export interface WeatherData {
   enabled:boolean;available:boolean;stale:boolean;condition:WeatherCondition;phase:DayPhase;image:string;
   temperature:number|null;units:'celsius'|'fahrenheit';windSpeed:number|null;precipitation:number|null;isDay:boolean;sunrise:string|null;sunset:string|null;updatedAt:string|null;
-  forecast:{date:string;low:number;high:number;code:number}[];attribution:string;
+  expiresAt:string|null;provider:WeatherProvider;providerLabel:string;fallback:boolean;
+  forecast:{date:string;low:number;high:number;code:number}[];
+  attribution:string;attributionUrl:string;attributionLicense:string;attributionLicenseUrl:string;
 }
-// WMO weather codes, as published by Open-Meteo. Freezing precipitation is
-// sleet, showers keep their parent family, and thunder with hail stays hail.
+// WMO weather codes returned by every provider adapter. Freezing precipitation
+// is sleet, showers keep their parent family, and thunder with hail stays hail.
 export function conditionFor(code:number|null):WeatherCondition {
   if(code===null)return 'clear';
   if(code===0)return 'clear';
