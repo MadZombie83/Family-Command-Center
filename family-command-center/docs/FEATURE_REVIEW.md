@@ -4,18 +4,35 @@ Reviewed November 18, 2026 against the current working checkout, including its
 uncommitted security, calendar, installation, desktop and TV changes. Status
 below distinguishes source/tests from platform verification.
 
-## Current status (0.9.8, December 11, 2026)
+## Current status (1.0.0, December 17, 2026)
 
 This review keeps its November 18 baseline. The table rows below are corrected
 only where the current source now has the feature:
 
 - Weather is implemented: automatic NWS (US) and MET Norway (worldwide)
-  current and daily data, the local landscape set, NWS alerts and alert-driven
-  hazard scenes.
+  current and daily data, the local landscape set, household landscape scene
+  packs, NWS alerts and alert-driven hazard scenes.
 - Cookbook is implemented: recipes, categories, website import, photos,
   favorites, meal snapshots and reviewed ingredient transfer.
-- Appearance has two scopes: Apply publishes the household look for TVs and
-  kiosks; Save on this device only keeps a private look on a phone or computer.
+- A guided first-run wizard asks one question per screen, supports review and
+  edit, and includes the module organizer step shared with Settings → Modules.
+- Settings → Modules lets a household manager turn modules on or off and reorder
+  active and inactive tiles. Disabled modules leave navigation and Kiosk Studio.
+  Their API routes return `module_disabled`; Weather stays reachable for its
+  settings, and Rewards keeps its existing toggle response. Data and settings
+  stay safe.
+- Visual refinement (verified before the 0.9.9 version bump) improves phone
+  dashboard/calendar layout, TV calendar and Family overview readability, and
+  theme-aware event colours.
+- Appearance has three scopes: Apply to TVs and kiosks publishes the household
+  look for TVs and kiosks; Apply to all devices (or the all-device switch) makes
+  every screen follow it; Save on this device only keeps a private look on a
+  phone or computer.
+- Rewards, recipe categories, trip items, bills, recorded payments and grocery
+  items have delete controls, and deleting a TV screen ends its sessions while
+  keeping albums and photos.
+- TV pages and appearance controls reflow at narrow widths without clipping
+  panels, buttons, labels or the brand title.
 - Kiosk Studio has pages, layouts, timed rotation and per-page day/time
   schedules. The signed-in TV uses the same pages.
 - Google TV and a Roku sideload source package now ship beside the Android
@@ -60,9 +77,9 @@ accounts, hardware and paid plans were outside this review.
 | Ingredient transfer | Implemented | Meal shopping action with pantry skip and an explicit reviewed quantity combination (`server/services/meal-planning.ts`, COOKBOOK.md) |
 | Dashboard | Implemented | Four panels, privacy-filtered financial data, event/chore/shopping summaries and trip countdowns |
 | Layout customization | Partial | Device-local panel ordering and restore logic only. Multiple saved/server-backed layouts, resizing and drag-and-drop are still missing (`web/src/lib/layoutPrefs.ts`) |
-| Themes and branding | Implemented | Bundled fonts, themes, custom branding and generated manifest. Apply publishes the household look; Save on this device only keeps a private look |
+| Themes and branding | Implemented | Bundled fonts, themes, custom branding and generated manifest. Apply publishes the household look for TVs/kiosks or all devices; Save on this device only keeps a private look |
 | Kiosk | Implemented in source | Kiosk Studio pages, layouts, timed rotation, per-page day/time schedules, dimming, scheduled screen-off and display-protection controls. The signed-in TV uses the same pages. Physical TV verification pending |
-| Weather | Implemented | NWS/MET Norway provider selection with fallback and provider-specific cache, optional Open-Meteo key, local landscape set, NWS alerts and alert-driven tornado, flood and wildfire scenes (`server/services/weather.ts`, `server/services/weather-providers.ts`, `web/src/lib/alert-scene.ts`) |
+| Weather | Implemented | NWS/MET Norway provider selection with fallback and provider-specific cache, optional Open-Meteo key, local landscape set, protected original and household scene packs with ZIP templates and per-scene replacement, NWS alerts and alert-driven tornado, flood and wildfire scenes (`server/services/weather.ts`, `server/services/weather-providers.ts`, `server/services/scene-packs.ts`, `web/src/components/ScenePackManager.tsx`, `web/src/lib/alert-scene.ts`) |
 | Briefing and important dates | Missing/partial | Existing dashboard counts and trip countdowns can be reused. General milestones and deterministic briefing are missing |
 | Photos, RSS, traffic, home automation | Family Frame implemented; the rest missing | Household photo albums, guest uploads and per-screen slideshows exist (`server/services/frame.ts`). RSS, traffic and home automation are still missing |
 | Cookbook | Implemented | Recipe schema and routes, categories, website import, photos, favorites, search and meal transfer (`server/routes/recipes.ts`, `server/services/recipes.ts`, COOKBOOK.md) |
@@ -177,7 +194,7 @@ transport. Keep credentials out of QR codes and validate the household server
 address. Store submission, signing, distribution and physical hardware tests are
 separate deliverables. This pass adds no Roku app or Roku release package.
 
-Current status (0.9.8): a Roku sideload source package now ships
+Current status (1.0.0): a Roku sideload source package now ships
 (`scripts/build-roku.mjs`, `roku/`). It is still not a store channel, and the
 hardware checks above remain open.
 

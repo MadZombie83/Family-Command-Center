@@ -44,3 +44,11 @@ No image or package was built. The local multi-gigabyte compliance/source bundle
 is excluded from this repository; another build host must restore it or supply
 FCC_OS_LICENSE_BUNDLE. Final ISO package changes require a new audit before
 distribution. No source offer, public release, tag or binary upload was created.
+
+## 1.0.0 release source — December 18, 2026
+
+Updated the application source and documentation for the 1.0.0 release with the
+existing release packages. The snapshot includes the server-side kiosk lock and
+Family Frame photo upload and photo picker changes present in the packaged
+application. Packaging outputs, household data and private local history are
+excluded from the source tree.

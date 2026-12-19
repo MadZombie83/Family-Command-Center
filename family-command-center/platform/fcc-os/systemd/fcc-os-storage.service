@@ -8,6 +8,18 @@ Type=oneshot
 ExecStart=/usr/lib/fcc-os/bin/storage-check.py
 RemainAfterExit=yes
 UMask=0077
+RuntimeDirectory=fcc-os
+RuntimeDirectoryMode=0755
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+# Keep the storage guard's rw mount checks meaningful inside this namespace.
+# All paths must match PERSISTED_DIRECTORIES; unrelated system paths stay read-only.
+ReadWritePaths=/var/lib/fcc /var/lib/fcc-os /etc/NetworkManager/system-connections /var/lib/NetworkManager /var/lib/bluetooth /run/fcc-os
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
 
 [Install]
 WantedBy=multi-user.target

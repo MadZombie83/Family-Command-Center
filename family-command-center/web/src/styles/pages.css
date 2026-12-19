@@ -165,6 +165,18 @@
   letter-spacing: -0.02em;
   min-width: 190px;
 }
+.cal-tabs {
+  margin: 10px 12px 8px;
+}
+.cal-tabs .tab {
+  height: 36px;
+}
+.cal-day-list {
+  padding: 12px;
+}
+.cal-agenda-list {
+  padding: 4px 12px 12px;
+}
 .cal-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -181,13 +193,13 @@
   border-bottom: 1px solid var(--surface-2);
 }
 .cal-cell {
-  min-height: 78px;
-  padding: 5px 5px 6px;
+  min-height: 90px;
+  padding: 6px 6px 7px;
   border-right: 1px solid var(--surface-2);
   border-bottom: 1px solid var(--surface-2);
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   position: relative;
   text-align: left;
   transition: background 100ms ease;
@@ -206,47 +218,67 @@
   color: var(--on-accent);
 }
 .cal-cell--selected {
-  background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.22), rgba(var(--panel-rgb), 0.2));
-  box-shadow: inset 0 0 0 1px var(--accent);
+  background: rgba(var(--accent-rgb), 0.12);
+  box-shadow: inset 0 0 0 2px var(--accent-bright);
   border-radius: 8px;
 }
+.cal-cell:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -3px;
+  border-radius: 8px;
+  z-index: 2;
+}
 .cal-cell__num {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--text-2);
 }
 .cal-event {
   display: flex;
   align-items: center;
-  gap: 4px;
-  font-size: 10.5px;
+  gap: 5px;
+  min-height: 21px;
+  font-size: 12.5px;
   font-weight: 650;
   color: var(--text);
-  background: var(--surface-2);
-  /* The category colour is a stripe, never a fill: the title stays high
-     contrast and the stripe stays wide enough to name the category at a
-     glance from the sofa. */
-  border-left: 4px solid var(--dot, var(--accent));
-  border-radius: 4px;
-  padding: 1px 4px 1px 5px;
+  background: var(--event-surface);
+  /* The category colour is a strong leading stripe, never a block fill: the
+     title stays high contrast and the stripe identifies the category. */
+  border-left: var(--event-accent-width) solid var(--dot, var(--accent));
+  border-radius: 6px;
+  padding: 2px 6px 2px 8px;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  line-height: 1.5;
+  line-height: 1.35;
+}
+.cal-event__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cal-event--more {
+  min-height: 0;
+  padding: 0 4px;
+  border-left: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
 }
 .cal-legend {
   display: flex;
-  gap: 12px;
+  gap: 8px 14px;
   flex-wrap: wrap;
-  padding: 9px 12px;
+  padding: 10px 12px;
   border-top: 1px solid var(--surface-2);
-  font-size: 11.5px;
-  color: var(--muted);
+  font-size: 12.5px;
+  color: var(--text-2);
 }
 .cal-legend__item {
   display: inline-flex;
@@ -254,10 +286,11 @@
   gap: 6px;
 }
 .cal-legend__dot {
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: currentColor;
+  flex: 0 0 auto;
 }
 
 .week-grid {
@@ -268,31 +301,60 @@
 }
 .week-col {
   background: var(--panel-2);
-  min-height: 260px;
+  min-height: 300px;
   padding: 8px 6px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
 }
 .week-col--today {
-  background: rgba(var(--accent-rgb), 0.12);
+  background: rgba(var(--accent-rgb), 0.1);
 }
 .week-col__head {
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--muted);
+  padding-bottom: 4px;
+  font-size: 12px;
+  font-weight: 750;
+  color: var(--text-2);
+  border-bottom: 1px solid var(--surface-2);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   text-align: center;
 }
 .week-event {
+  display: block;
+  width: 100%;
+  text-align: left;
   border-radius: 6px;
-  padding: 4px 6px 4px 7px;
-  background: var(--surface-2);
-  border-left: 5px solid var(--dot, var(--accent));
-  font-size: 11px;
+  padding: 6px 7px 6px 10px;
+  background: var(--event-surface);
+  border-left: var(--event-accent-width) solid var(--dot, var(--accent));
+  font-size: 12px;
   line-height: 1.35;
   color: var(--text);
+  cursor: pointer;
+}
+.week-event:hover,
+.week-event:focus-visible {
+  background: var(--event-surface-hover);
+}
+.week-event__time {
+  font-size: 11.5px;
+  font-weight: 750;
+  color: var(--text-2);
+}
+.week-event__title {
+  margin-top: 1px;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.week-event__meta {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 .agenda-day {
@@ -300,12 +362,122 @@
   padding: 8px 0;
 }
 .agenda-day__head {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 750;
+  color: var(--text-2);
   padding: 0 4px 6px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
+}
+
+/* Phones: month cells become a readable colour-key grid, and the selected-day
+   panel immediately below carries every full title and category label. */
+@media (max-width: 640px) {
+  .cal-tabs {
+    margin: 8px 8px 6px;
+  }
+  .cal-tabs .tab {
+    min-height: 44px;
+    font-size: 13px;
+  }
+  .cal-weekday {
+    padding: 6px 2px;
+    font-size: 10.5px;
+  }
+  .cal-cell {
+    min-height: 64px;
+    padding: 5px 4px 6px;
+    gap: 3px;
+  }
+  .cal-cell__num {
+    width: 26px;
+    height: 26px;
+    font-size: 13px;
+  }
+  .cal-event {
+    width: 100%;
+    min-height: 5px;
+    height: 5px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: var(--dot, var(--accent));
+  }
+  .cal-event__title {
+    display: none;
+  }
+  .cal-event--external {
+    background: repeating-linear-gradient(90deg, var(--dot) 0 3px, transparent 3px 5px);
+  }
+  .cal-event--more {
+    height: auto;
+    min-height: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 10px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .cal-legend {
+    gap: 7px 12px;
+    font-size: 12px;
+    padding: 9px 10px;
+  }
+  .week-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    padding: 8px;
+    background: transparent;
+  }
+  .week-col {
+    min-height: 0;
+    padding: 8px;
+    border-radius: 9px;
+    border: 1px solid var(--surface-2);
+    gap: 6px;
+  }
+  .week-col__head {
+    text-align: left;
+  }
+  .week-event {
+    min-height: 44px;
+    padding: 8px 10px 8px 11px;
+  }
+  .week-event__title {
+    font-size: 14px;
+  }
+  .week-event__meta {
+    font-size: 12px;
+  }
+  .cal-day-list {
+    padding: 8px;
+  }
+  .cal-agenda-list {
+    padding: 4px 8px 10px;
+  }
+  .cal-toolbar .chip {
+    min-height: 44px;
+    padding: 0 12px;
+  }
+  .row-item--event {
+    padding: 9px 4px;
+    gap: 8px;
+  }
+  .row-item--event .row-item__title {
+    font-size: 14px;
+  }
+  .row-item--event .row-item__time {
+    min-width: 48px;
+    font-size: 12px;
+  }
+  .row-item__meta {
+    font-size: 11.5px;
+    flex-wrap: wrap;
+    gap: 2px 6px;
+  }
+  .agenda-day {
+    padding: 10px 0;
+  }
 }
 
 /* --------------------------------- chores -------------------------------- */

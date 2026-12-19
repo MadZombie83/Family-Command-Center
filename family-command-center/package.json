@@ -1,6 +1,6 @@
 {
   "name": "family-command-center",
-  "version": "0.9.8",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "Self-hosted family organization system: web, PWA and Samsung Tizen TV.",
@@ -20,6 +20,7 @@
     "test": "tsx --tsconfig tsconfig.web.json --test tests/*.test.ts",
     "test:browser:tv-weather": "node --import tsx tests/browser/tv-weather.mjs",
     "test:browser:tizen": "node --import tsx tests/browser/tizen-display.mjs",
+    "test:browser:scene-packs": "node --import tsx tests/browser/scene-packs.mjs",
     "tizen:build": "node scripts/build-tizen.mjs",
     "android:build": "node scripts/build-android.mjs",
     "windows:exe": "node scripts/build-windows-exe.mjs",

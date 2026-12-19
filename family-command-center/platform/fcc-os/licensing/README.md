@@ -4,19 +4,32 @@ FCC's proprietary source-available license applies to FCC-original software,
 not to the Debian system, firmware, fonts or bundled third-party runtimes.
 Selling an FCC OS image does not remove recipients' rights in those components.
 
-The December 13, 2026 audit inspects existing ISO bytes without mounting,
-installing, booting or rebuilding the image. See AUDIT-2026-12-13.md.
+The December 13, 2026 audit inspected the prior ISO bytes without mounting,
+installing, booting or rebuilding that image. See AUDIT-2026-12-13.md. The
+December 14, 2026 audit covers the rebuilt image
+`22ef558c5e44f554f58b46f3ff2ad3ce243310ae318bbf019cacfd84b5854101` and is the
+current audit. See AUDIT-2026-12-14.md. The rebuilt image contains the
+previously missing FCC, Node and boot-font notices at both notice locations. It
+passed a UEFI temporary boot and the no-storage refusal control; it was not
+booted with a real household database. The earlier `5df0619b…` image is kept
+only as the audit basis for the final build.
 
 ## Prepared materials
 
-The local compliance directory is `compliance/fcc-os/b0fa3250409ec309/`.
-It is intentionally excluded from Git because it contains several gigabytes of
-matching third-party source archives. Preserve it independently of build caches.
-It is not an installer or a rebuilt ISO. Its README describes the collected
+The current compliance directory is
+`compliance/fcc-os/22ef558c5e44f554f58b46f3ff2ad3ce243310ae318bbf019cacfd84b5854101/`.
+It contains the notices and matching sources for the final ISO, verified against
+signature-checked Debian indexes. The earlier `5df0619b…` folder is kept as the
+first-build basis, and `compliance/fcc-os/b0fa3250409ec309/` is preserved and
+still records the original ISO. Both are intentionally excluded from Git because they contain several
+gigabytes of matching third-party source archives. Preserve them independently of
+build caches. Neither is an installer. Their READMEs describe the collected
 notices, source archives, signatures, checksums and remaining release checks.
 Public project source should contain the small audit inventories and collection
-scripts; publish the large source material alongside a future ISO, not as private
-Git development history or an unrelated current-version source link.
+scripts; the current inventory is `inventory-2026-12-14/`, and the earlier
+inventory is kept for comparison. Publish the large source material alongside a
+future ISO, not as private Git development history or an unrelated
+current-version source link.
 
 ## Repeating the audit
 
@@ -62,13 +75,15 @@ that same directory to `remaster.mjs`, which verifies its file checksums and map
 it to `/FCC-OS-LICENSES/` at the ISO root. Direct remaster calls must also supply
 the staged-license directory as their final argument; omission is an error.
 
-The default input is the local compliance folder above. On another build host,
+The default input is the current compliance folder above. On another build host,
 restore that complete folder or set `FCC_OS_LICENSE_BUNDLE` to its absolute path.
 The source repository intentionally does not contain the 4.2 GB archive set.
 No download or rebuild is performed automatically by the notice helper.
 
-Before guest/package building, the helper checks every notice checksum and
-requires the corresponding-source files to be present. Node, Caddy and the
+Before guest/package building, the helper checks every notice and
+corresponding-source checksum. Merely retaining a source filename is not enough;
+corrupt archived contents stop staging. It streams source hashing to avoid
+loading multi-gigabyte archives into memory. Node, Caddy and the
 payload dependency lockfile must match the audited hashes in
 `inventory/payload-lock.json`. A mismatch stops the build and requires refreshing
 the licensing audit; it never substitutes an unrelated runtime license. Changing
@@ -110,3 +125,11 @@ node --test --test-name-pattern='staging refuses' platform/fcc-os/tests/platform
 
 References: https://www.debian.org/CD/vendors/legal and
 https://www.debian.org/doc/manuals/debian-faq/redistributing.en.html .
+
+## Production-readiness review — December 14, 2026
+
+See [the independent review](PRODUCTION-REVIEW-2026-12-14.md). The candidate's
+licensing/boot audit is retained as historical evidence. Later source fixes do
+not change that existing ISO or make it a production release. In-image version
+labels now come from the actual staged FCC payload, separately from the prior
+audit's version and image hash.

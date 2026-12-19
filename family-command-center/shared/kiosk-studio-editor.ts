@@ -1,5 +1,5 @@
 import type { KioskDisplay, KioskStudio } from './kiosk-studio.js';
-import { uniquePageId } from './kiosk-studio.js';
+import { isKioskTextScale, uniquePageId } from './kiosk-studio.js';
 
 /**
  * Pure operations behind the Kiosk Studio Page Manager.
@@ -15,7 +15,7 @@ import { uniquePageId } from './kiosk-studio.js';
 export type EditableProfile = Pick<
   KioskDisplay,
   'navigation' | 'idlePauseSeconds' | 'homePageId' | 'pages'
->;
+> & Partial<Pick<KioskDisplay, 'textScale' | 'strongText'>>;
 
 export function cloneStudio<T>(value: T): T {
   return structuredClone(value);
@@ -74,6 +74,10 @@ export function addDisplayProfile(
     navigation: source.navigation,
     idlePauseSeconds: source.idlePauseSeconds,
     homePageId: source.homePageId,
+    // Text scaling is part of the display identity, so a cloned screen starts
+    // with the same scale and weight but can change independently.
+    textScale: source.textScale ?? next.textScale,
+    strongText: source.strongText ?? next.strongText,
     // Pages are copied field-for-field so the new display can change its own
     // layout, schedule and Home without touching the profile it came from.
     pages: cloneStudio(source.pages),
@@ -143,15 +147,46 @@ export function previewFrame(
   };
 }
 
+export interface KioskPreviewText {
+  /** Effective slide scale after display inheritance. */
+  pageScale: number;
+  strongText: boolean;
+  /** Effective scale for each panel slot, in slot order. */
+  widgetScales: number[];
+}
+
 /**
- * The preview iframe opens the saved kiosk at that page. `preview=1` only
- * bypasses rotation and eligibility; the kiosk still requires a household
- * manager and still applies the page's access rule. A profile target previews
- * that profile's saved pages, not the household pages.
+ * The preview iframe opens the kiosk at that page. `preview=1` only bypasses
+ * rotation and eligibility; the kiosk still requires a household manager and
+ * still applies the page's access rule. Optional draft text settings make the
+ * preview live before the Page Manager saves.
  */
-export function previewUrl(pageId: string, displayId: string | null, profileId?: string | null): string {
+export function previewUrl(
+  pageId: string,
+  displayId: string | null,
+  profileId?: string | null,
+  text?: KioskPreviewText | null,
+): string {
   const params = new URLSearchParams({ kiosk: '1', page: pageId, preview: '1' });
   if (displayId) params.set('display', displayId);
   if (profileId) params.set('profile', profileId);
+  if (text) {
+    params.set('textScale', String(text.pageScale));
+    params.set('strongText', text.strongText ? '1' : '0');
+    params.set('widgetScales', text.widgetScales.join('.'));
+  }
   return `/?${params.toString()}`;
+}
+
+/** Parse draft text settings from a manager preview query string. */
+export function parsePreviewText(params: URLSearchParams): KioskPreviewText | null {
+  const rawScale = Number(params.get('textScale'));
+  if (!isKioskTextScale(rawScale)) return null;
+  const rawWidgets = (params.get('widgetScales') ?? '').split('.').filter((part) => part !== '').map(Number);
+  const widgetScales = rawWidgets.every(isKioskTextScale) ? rawWidgets : [];
+  return {
+    pageScale: rawScale,
+    strongText: params.get('strongText') === '1',
+    widgetScales,
+  };
 }

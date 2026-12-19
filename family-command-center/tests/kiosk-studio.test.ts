@@ -1,11 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  HOUSEHOLD_DEFAULT_DISPLAY,
   KIOSK_LAYOUTS,
   KIOSK_MODULES,
+  KIOSK_PAGE_ACCESS,
   KIOSK_PRESETS,
+  calendarViewForPage,
+  canonicalDisplayVisibility,
+  pageDisplaySelection,
+  togglePageDisplayVisibility,
   defaultKioskStudio,
   eligiblePages,
+  isKioskTextScale,
+  kioskPageTextStyle,
+  kioskTextPresetName,
+  kioskTextScaleLabel,
+  kioskTextScaleSchema,
+  normalizeKioskTextScale,
+  KIOSK_TEXT_PRESETS,
+  KIOSK_TEXT_SCALE_MAX,
+  KIOSK_TEXT_SCALE_MIN,
+  KIOSK_TEXT_SCALE_OPTIONS,
+  KIOSK_TEXT_SCALE_STEP,
   kioskStudioForDisplay,
   kioskStudioForProfile,
   kioskStudioForSignedInProfile,
@@ -15,13 +32,16 @@ import {
   profilePageSet,
   withProfilePageSet,
   layoutSlots,
+  moduleAccessAllowed,
   moduleDefinition,
   moduleFits,
   nextPageId,
   nominalRotationSeconds,
   normalizeKioskStudio,
   pageAccessAllowed,
+  pageVisibleOnDisplay,
   personalPage,
+  pruneDisplayVisibility,
   presetPage,
   suggestedProfilePages,
   rotationPages,
@@ -71,6 +91,8 @@ test('named displays keep independent pages and fall back to the household profi
     idlePauseSeconds: 15,
     homePageId: kitchen.id,
     pages: [kitchen],
+    textScale: 100,
+    strongText: false,
   });
   const shown = kioskStudioForDisplay(studio, 'kitchen');
   assert.equal(shown.homePageId, 'kitchen');
@@ -257,6 +279,8 @@ test('normalization keeps display page sets independent', () => {
     idlePauseSeconds: 20,
     homePageId: 'kitchen',
     pages: displayPages,
+    textScale: 100,
+    strongText: false,
   }];
   const normalized = normalizeKioskStudio(raw);
   assert.equal(normalized.displays[0].pages.length, 1);
@@ -453,4 +477,261 @@ test('the cookbook is a kiosk page that opens a recipe on the screen', () => {
   assert.equal(moduleFits('cookbook', 'box'), false, 'a box is too small to read a method');
   assert.ok(defaultKioskStudio().pages.some((item) => item.id === 'cookbook'), 'the page is in the default set');
   assert.ok(KIOSK_PRESETS.some((preset) => preset.id === 'cookbook'));
+});
+
+test('calendar pages keep a month, week or day option through validation, cloning and repair', () => {
+  const studio = defaultKioskStudio();
+  const calendar = studio.pages.find((page) => page.id === 'calendar')!;
+  assert.equal(calendarViewForPage(calendar), 'month');
+  assert.equal(calendarViewForPage(presetPage('calendar')), 'month');
+  calendar.options = { calendar: { view: 'week' } };
+  calendar.visibleOnDisplays = ['kitchen'];
+  assert.equal(kioskStudioSchema.safeParse(studio).success, true, 'a week view with a display limit is valid');
+  assert.equal(calendarViewForPage(calendar), 'week');
+
+  const profile = withProfilePageSet(studio, {
+    ...newProfilePageSet(studio, 'p-viewer'),
+    homePageId: 'overview',
+    pages: [presetPage('overview'), calendar],
+  });
+  const copy = profile.profiles[0]!.pages.find((page) => page.id === 'calendar')!;
+  assert.equal(calendarViewForPage(copy), 'week');
+  assert.deepEqual(copy.visibleOnDisplays, ['kitchen']);
+  calendar.options.calendar!.view = 'day';
+  calendar.visibleOnDisplays.push('living');
+  assert.equal(calendarViewForPage(copy), 'week', 'the clone has its own options');
+  assert.deepEqual(copy.visibleOnDisplays, ['kitchen'], 'the clone has its own display list');
+
+  const raw = defaultKioskStudio();
+  raw.displays.push({
+    id: 'kitchen', name: 'Kitchen', navigation: 'hybrid', idlePauseSeconds: 45,
+    homePageId: 'overview', pages: [presetPage('overview')],
+    textScale: 100, strongText: false,
+  });
+  const normalized = normalizeKioskStudio({
+    ...raw,
+    pages: [
+      presetPage('overview'),
+      {
+        ...presetPage('calendar'),
+        options: { calendar: { view: 'year', extra: true }, unknown: true },
+        visibleOnDisplays: ['Kitchen', 'kitchen', '../bad', 'gone'],
+      },
+    ],
+  });
+  const repaired = normalized.pages.find((page) => page.id === 'calendar')!;
+  assert.deepEqual(repaired.options, {}, 'an unknown view falls back to the month default');
+  assert.equal(calendarViewForPage(repaired), 'month');
+  assert.deepEqual(repaired.visibleOnDisplays, ['kitchen'], 'unknown display ids are removed');
+});
+
+test('Home cannot be limited to displays, and normalization clears the limit', () => {
+  const studio = defaultKioskStudio();
+  studio.pages[0]!.visibleOnDisplays = ['kitchen'];
+  assert.equal(kioskStudioSchema.safeParse(studio).success, false);
+  assert.deepEqual(normalizeKioskStudio(studio).pages[0]!.visibleOnDisplays, []);
+});
+
+test('pages limited to displays stay off other displays while Home stays global', () => {
+  const studio = defaultKioskStudio();
+  const limited = presetPage('weather', { id: 'kitchen-weather' });
+  limited.visibleOnDisplays = ['kitchen'];
+  studio.pages.push(limited);
+  const base = {
+    date: new Date('2026-12-09T12:00:00Z'),
+    timezone: 'UTC',
+    financeLocked: true,
+    rewardsEnabled: true,
+  };
+  assert.equal(eligiblePages(studio, { ...base, displayId: 'kitchen' }).some((page) => page.id === limited.id), true);
+  assert.equal(eligiblePages(studio, { ...base, displayId: 'living' }).some((page) => page.id === limited.id), false);
+  assert.equal(eligiblePages(studio, base).some((page) => page.id === limited.id), false);
+  assert.equal(eligiblePages(studio, { ...base, displayId: 'living' }).some((page) => page.id === 'overview'), true);
+  assert.equal(pageVisibleOnDisplay(presetPage('weather'), null), true);
+  assert.equal(pageVisibleOnDisplay(limited, 'kitchen'), true);
+  assert.equal(pageVisibleOnDisplay(limited, 'living'), false);
+
+  const withDefault = presetPage('weather', { id: 'default-weather' });
+  withDefault.visibleOnDisplays = [HOUSEHOLD_DEFAULT_DISPLAY, 'kitchen'];
+  assert.equal(pageVisibleOnDisplay(withDefault, null), true, 'the household default can be selected explicitly');
+  assert.equal(pageVisibleOnDisplay(withDefault, 'kitchen'), true);
+  assert.equal(pageVisibleOnDisplay(withDefault, 'living'), false);
+});
+
+test('display visibility helpers handle the household default and a single display', () => {
+  const displays = ['kitchen', 'living'];
+  assert.deepEqual(pageDisplaySelection([], displays), ['default', 'kitchen', 'living']);
+  assert.deepEqual(togglePageDisplayVisibility([], displays, 'kitchen', false), ['default', 'living']);
+  assert.deepEqual(togglePageDisplayVisibility(['default', 'living'], displays, 'default', false), ['living']);
+  assert.deepEqual(togglePageDisplayVisibility(['kitchen', 'living'], displays, 'default', true), []);
+  assert.deepEqual(togglePageDisplayVisibility(['living'], displays, 'default', true), ['living', 'default']);
+  assert.deepEqual(togglePageDisplayVisibility(['default'], ['kitchen'], 'kitchen', true), []);
+  assert.deepEqual(togglePageDisplayVisibility([], ['kitchen'], 'default', false), ['kitchen'], 'hide the household default but keep the one display');
+  assert.deepEqual(togglePageDisplayVisibility([], ['kitchen'], 'kitchen', false), ['default'], 'keep the household default when hiding the one display');
+  assert.deepEqual(togglePageDisplayVisibility(['default'], ['kitchen'], 'default', false), ['default'], 'the last visible screen stays selected');
+  assert.deepEqual(canonicalDisplayVisibility(['gone'], displays), [], 'a stale-only list falls back to every screen');
+  assert.deepEqual(canonicalDisplayVisibility(['kitchen', 'kitchen'], displays), ['kitchen']);
+});
+
+test('removing a display clears visibility ids that no longer exist', () => {
+  const studio = defaultKioskStudio();
+  studio.displays.push({
+    id: 'kitchen', name: 'Kitchen', navigation: 'hybrid', idlePauseSeconds: 45,
+    homePageId: 'overview', pages: [presetPage('overview')],
+    textScale: 100, strongText: false,
+  });
+  const limited = presetPage('weather', { id: 'limited-weather' });
+  limited.visibleOnDisplays = ['kitchen'];
+  studio.pages.push(limited);
+  pruneDisplayVisibility(studio);
+  assert.deepEqual(limited.visibleOnDisplays, ['kitchen']);
+  studio.displays = [];
+  pruneDisplayVisibility(studio);
+  assert.deepEqual(limited.visibleOnDisplays, [], 'a page keeps working when its only display is deleted');
+});
+
+test('text scale options cover 75 to 200 in 5 percent steps with named presets', () => {
+  assert.equal(KIOSK_TEXT_SCALE_MIN, 75);
+  assert.equal(KIOSK_TEXT_SCALE_MAX, 200);
+  assert.equal(KIOSK_TEXT_SCALE_STEP, 5);
+  assert.equal(KIOSK_TEXT_SCALE_OPTIONS.length, 26);
+  assert.equal(KIOSK_TEXT_SCALE_OPTIONS[0], 75);
+  assert.equal(KIOSK_TEXT_SCALE_OPTIONS.at(-1), 200);
+  for (const scale of KIOSK_TEXT_SCALE_OPTIONS) {
+    assert.equal(scale % 5, 0);
+    assert.equal(isKioskTextScale(scale), true);
+  }
+  assert.deepEqual(KIOSK_TEXT_PRESETS.map((preset) => [preset.name, preset.scale]), [
+    ['Standard', 100],
+    ['Comfortable', 110],
+    ['Across the Room', 130],
+    ['Extra Large', 150],
+  ]);
+  assert.equal(kioskTextPresetName(130), 'Across the Room');
+  assert.equal(kioskTextPresetName(125), null);
+  assert.equal(kioskTextScaleLabel(100), 'Standard · 100%');
+  assert.equal(kioskTextScaleLabel(125), '125%');
+  for (const invalid of [70, 77, 100.5, 205, Number.NaN, '100', null]) {
+    assert.equal(isKioskTextScale(invalid), false, `${String(invalid)} is outside the steps`);
+  }
+  assert.equal(kioskTextScaleSchema.safeParse(75).success, true);
+  assert.equal(kioskTextScaleSchema.safeParse(200).success, true);
+  assert.equal(kioskTextScaleSchema.safeParse(73).success, false);
+  assert.equal(kioskTextScaleSchema.safeParse(202).success, false);
+  assert.equal(kioskTextScaleSchema.safeParse(103).success, false);
+  assert.equal(normalizeKioskTextScale(72), 75);
+  assert.equal(normalizeKioskTextScale(203), 200);
+  assert.equal(normalizeKioskTextScale(133), 135);
+  assert.equal(normalizeKioskTextScale(132), 130);
+  assert.equal(normalizeKioskTextScale('broken', 110), 110);
+  assert.equal(normalizeKioskTextScale(Number.NaN, 90), 90);
+});
+
+test('display, slide and panel text scaling inherit in order and stay independent', () => {
+  const studio = defaultKioskStudio();
+  studio.textScale = 130;
+  studio.strongText = true;
+  const page = presetPage('overview');
+  const slots = layoutSlots(page.layout).length;
+  assert.equal(page.textScale, null);
+  assert.equal(page.strongText, null);
+
+  const inherited = kioskPageTextStyle(studio, page);
+  assert.equal(inherited.pageScale, 130);
+  assert.equal(inherited.strongText, true);
+  assert.deepEqual(inherited.widgetScales, Array(slots).fill(130));
+
+  page.textScale = 90;
+  page.strongText = false;
+  page.moduleTextScales = Array.from({ length: slots }, (_, index) =>
+    index === 0 ? 150 : index === 1 && slots > 1 ? 75 : null);
+  const overridden = kioskPageTextStyle(studio, page);
+  assert.equal(overridden.pageScale, 90);
+  assert.equal(overridden.strongText, false);
+  assert.equal(overridden.widgetScales[0], 150);
+  if (slots > 1) assert.equal(overridden.widgetScales[1], 75);
+  for (let index = 2; index < slots; index += 1) {
+    assert.equal(overridden.widgetScales[index], 90, 'empty panel overrides inherit the slide');
+  }
+
+  const plain = kioskPageTextStyle({}, { ...page, textScale: null, strongText: null, moduleTextScales: [] });
+  assert.equal(plain.pageScale, 100);
+  assert.equal(plain.strongText, false);
+  assert.deepEqual(plain.widgetScales, Array(slots).fill(100));
+
+  const raw = defaultKioskStudio();
+  raw.textScale = 133;
+  raw.strongText = true;
+  raw.displays = [
+    {
+      id: 'kitchen', name: 'Kitchen', navigation: 'manual', idlePauseSeconds: 15,
+      homePageId: 'overview', pages: [presetPage('overview')],
+      textScale: undefined as unknown as number, strongText: undefined as unknown as boolean,
+    },
+    {
+      id: 'living', name: 'Living Room', navigation: 'hybrid', idlePauseSeconds: 45,
+      homePageId: 'overview', pages: [presetPage('overview')],
+      textScale: 80, strongText: false,
+    },
+  ];
+  raw.pages[0]!.textScale = 133;
+  raw.pages[0]!.strongText = 'invalid' as unknown as boolean;
+  raw.pages[0]!.moduleTextScales = [133, 'bad', 77] as unknown as number[];
+  const normalized = normalizeKioskStudio(raw);
+  assert.equal(normalized.textScale, 135, 'household scale snaps to a 5% step');
+  assert.equal(normalized.strongText, true);
+  assert.equal(normalized.pages[0]!.textScale, null, 'an invalid slide scale falls back to inherit');
+  assert.equal(normalized.pages[0]!.strongText, null);
+  assert.ok(normalized.pages[0]!.moduleTextScales.every((scale) => scale === null), 'invalid panel scales inherit');
+  const kitchen = normalized.displays.find((display) => display.id === 'kitchen')!;
+  const living = normalized.displays.find((display) => display.id === 'living')!;
+  assert.equal(kitchen.textScale, 135, 'a display without its own value inherits the household default');
+  assert.equal(kitchen.strongText, true);
+  assert.equal(living.textScale, 80, 'each display keeps its own value');
+  assert.equal(living.strongText, false);
+  assert.equal(kioskStudioForDisplay(normalized, 'kitchen').textScale, 135);
+  assert.equal(kioskStudioForDisplay(normalized, 'kitchen').strongText, true);
+  assert.equal(kioskStudioForDisplay(normalized, 'living').textScale, 80);
+  assert.equal(kioskStudioForDisplay(normalized, 'living').strongText, false);
+  assert.equal(kioskStudioForDisplay(normalized, null).textScale, 135);
+
+  const valid = normalizeKioskStudio({
+    ...normalized,
+    pages: normalized.pages.map((item, index) => index === 0
+      ? { ...item, textScale: 150, strongText: true, moduleTextScales: Array.from({ length: layoutSlots(item.layout).length }, (_, slot) => slot === 0 ? 175 : null) }
+      : item),
+  });
+  assert.equal(valid.pages[0]!.textScale, 150);
+  assert.equal(valid.pages[0]!.strongText, true);
+  assert.equal(valid.pages[0]!.moduleTextScales[0], 175);
+  assert.equal(kioskStudioSchema.safeParse(valid).success, true);
+  const badSchema = structuredClone(valid);
+  badSchema.displays[1]!.textScale = 133;
+  assert.equal(kioskStudioSchema.safeParse(badSchema).success, false, 'schema rejects non-step display scales');
+  const badPage = structuredClone(valid);
+  badPage.pages[0]!.textScale = 205;
+  assert.equal(kioskStudioSchema.safeParse(badPage).success, false, 'schema rejects out-of-range slide scales');
+  const badWidget = structuredClone(valid);
+  badWidget.pages[0]!.moduleTextScales[0] = 78;
+  assert.equal(kioskStudioSchema.safeParse(badWidget).success, false, 'schema rejects non-step panel scales');
+});
+
+test('every module declares sizes, access policy and interaction capability', () => {
+  for (const module of KIOSK_MODULES) {
+    assert.ok(module.sizes.length > 0, `${module.id} has supported sizes`);
+    assert.ok(KIOSK_PAGE_ACCESS.includes(module.access), `${module.id} declares a known access policy`);
+    assert.ok(module.interaction === 'read-only' || module.interaction === 'actions', `${module.id} declares interaction`);
+  }
+  assert.equal(moduleDefinition('cookbook').access, 'view_recipes');
+  assert.equal(moduleDefinition('bills').access, 'view_finances');
+  assert.equal(moduleDefinition('calendar').interaction, 'read-only');
+  assert.equal(moduleDefinition('meals').interaction, 'actions');
+  assert.equal(moduleDefinition('meals').access, 'view_recipes');
+  assert.equal(moduleDefinition('recipe').access, 'view_recipes');
+  assert.equal(moduleAccessAllowed('cookbook', undefined), false);
+  assert.equal(moduleAccessAllowed('cookbook', { view_recipes: true }), true);
+  assert.equal(moduleAccessAllowed('recipe', { view_recipes: false }), false);
+  assert.equal(moduleAccessAllowed('recipe', { view_recipes: true }), true);
+  assert.equal(moduleAccessAllowed('bills', { view_finances: false }), false);
+  assert.equal(moduleAccessAllowed('calendar', undefined), true);
 });

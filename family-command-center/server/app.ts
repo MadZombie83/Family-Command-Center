@@ -13,8 +13,10 @@ import { buildDashboard } from './services/dashboard.js';
 import { listProfiles } from './services/profiles.js';
 import { assertSameOrigin, isSecureRequest, optionalAuth, requireAuth } from './auth/guards.js';
 import { isTvInteractiveAction } from './auth/tv-interaction.js';
+import { kioskLockedRouteAllowed } from './auth/kiosk-lock.js';
 import { FAMILY_READ_ONLY_MESSAGE, familyRouteAccess } from './auth/tv-family-policy.js';
 import { getSettings } from './services/household.js';
+import { isModuleActive, moduleForApiPath } from '../shared/modules.js';
 import { closeAll } from './realtime/hub.js';
 import { generateNotifications } from './services/notifications.js';
 import { APP_VERSION } from './version.js';
@@ -46,6 +48,7 @@ import { sendInvitationScript, sendPublicConnectScript, sendPublicWelcome } from
 import { sendDeviceConnectPage, sendDeviceConnectScript } from './http/device-connect.js';
 import deviceConnectRoutes from './routes/device-connect.js';
 import displayVisualRoutes from './routes/display-visuals.js';
+import scenePackRoutes from './routes/scene-packs.js';
 import tvProfileRoutes from './routes/tv-profiles.js';
 import kioskRoutes from './routes/kiosk.js';
 import connectionsRoutes from './routes/connections.js';
@@ -260,6 +263,23 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
     return sendPublicWelcome(reply, false, { signIn: transitionSignIn() });
   });
 
+  // A tablet locked into Kiosk Studio is held there by the server, not only by
+  // the screen. Settings, the dashboard and other routes stay closed even if
+  // the browser clears its data, changes its screen key or opens a new address.
+  app.addHook('preHandler', async (request) => {
+    if (!householdExists()) return;
+    const path = request.url.split('?')[0] ?? '';
+    if (!path.startsWith('/api/')) return;
+    const ctx = optionalAuth(request);
+    if (!ctx?.kioskLocked) return;
+    if (kioskLockedRouteAllowed(request.method, request.url)) return;
+    throw new ApiError(
+      403,
+      'kiosk_locked',
+      'This tablet is locked into Kiosk Studio. Unlock it from another device in Settings → Family Frame → TV screens.',
+    );
+  });
+
   app.addHook('preHandler', async (request, reply) => {
     if (!MUTATING.has(request.method) || !request.url.startsWith('/api/')) return;
     const path = request.url.split('?')[0];
@@ -285,6 +305,25 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
     replayKeys.set(request, scopedKey);
     const hit = idempotencyLookup(scopedKey);
     if (hit) return reply.code(hit.status).type('application/json').header('X-Idempotent-Replay', '1').send(hit.payload);
+  });
+
+  // A household-wide module switch turns off that module's API as well as its
+  // navigation entry. Settings, setup, auth, dashboard, kiosk frames and sync
+  // stay reachable so the household can turn the module back on. Weather is
+  // intentionally unguarded because its settings panel still needs to save a
+  // provider while the dashboard tile is turned off.
+  app.addHook('preHandler', async (request) => {
+    const path = request.url.split('?')[0] ?? '';
+    if (!path.startsWith('/api/')) return;
+    const owner = moduleForApiPath(path);
+    if (!owner || !householdExists()) return;
+    // Rewards keeps its existing feature-toggle route behaviour: reads answer
+    // with enabled:false and writes refuse while rewardsEnabled is false.
+    if (owner.id === 'rewards') return;
+    const settings = getSettings();
+    if (!isModuleActive(settings, owner.id)) {
+      throw new ApiError(403, 'module_disabled', `${owner.name} is turned off in Modules.`);
+    }
   });
 
   app.addHook('onSend', async (request, reply, payload) => {
@@ -382,6 +421,7 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
   await tvProfileRoutes(app);
   await kioskRoutes(app);
   await displayVisualRoutes(app);
+  await scenePackRoutes(app, config);
   await recipeRoutes(app);
   await reelcipeSyncRoutes(app, config);
   await rewardRoutes(app);

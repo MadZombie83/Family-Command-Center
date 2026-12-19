@@ -26,6 +26,7 @@
 .kiosk-header__weather strong {
   display: block;
   font-size: 20px;
+  font-size: calc(20px * var(--kiosk-text-scale, 1));
   line-height: 1.05;
 }
 
@@ -34,7 +35,9 @@
   margin-top: 2px;
   color: var(--muted);
   font-size: 12px;
+  font-size: calc(12px * var(--kiosk-text-scale, 1));
   font-weight: 700;
+  font-weight: calc(700 + var(--kiosk-font-weight-boost, 0));
 }
 
 .kiosk-stage--studio {
@@ -160,12 +163,14 @@
 .kiosk-slot--box .kiosk-panel__head h2,
 .kiosk-slot--column .kiosk-panel__head h2 {
   font-size: 21px;
+  font-size: calc(21px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-slot--box .kiosk-panel__head p,
 .kiosk-slot--column .kiosk-panel__head p {
   margin-top: 2px;
   font-size: 13.5px;
+  font-size: calc(13.5px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-slot--box .kiosk-panel__icon,
@@ -178,6 +183,7 @@
 
 .kiosk-slot--box .kiosk-count {
   font-size: 12.5px;
+  font-size: calc(12.5px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-slot--box .kiosk-panel__body {
@@ -191,15 +197,19 @@
 
 .kiosk-slot--box .kiosk-message strong {
   font-size: 18px;
+  font-size: calc(18px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-slot--box .kiosk-message span {
   font-size: 13.5px;
+  font-size: calc(13.5px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-pager {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 4px;
   margin-left: auto;
 }
@@ -255,12 +265,17 @@
 
 .kiosk-pager__home {
   display: inline-flex;
+  align-items: center;
   gap: 5px;
-  height: 38px;
-  padding: 0 11px;
+  height: auto;
+  min-height: 38px;
+  padding: 6px 11px;
   margin-left: 6px;
+  white-space: nowrap;
   font-size: 13.5px;
+  font-size: calc(13.5px * var(--kiosk-text-scale, 1));
   font-weight: 700;
+  font-weight: calc(700 + var(--kiosk-font-weight-boost, 0));
 }
 
 .kiosk-stale {
@@ -273,7 +288,9 @@
   border: 1px solid rgba(var(--amber-rgb), 0.4);
   color: var(--text);
   font-size: 12px;
+  font-size: calc(12px * var(--kiosk-text-scale, 1));
   font-weight: 700;
+  font-weight: calc(700 + var(--kiosk-font-weight-boost, 0));
 }
 
 .kiosk-message--page {
@@ -283,28 +300,33 @@
 /* ------------------------------- calendars ------------------------------- */
 
 .kiosk-calendar-layout {
-  display: flex;
-  gap: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 20px;
   height: 100%;
   min-height: 0;
 }
 
 .kiosk-calendar {
-  flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
+  height: 100%;
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   grid-template-rows: auto;
   grid-auto-rows: minmax(0, 1fr);
-  gap: 5px;
+  gap: 8px;
 }
 
 .kiosk-calendar__weekday {
-  padding-bottom: 2px;
+  padding-bottom: 3px;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 13px;
+  font-size: calc(13px * var(--kiosk-text-scale, 1));
   font-weight: 800;
+  font-weight: calc(800 + var(--kiosk-font-weight-boost, 0));
   letter-spacing: 0.09em;
   text-align: center;
   text-transform: uppercase;
@@ -315,10 +337,10 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  padding: 5px 6px;
+  gap: 4px;
+  padding: 7px 9px;
   border: 1px solid var(--line-soft);
-  border-radius: 9px;
+  border-radius: 12px;
   background: rgba(var(--panel-2-rgb), 0.42);
 }
 
@@ -333,29 +355,35 @@
 }
 
 .kiosk-calendar__day {
-  font-size: 13px;
+  font-size: 18px;
+  font-size: calc(18px * var(--kiosk-text-scale, 1));
   font-weight: 800;
+  font-weight: calc(800 + var(--kiosk-font-weight-boost, 0));
+  line-height: 1.1;
 }
 
 .kiosk-calendar__chips {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   min-height: 0;
   overflow: hidden;
 }
 
 .kiosk-calendar__chip {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
-  gap: 4px;
-  padding: 1px 4px 1px 6px;
-  border-left: 4px solid var(--accent);
-  border-radius: 3px;
-  background: rgba(var(--panel-2-rgb), 0.55);
+  gap: 6px;
+  padding: 2px 6px 2px 8px;
+  border-left: 8px solid var(--event-colour, var(--accent));
+  border-radius: 5px;
+  background: var(--event-surface);
   color: var(--text);
-  font-size: 11.5px;
+  font-size: 13.5px;
+  font-size: calc(13.5px * var(--kiosk-text-scale, 1));
   font-weight: 650;
+  font-weight: calc(650 + var(--kiosk-font-weight-boost, 0));
   line-height: 1.25;
   white-space: nowrap;
   overflow: hidden;
@@ -363,83 +391,409 @@
 }
 
 .kiosk-calendar__dot {
-  width: 6px;
-  height: 6px;
-  flex: 0 0 6px;
+  width: 10px;
+  height: 10px;
+  flex: 0 0 10px;
   border-radius: 999px;
   background: var(--accent);
 }
 
 .kiosk-calendar__more {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
+  font-size: calc(12px * var(--kiosk-text-scale, 1));
   font-weight: 700;
+  font-weight: calc(700 + var(--kiosk-font-weight-boost, 0));
 }
 
-.kiosk-agenda {
-  width: 31%;
-  max-width: 360px;
-  min-width: 220px;
+.kiosk-calendar-week-board {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 10px;
+  height: 100%;
+  min-height: 0;
+}
+
+.kiosk-calendar-week__legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+}
+
+.kiosk-calendar-week__legend .kiosk-agenda__legend {
+  margin-bottom: 0;
+}
+
+.kiosk-calendar-week-board .kiosk-calendar-week {
+  flex: 1 1 auto;
+  height: auto;
+}
+
+.kiosk-calendar-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 8px;
+  height: 100%;
+  min-height: 0;
+}
+
+.kiosk-calendar-week__day {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: rgba(var(--panel-2-rgb), 0.32);
+}
+
+.kiosk-calendar-week__day--today {
+  border-color: rgba(var(--accent-rgb), 0.75);
+  background: rgba(var(--accent-rgb), 0.1);
+}
+
+.kiosk-calendar-week__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--muted);
+  font-size: 12px;
+  font-size: calc(12px * var(--kiosk-text-scale, 1));
+  font-weight: 800;
+  font-weight: calc(800 + var(--kiosk-font-weight-boost, 0));
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.kiosk-calendar-week__head strong {
+  color: var(--text);
+  font-size: 19px;
+  font-size: calc(19px * var(--kiosk-text-scale, 1));
+  letter-spacing: -0.02em;
+}
+
+.kiosk-calendar-week__day--today .kiosk-calendar-week__head {
+  color: var(--accent-bright);
+}
+
+.kiosk-calendar-week__events {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+}
+
+.kiosk-calendar-event {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px 7px;
+  border-left: 6px solid var(--event-colour, var(--accent));
+  border-radius: 6px;
+  background: var(--event-surface);
+}
+
+.kiosk-calendar-event__time {
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-size: calc(11.5px * var(--kiosk-text-scale, 1));
+  font-weight: 750;
+  font-weight: calc(750 + var(--kiosk-font-weight-boost, 0));
+}
+
+.kiosk-calendar-event__title {
+  color: var(--text);
+  font-size: 13px;
+  font-size: calc(13px * var(--kiosk-text-scale, 1));
+  font-weight: 700;
+  font-weight: calc(700 + var(--kiosk-font-weight-boost, 0));
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.kiosk-calendar-event__meta {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  font-size: calc(11px * var(--kiosk-text-scale, 1));
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.kiosk-calendar-event__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+}
+
+.kiosk-calendar-event__foot .kiosk-calendar-event__meta {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.kiosk-calendar-event__people {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+}
+
+.kiosk-calendar-event__person {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--member-colour, var(--line));
+  border-radius: 50%;
+  background: rgba(var(--panel-rgb), 0.85);
+  font-size: 12px;
+  font-size: calc(12px * var(--kiosk-text-scale, 1));
+  line-height: 1;
+}
+
+.kiosk-calendar-event__more-people {
+  color: var(--muted);
+  font-size: 10px;
+  font-size: calc(10px * var(--kiosk-text-scale, 1));
+  font-weight: 750;
+  font-weight: calc(750 + var(--kiosk-font-weight-boost, 0));
+}
+
+.kiosk-calendar-week__empty {
+  padding: 6px 0;
+  color: var(--muted-2);
+  font-size: 18px;
+  font-size: calc(18px * var(--kiosk-text-scale, 1));
+  text-align: center;
+}
+
+.kiosk-slot--column .kiosk-calendar-week,
+.kiosk-slot--box .kiosk-calendar-week {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  height: auto;
+}
+
+.kiosk-slot--column .kiosk-calendar-week-board,
+.kiosk-slot--box .kiosk-calendar-week-board {
+  height: auto;
+}
+
+.kiosk-calendar-day {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.kiosk-calendar-day__agenda {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.kiosk-calendar-day__list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kiosk-calendar-layout .kiosk-agenda {
+  width: auto;
+  max-width: none;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
   overflow: visible;
 }
 
 .kiosk-agenda h3 {
-  margin: 0 0 2px;
+  margin: 4px 0 1px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 14px;
+  font-size: calc(14px * var(--kiosk-text-scale, 1));
   font-weight: 800;
+  font-weight: calc(800 + var(--kiosk-font-weight-boost, 0));
   letter-spacing: 0.09em;
   text-transform: uppercase;
 }
 
 .kiosk-agenda__item {
   display: grid;
-  grid-template-columns: 84px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 9px;
+  grid-template-columns: 98px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  padding: 10px 12px 10px 14px;
   border: 1px solid var(--line-soft);
-  /* Same stripe treatment as the month grid: neutral card, colour on the edge. */
-  border-left: 5px solid var(--accent);
-  border-radius: 10px;
-  background: rgba(var(--panel-2-rgb), 0.4);
+  /* Same grammar as the month grid: neutral card, category colour on the edge. */
+  border-left: 8px solid var(--event-colour, var(--accent));
+  border-radius: 12px;
+  background: rgba(var(--panel-2-rgb), 0.42);
+}
+
+.kiosk-agenda__when {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
 .kiosk-agenda__date {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.kiosk-agenda__title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  overflow: hidden;
-  font-size: 14px;
-  font-weight: 650;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  color: var(--text-2);
+  font-size: 13px;
+  font-size: calc(13px * var(--kiosk-text-scale, 1));
+  font-weight: 750;
+  font-weight: calc(750 + var(--kiosk-font-weight-boost, 0));
+  line-height: 1.25;
 }
 
 .kiosk-agenda__time {
-  color: var(--text-2);
-  font-size: 12px;
+  color: var(--text);
+  font-size: 14px;
+  font-size: calc(14px * var(--kiosk-text-scale, 1));
+  font-weight: 650;
+  font-weight: calc(650 + var(--kiosk-font-weight-boost, 0));
   white-space: nowrap;
+}
+
+.kiosk-agenda__main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.kiosk-agenda__title {
+  display: block;
+  min-width: 0;
+  color: var(--text);
+  font-size: 16px;
+  font-size: calc(16px * var(--kiosk-text-scale, 1));
+  font-weight: 700;
+  font-weight: calc(700 + var(--kiosk-font-weight-boost, 0));
+  line-height: 1.28;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.kiosk-agenda__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-size: calc(12.5px * var(--kiosk-text-scale, 1));
+  line-height: 1.3;
+}
+
+.kiosk-agenda__category {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-2);
+  font-weight: 650;
+  font-weight: calc(650 + var(--kiosk-font-weight-boost, 0));
+  white-space: nowrap;
+}
+
+.kiosk-agenda__swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--event-colour, var(--accent));
+  flex: 0 0 9px;
+}
+
+.kiosk-agenda__where {
+  overflow-wrap: anywhere;
+}
+
+.kiosk-agenda__people {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-top: 2px;
+}
+
+.kiosk-agenda__person {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--member-colour, var(--line));
+  border-radius: 50%;
+  background: rgba(var(--panel-rgb), 0.85);
+  font-size: 19px;
+  font-size: calc(19px * var(--kiosk-text-scale, 1));
+  line-height: 1;
+}
+
+.kiosk-agenda__more-people {
+  color: var(--muted);
+  font-size: 13px;
+  font-size: calc(13px * var(--kiosk-text-scale, 1));
+  font-weight: 750;
+  font-weight: calc(750 + var(--kiosk-font-weight-boost, 0));
 }
 
 .kiosk-agenda__empty {
   margin: 0;
   color: var(--muted);
-  font-size: 13.5px;
+  font-size: 15px;
+  font-size: calc(15px * var(--kiosk-text-scale, 1));
+}
+
+.kiosk-slot--box .kiosk-calendar-layout {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .kiosk-slot--box .kiosk-agenda {
   display: none;
+}
+
+/* A calendar in a half-width column (for example the Family overview) uses
+   the panel width for the month grid and puts the full-width agenda below it.
+   A side-by-side split inside this slot left the agenda title only a few
+   characters wide and clipped most month labels. */
+.kiosk-slot--column .kiosk-calendar-layout {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-content: start;
+  gap: 16px;
+  height: auto;
+}
+
+.kiosk-slot--column .kiosk-calendar {
+  height: auto;
+  grid-auto-rows: minmax(72px, auto);
+}
+
+.kiosk-slot--column .kiosk-calendar-layout .kiosk-agenda {
+  height: auto;
+}
+
+.kiosk-event {
+  border-left: 6px solid var(--event-colour, transparent);
+  padding-left: 10px;
+}
+
+.kiosk-root--scaled .kiosk-event {
+  border-left-width: var(--event-accent-width-tv);
+  padding-left: 13px;
 }
 
 /* --------------------------- chores and goals ---------------------------- */
@@ -474,6 +828,7 @@
 .kiosk-person-card > header strong {
   display: block;
   font-size: 18px;
+  font-size: calc(18px * var(--kiosk-text-scale, 1));
   line-height: 1.1;
 }
 
@@ -482,6 +837,7 @@
   margin-top: 2px;
   color: var(--muted);
   font-size: 12.5px;
+  font-size: calc(12.5px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-person-card .kiosk-person__avatar {
@@ -494,13 +850,16 @@
   border-radius: 50%;
   background: rgba(var(--panel-rgb), 0.8);
   font-size: 21px;
+  font-size: calc(21px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-person-card__percent {
   margin-left: auto;
   color: var(--accent-bright);
   font-size: 15px;
+  font-size: calc(15px * var(--kiosk-text-scale, 1));
   font-weight: 800;
+  font-weight: calc(800 + var(--kiosk-font-weight-boost, 0));
 }
 
 .kiosk-progress {
@@ -533,6 +892,7 @@
   border-top: 1px solid var(--line-soft);
   color: var(--text-2);
   font-size: 12.5px;
+  font-size: calc(12.5px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-goal span {
@@ -579,12 +939,15 @@
 
 .kiosk-goal-card header strong {
   font-size: 16px;
+  font-size: calc(16px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-goal-card__points {
   color: var(--accent-bright);
   font-size: 14px;
+  font-size: calc(14px * var(--kiosk-text-scale, 1));
   font-weight: 800;
+  font-weight: calc(800 + var(--kiosk-font-weight-boost, 0));
 }
 
 .kiosk-goal-card__goal {
@@ -593,6 +956,7 @@
   gap: 6px;
   color: var(--text-2);
   font-size: 13px;
+  font-size: calc(13px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-goal-card__goal small {
@@ -605,12 +969,15 @@
   margin: 0;
   color: var(--muted);
   font-size: 12.5px;
+  font-size: calc(12.5px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-goal-card__pending {
   color: var(--amber);
   font-size: 12px;
+  font-size: calc(12px * var(--kiosk-text-scale, 1));
   font-weight: 700;
+  font-weight: calc(700 + var(--kiosk-font-weight-boost, 0));
 }
 
 /* --------------------------------- lists --------------------------------- */
@@ -628,6 +995,7 @@
   padding: 7px 2px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
   font-size: 15px;
+  font-size: calc(15px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-list__row:last-child {
@@ -677,7 +1045,9 @@ button.kiosk-list__row--action:disabled {
   border: 1px solid var(--line);
   border-radius: 6px;
   font-size: 14px;
+  font-size: calc(14px * var(--kiosk-text-scale, 1));
   font-weight: 700;
+  font-weight: calc(700 + var(--kiosk-font-weight-boost, 0));
 }
 
 .kiosk-list__row--done .kiosk-list__check {
@@ -713,18 +1083,21 @@ button.kiosk-list__row--action:disabled {
 .kiosk-list__row small {
   color: var(--muted);
   font-size: 12.5px;
+  font-size: calc(12.5px * var(--kiosk-text-scale, 1));
   white-space: nowrap;
 }
 
 .kiosk-list__row strong {
   color: var(--text);
   font-size: 14px;
+  font-size: calc(14px * var(--kiosk-text-scale, 1));
   white-space: nowrap;
 }
 
 .kiosk-slot--box .kiosk-list__row {
   padding: 5px 2px;
   font-size: 13.5px;
+  font-size: calc(13.5px * var(--kiosk-text-scale, 1));
 }
 
 /* -------------------------------- kitchen -------------------------------- */
@@ -750,13 +1123,16 @@ button.kiosk-list__row--action:disabled {
 .kiosk-tonight__label {
   color: var(--accent-bright);
   font-size: 11.5px;
+  font-size: calc(11.5px * var(--kiosk-text-scale, 1));
   font-weight: 800;
+  font-weight: calc(800 + var(--kiosk-font-weight-boost, 0));
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
 .kiosk-tonight > strong {
   font-size: 25px;
+  font-size: calc(25px * var(--kiosk-text-scale, 1));
   letter-spacing: -0.02em;
   line-height: 1.1;
 }
@@ -767,6 +1143,7 @@ button.kiosk-list__row--action:disabled {
   gap: 12px;
   color: var(--text-2);
   font-size: 13px;
+  font-size: calc(13px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-tonight__meta span {
@@ -805,7 +1182,9 @@ button.kiosk-list__row--action:disabled {
 .kiosk-week__name {
   color: var(--muted);
   font-size: 11px;
+  font-size: calc(11px * var(--kiosk-text-scale, 1));
   font-weight: 800;
+  font-weight: calc(800 + var(--kiosk-font-weight-boost, 0));
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -813,11 +1192,13 @@ button.kiosk-list__row--action:disabled {
 .kiosk-week__day small {
   color: var(--muted-2);
   font-size: 10.5px;
+  font-size: calc(10.5px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-week__day strong {
   overflow: hidden;
   font-size: 12.5px;
+  font-size: calc(12.5px * var(--kiosk-text-scale, 1));
   line-height: 1.25;
   display: -webkit-box;
   -webkit-line-clamp: 3;
@@ -828,7 +1209,9 @@ button.kiosk-list__row--action:disabled {
   margin-top: auto;
   color: var(--accent-bright);
   font-size: 10.5px;
+  font-size: calc(10.5px * var(--kiosk-text-scale, 1));
   font-weight: 700;
+  font-weight: calc(700 + var(--kiosk-font-weight-boost, 0));
 }
 
 .kiosk-recipe {
@@ -839,6 +1222,7 @@ button.kiosk-list__row--action:disabled {
 
 .kiosk-recipe > strong {
   font-size: 26px;
+  font-size: calc(26px * var(--kiosk-text-scale, 1));
   letter-spacing: -0.02em;
   line-height: 1.15;
 }
@@ -849,6 +1233,7 @@ button.kiosk-list__row--action:disabled {
   gap: 12px;
   color: var(--text-2);
   font-size: 13.5px;
+  font-size: calc(13.5px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-recipe__meta span {
@@ -861,6 +1246,7 @@ button.kiosk-list__row--action:disabled {
   margin: 0;
   color: var(--muted);
   font-size: 13.5px;
+  font-size: calc(13.5px * var(--kiosk-text-scale, 1));
   line-height: 1.45;
 }
 
@@ -869,7 +1255,123 @@ button.kiosk-list__row--action:disabled {
   padding-left: 18px;
   color: var(--text-2);
   font-size: 13.5px;
+  font-size: calc(13.5px * var(--kiosk-text-scale, 1));
   line-height: 1.6;
+}
+
+.kiosk-kitchen__recipe {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: rgba(var(--panel-2-rgb), 0.32);
+}
+
+.kiosk-kitchen.kiosk-kitchen--with-recipe .kiosk-week {
+  flex: 0 0 auto;
+  grid-auto-rows: auto;
+}
+
+.kiosk-recipe__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+}
+
+.kiosk-recipe__title h3,
+.kiosk-recipe__section h3 {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-size: calc(12px * var(--kiosk-text-scale, 1));
+  font-weight: 800;
+  font-weight: calc(800 + var(--kiosk-font-weight-boost, 0));
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.kiosk-recipe__title strong {
+  font-size: 20px;
+  font-size: calc(20px * var(--kiosk-text-scale, 1));
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.kiosk-recipe__sections--kitchen {
+  gap: 12px 28px;
+}
+
+.kiosk-recipe__section h3 {
+  margin-bottom: 6px;
+}
+
+.kiosk-recipe--panel .kiosk-recipe__ingredients,
+.kiosk-kitchen__recipe .kiosk-recipe__ingredients {
+  font-size: 13.5px;
+  font-size: calc(13.5px * var(--kiosk-text-scale, 1));
+  line-height: 1.55;
+}
+
+.kiosk-recipe__steps li {
+  margin-bottom: 4px;
+}
+
+.kiosk-recipe__note,
+.kiosk-recipe__notice {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-size: calc(13px * var(--kiosk-text-scale, 1));
+  line-height: 1.4;
+}
+
+.kiosk-recipe__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.kiosk-recipe__action {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 13px;
+  border: 1px solid rgba(var(--accent-rgb), 0.55);
+  border-radius: 999px;
+  background: rgba(var(--accent-rgb), 0.16);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-size: calc(13px * var(--kiosk-text-scale, 1));
+  font-weight: 700;
+  font-weight: calc(700 + var(--kiosk-font-weight-boost, 0));
+  cursor: pointer;
+}
+
+.kiosk-recipe__action:hover,
+.kiosk-recipe__action:focus-visible {
+  border-color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.28);
+  outline: none;
+}
+
+.kiosk-slot--full .kiosk-kitchen__recipe {
+  padding: 14px 18px;
+}
+
+.kiosk-slot--full .kiosk-kitchen__recipe .kiosk-recipe__sections--kitchen {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: start;
+}
+
+.kiosk-slot--full .kiosk-kitchen__recipe .kiosk-recipe__ingredients {
+  font-size: 15px;
+  font-size: calc(15px * var(--kiosk-text-scale, 1));
 }
 
 /* -------------------------------- cookbook ------------------------------- */
@@ -917,6 +1419,7 @@ button.kiosk-list__row--action:disabled {
   margin: 14px 0 6px;
   color: var(--muted);
   font-size: 12.5px;
+  font-size: calc(12.5px * var(--kiosk-text-scale, 1));
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -929,6 +1432,7 @@ button.kiosk-list__row--action:disabled {
   margin-top: 12px;
   color: var(--text-2);
   font-size: 13.5px;
+  font-size: calc(13.5px * var(--kiosk-text-scale, 1));
 }
 
 /* The open recipe is the wall's reading page. It uses the whole panel: big
@@ -966,6 +1470,7 @@ button.kiosk-list__row--action:disabled {
   margin: 0 0 10px;
   color: var(--accent-bright);
   font-size: 16px;
+  font-size: calc(16px * var(--kiosk-text-scale, 1));
   letter-spacing: 0.08em;
 }
 
@@ -973,6 +1478,7 @@ button.kiosk-list__row--action:disabled {
   gap: 18px;
   color: var(--text-2);
   font-size: 20px;
+  font-size: calc(20px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-recipe--open .kiosk-recipe__ingredients {
@@ -980,6 +1486,7 @@ button.kiosk-list__row--action:disabled {
   padding-left: 30px;
   color: var(--text);
   font-size: 21px;
+  font-size: calc(21px * var(--kiosk-text-scale, 1));
   line-height: 1.5;
 }
 
@@ -990,6 +1497,7 @@ button.kiosk-list__row--action:disabled {
 .kiosk-recipe--open .kiosk-recipe__ingredients li::marker {
   color: var(--accent-bright);
   font-weight: 700;
+  font-weight: calc(700 + var(--kiosk-font-weight-boost, 0));
 }
 
 .kiosk-recipe--open .kiosk-cookbook__notes {
@@ -998,6 +1506,7 @@ button.kiosk-list__row--action:disabled {
   border-top: 1px solid var(--line-soft);
   color: var(--text-2);
   font-size: 19px;
+  font-size: calc(19px * var(--kiosk-text-scale, 1));
   line-height: 1.45;
 }
 
@@ -1034,10 +1543,12 @@ button.kiosk-list__row--action:disabled {
 
 .kiosk-slot--full .kiosk-panel--cookbook .kiosk-panel__head h2 {
   font-size: 38px;
+  font-size: calc(38px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-slot--full .kiosk-panel--cookbook .kiosk-panel__head p {
   font-size: 20px;
+  font-size: calc(20px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-slot--full .kiosk-panel--cookbook .kiosk-panel__body {
@@ -1048,34 +1559,41 @@ button.kiosk-list__row--action:disabled {
   margin-bottom: 18px;
   padding: 9px 18px;
   font-size: 17px;
+  font-size: calc(17px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-slot--full .kiosk-cookbook__row {
   padding: 12px 14px;
   font-size: 20px;
+  font-size: calc(20px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-slot--full .kiosk-cookbook__row small {
   font-size: 16px;
+  font-size: calc(16px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-slot--full .kiosk-cookbook--open .kiosk-recipe__meta {
   font-size: 22px;
+  font-size: calc(22px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-slot--full .kiosk-cookbook--open .kiosk-recipe__section h3 {
   margin-bottom: 12px;
   font-size: 18px;
+  font-size: calc(18px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-slot--full .kiosk-cookbook--open .kiosk-recipe__ingredients {
   padding-left: 36px;
   font-size: 26px;
+  font-size: calc(26px * var(--kiosk-text-scale, 1));
   line-height: 1.45;
 }
 
 .kiosk-slot--full .kiosk-cookbook--open .kiosk-cookbook__notes {
   font-size: 21px;
+  font-size: calc(21px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-slot--full .kiosk-cookbook--open .kiosk-recipe__photo {
@@ -1108,7 +1626,9 @@ button.kiosk-list__row--action:disabled {
   display: block;
   color: var(--muted);
   font-size: 11.5px;
+  font-size: calc(11.5px * var(--kiosk-text-scale, 1));
   font-weight: 700;
+  font-weight: calc(700 + var(--kiosk-font-weight-boost, 0));
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -1117,6 +1637,7 @@ button.kiosk-list__row--action:disabled {
   display: block;
   margin-top: 4px;
   font-size: 21px;
+  font-size: calc(21px * var(--kiosk-text-scale, 1));
   letter-spacing: -0.02em;
 }
 
@@ -1138,11 +1659,13 @@ button.kiosk-list__row--action:disabled {
   justify-content: space-between;
   gap: 8px;
   font-size: 14px;
+  font-size: calc(14px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-budget-line small {
   color: var(--muted);
   font-size: 12px;
+  font-size: calc(12px * var(--kiosk-text-scale, 1));
 }
 
 /* ---------------------------------- trips -------------------------------- */
@@ -1167,13 +1690,16 @@ button.kiosk-list__row--action:disabled {
 .kiosk-trip__destination {
   color: var(--accent-2);
   font-size: 12px;
+  font-size: calc(12px * var(--kiosk-text-scale, 1));
   font-weight: 800;
+  font-weight: calc(800 + var(--kiosk-font-weight-boost, 0));
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
 .kiosk-trip__hero > strong {
   font-size: 30px;
+  font-size: calc(30px * var(--kiosk-text-scale, 1));
   letter-spacing: -0.03em;
   line-height: 1.05;
 }
@@ -1181,13 +1707,16 @@ button.kiosk-list__row--action:disabled {
 .kiosk-trip__hero > small {
   color: var(--text-2);
   font-size: 13px;
+  font-size: calc(13px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-trip__tasks h3 {
   margin: 0 0 4px;
   color: var(--muted);
   font-size: 11.5px;
+  font-size: calc(11.5px * var(--kiosk-text-scale, 1));
   font-weight: 800;
+  font-weight: calc(800 + var(--kiosk-font-weight-boost, 0));
   letter-spacing: 0.09em;
   text-transform: uppercase;
 }
@@ -1199,6 +1728,7 @@ button.kiosk-list__row--action:disabled {
   margin: 9px 0;
   color: var(--muted);
   font-size: 12px;
+  font-size: calc(12px * var(--kiosk-text-scale, 1));
 }
 
 /* -------------------------------- ambient -------------------------------- */
@@ -1262,6 +1792,7 @@ button.kiosk-list__row--action:disabled {
   display: block;
   font-size: clamp(64px, 9vw, 132px);
   font-weight: 800;
+  font-weight: calc(800 + var(--kiosk-font-weight-boost, 0));
   letter-spacing: -0.055em;
   line-height: 0.95;
   text-shadow: 0 8px 40px rgba(0, 0, 0, 0.45);
@@ -1272,6 +1803,7 @@ button.kiosk-list__row--action:disabled {
   margin-top: 8px;
   color: var(--text-2);
   font-size: 21px;
+  font-size: calc(21px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-ambient__now {
@@ -1284,6 +1816,7 @@ button.kiosk-list__row--action:disabled {
   display: block;
   font-size: clamp(46px, 5.5vw, 76px);
   font-weight: 800;
+  font-weight: calc(800 + var(--kiosk-font-weight-boost, 0));
   letter-spacing: -0.045em;
   line-height: 1;
 }
@@ -1292,6 +1825,7 @@ button.kiosk-list__row--action:disabled {
   margin-left: 3px;
   font-size: 0.42em;
   font-weight: 700;
+  font-weight: calc(700 + var(--kiosk-font-weight-boost, 0));
   letter-spacing: 0;
 }
 
@@ -1300,7 +1834,9 @@ button.kiosk-list__row--action:disabled {
   margin-top: 4px;
   color: var(--text-2);
   font-size: 19px;
+  font-size: calc(19px * var(--kiosk-text-scale, 1));
   font-weight: 650;
+  font-weight: calc(650 + var(--kiosk-font-weight-boost, 0));
 }
 
 .kiosk-ambient__now em {
@@ -1308,8 +1844,10 @@ button.kiosk-list__row--action:disabled {
   margin-top: 6px;
   color: var(--amber);
   font-size: 12.5px;
+  font-size: calc(12.5px * var(--kiosk-text-scale, 1));
   font-style: normal;
   font-weight: 700;
+  font-weight: calc(700 + var(--kiosk-font-weight-boost, 0));
 }
 
 .kiosk-ambient__forecast {
@@ -1331,18 +1869,22 @@ button.kiosk-list__row--action:disabled {
 .kiosk-ambient__forecast span {
   color: var(--text-2);
   font-size: 13px;
+  font-size: calc(13px * var(--kiosk-text-scale, 1));
   font-weight: 800;
+  font-weight: calc(800 + var(--kiosk-font-weight-boost, 0));
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 
 .kiosk-ambient__forecast strong {
   font-size: 16px;
+  font-size: calc(16px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-ambient__forecast small {
   color: var(--muted);
   font-weight: 600;
+  font-weight: calc(600 + var(--kiosk-font-weight-boost, 0));
 }
 
 .kiosk-ambient__meta {
@@ -1351,6 +1893,7 @@ button.kiosk-list__row--action:disabled {
   gap: 8px 18px;
   color: var(--muted);
   font-size: 12px;
+  font-size: calc(12px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-ambient__meta a {
@@ -1371,6 +1914,7 @@ button.kiosk-list__row--action:disabled {
 .kiosk-clock-page strong {
   font-size: clamp(80px, 12vw, 180px);
   font-weight: 800;
+  font-weight: calc(800 + var(--kiosk-font-weight-boost, 0));
   letter-spacing: -0.06em;
   line-height: 0.95;
 }
@@ -1378,11 +1922,13 @@ button.kiosk-list__row--action:disabled {
 .kiosk-clock-page span {
   color: var(--text-2);
   font-size: 24px;
+  font-size: calc(24px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-clock-page small {
   color: var(--muted);
   font-size: 16px;
+  font-size: calc(16px * var(--kiosk-text-scale, 1));
 }
 
 /* ------------------------------- responsive ------------------------------ */
@@ -1399,6 +1945,15 @@ button.kiosk-list__row--action:disabled {
 }
 
 @media (max-width: 900px) {
+  .kiosk-calendar-week,
+  .kiosk-calendar-week-board {
+    height: auto;
+  }
+
+  .kiosk-calendar-week {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .kiosk-page--studio {
     height: auto;
     min-height: 100vh;
@@ -1429,11 +1984,13 @@ button.kiosk-list__row--action:disabled {
     grid-column: auto;
   }
 
-  .kiosk-calendar-layout {
-    flex-direction: column;
+  .kiosk-calendar-layout,
+  .kiosk-slot--column .kiosk-calendar-layout {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
   }
 
-  .kiosk-agenda {
+  .kiosk-calendar-layout .kiosk-agenda {
     width: auto;
     max-width: none;
     min-width: 0;
@@ -1626,10 +2183,310 @@ button.kiosk-list__row--action:disabled {
   border-top: 1px solid var(--line-soft);
 }
 
+.studio-dnd {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.studio-dnd__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.studio-dnd__title {
+  font-size: 12.5px;
+  font-weight: 750;
+  color: var(--text-2);
+}
+
 .studio-slots {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 8px;
+}
+
+.studio-board {
+  align-items: stretch;
+}
+
+.studio-board--full {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.studio-board--two-columns,
+.studio-board--four-panels {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.studio-board--six-panels {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.studio-board--main-sidebar {
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+
+.studio-board--main-sidebar > .studio-slot-tile:first-child {
+  grid-row: span 2;
+}
+
+.studio-board--main-bottom {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.studio-board--main-bottom > .studio-slot-tile:first-child {
+  grid-column: span 2;
+}
+
+.studio-slot-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  min-height: 112px;
+  padding: 9px;
+  border: 1px dashed var(--line-soft);
+  border-radius: 10px;
+  background: rgba(var(--panel-rgb), 0.35);
+  transition: border-color 120ms ease, background 120ms ease, opacity 120ms ease;
+}
+
+.studio-slot-tile.has-module {
+  border-style: solid;
+  background: rgba(var(--panel-2-rgb), 0.48);
+}
+
+.studio-slot-tile.is-unavailable {
+  border-color: rgba(var(--amber-rgb), 0.5);
+}
+
+.studio-slot-tile.is-dragging {
+  opacity: 0.45;
+}
+
+.studio-slot-tile.is-over,
+.studio-remove-zone.is-over {
+  border-color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.12);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.studio-slot-tile__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 20px;
+}
+
+.studio-slot-tile__label {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 750;
+  letter-spacing: 0.05em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.studio-slot-tile__remove {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+}
+
+.studio-slot-tile__module {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: rgba(var(--panel-rgb), 0.7);
+  cursor: grab;
+}
+
+.studio-slot-tile__module:active,
+.studio-palette-tile:active {
+  cursor: grabbing;
+}
+
+.studio-drag-handle {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1;
+  letter-spacing: -1px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.studio-slot-tile__text,
+.studio-palette-tile__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.studio-slot-tile__text strong,
+.studio-palette-tile__text strong {
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+.studio-slot-tile__text small,
+.studio-palette-tile__text small {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.studio-slot-tile__empty {
+  display: grid;
+  flex: 1 1 auto;
+  place-items: center;
+  min-height: 44px;
+  padding: 6px;
+  border-radius: 8px;
+  background: rgba(var(--panel-rgb), 0.25);
+  color: var(--muted);
+  font-size: 11px;
+  text-align: center;
+}
+
+.studio-slot-tile__pick {
+  display: block;
+  margin-top: auto;
+}
+
+.studio-slot-tile__select {
+  width: 100%;
+  height: 30px;
+  padding: 0 7px;
+  font-size: 11.5px;
+}
+
+.studio-remove-zone {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 8px 11px;
+  border: 1px dashed var(--line-soft);
+  border-radius: 9px;
+  color: var(--muted);
+  font-size: 11.5px;
+  transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+}
+
+.studio-remove-zone.is-active {
+  border-color: rgba(var(--red-rgb), 0.45);
+  color: var(--text-2);
+}
+
+.studio-remove-zone.is-over {
+  border-color: rgba(var(--red-rgb), 0.8);
+  background: rgba(var(--red-rgb), 0.12);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px rgba(var(--red-rgb), 0.6);
+}
+
+.studio-palette {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 7px;
+  padding: 9px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: rgba(var(--panel-rgb), 0.3);
+}
+
+.studio-palette-tile {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 9px;
+  background: rgba(var(--panel-2-rgb), 0.5);
+  cursor: grab;
+}
+
+.studio-palette-tile.is-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.studio-palette-tile__text {
+  flex: 1 1 auto;
+}
+
+.studio-palette-tile__add {
+  flex: 0 0 auto;
+  padding: 0 7px;
+  height: 26px;
+  font-size: 11px;
+}
+
+.studio-device-lock {
+  padding: 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: rgba(var(--panel-rgb), 0.35);
+}
+
+.kiosk-locked {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: 11px;
+  background: rgba(var(--panel-2-rgb), 0.65);
+  color: var(--text-2);
+  font-size: 14px;
+  font-size: calc(14px * var(--kiosk-text-scale, 1));
+  font-weight: 700;
+  font-weight: calc(700 + var(--kiosk-font-weight-boost, 0));
+}
+
+.studio-module-policy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.studio-module-policy__item strong {
+  color: var(--text-2);
+  font-weight: 700;
+}
+
+.studio-display-visibility {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: rgba(var(--panel-rgb), 0.35);
 }
 
 .studio-toggles {
@@ -1691,6 +2548,22 @@ button.kiosk-list__row--action:disabled {
   .studio-page__dwell {
     margin-left: 26px;
   }
+
+  .studio-board--six-panels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .studio-board--main-sidebar,
+  .studio-board--main-bottom {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+
+  .studio-board--main-sidebar > .studio-slot-tile:first-child,
+  .studio-board--main-bottom > .studio-slot-tile:first-child {
+    grid-row: auto;
+    grid-column: auto;
+  }
 }
 
 /* --------------------------- layout refinements --------------------------- */
@@ -1705,11 +2578,13 @@ button.kiosk-list__row--action:disabled {
 
 .kiosk-slot--box .kiosk-day__label span {
   font-size: 14px;
+  font-size: calc(14px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-slot--box .kiosk-day__label small {
   margin-top: 1px;
   font-size: 11.5px;
+  font-size: calc(11.5px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-slot--box .kiosk-day__events {
@@ -1720,28 +2595,53 @@ button.kiosk-list__row--action:disabled {
   grid-template-columns: 64px minmax(0, 1fr) auto;
   gap: 7px;
   font-size: 14px;
+  font-size: calc(14px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-slot--box .kiosk-event__time,
 .kiosk-slot--box .kiosk-event__where {
   font-size: 12px;
+  font-size: calc(12px * var(--kiosk-text-scale, 1));
 }
 
-/* Family colour key above the agenda. */
+/* Category and member key above the agenda. */
 .kiosk-agenda__legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 3px 12px;
+  align-items: center;
+  gap: 4px 14px;
   margin-bottom: 2px;
-  color: var(--muted);
-  font-size: 12px;
+  color: var(--text-2);
+  font-size: 13px;
+  font-size: calc(13px * var(--kiosk-text-scale, 1));
   font-weight: 650;
+  font-weight: calc(650 + var(--kiosk-font-weight-boost, 0));
 }
 
 .kiosk-agenda__legend > span {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  white-space: nowrap;
+}
+
+.kiosk-agenda__legend-avatar {
+  width: 21px;
+  height: 21px;
+  flex: 0 0 21px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--member-colour, var(--line));
+  border-radius: 50%;
+  background: rgba(var(--panel-rgb), 0.85);
+  font-size: 13px;
+  font-size: calc(13px * var(--kiosk-text-scale, 1));
+  line-height: 1;
+}
+
+.kiosk-agenda__members {
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--line-soft);
 }
 
 /* Chores fill the page on a full-screen slot instead of sitting in a short
@@ -1758,10 +2658,12 @@ button.kiosk-list__row--action:disabled {
 
 .kiosk-slot--full .kiosk-person-card > header strong {
   font-size: 27px;
+  font-size: calc(27px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-slot--full .kiosk-person-card > header small {
   font-size: 14px;
+  font-size: calc(14px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-slot--full .kiosk-person-card .kiosk-person__avatar {
@@ -1769,10 +2671,12 @@ button.kiosk-list__row--action:disabled {
   height: 62px;
   flex-basis: 62px;
   font-size: 30px;
+  font-size: calc(30px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-slot--full .kiosk-person-card__percent {
   font-size: 24px;
+  font-size: calc(24px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-slot--full .kiosk-person-card .kiosk-progress {
@@ -1782,14 +2686,17 @@ button.kiosk-list__row--action:disabled {
 .kiosk-slot--full .kiosk-chore {
   padding: 7px 0;
   font-size: 18px;
+  font-size: calc(18px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-slot--full .kiosk-chore small {
   font-size: 14px;
+  font-size: calc(14px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-slot--full .kiosk-goal {
   font-size: 15px;
+  font-size: calc(15px * var(--kiosk-text-scale, 1));
 }
 
 /* The kitchen week becomes a 4-column grid of taller cards on the main slot,
@@ -1809,19 +2716,23 @@ button.kiosk-list__row--action:disabled {
 
 .kiosk-slot--full .kiosk-week__name {
   font-size: 12px;
+  font-size: calc(12px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-slot--full .kiosk-week__day small {
   font-size: 11.5px;
+  font-size: calc(11.5px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-slot--full .kiosk-week__day strong {
   font-size: 16px;
+  font-size: calc(16px * var(--kiosk-text-scale, 1));
   -webkit-line-clamp: 4;
 }
 
 .kiosk-slot--full .kiosk-week__cook {
   font-size: 12px;
+  font-size: calc(12px * var(--kiosk-text-scale, 1));
 }
 
 /* Larger rows and totals in the full-width finance and trip columns, where
@@ -1830,20 +2741,24 @@ button.kiosk-list__row--action:disabled {
 .kiosk-slot--wide .kiosk-list__row {
   padding: 10px 3px;
   font-size: 17px;
+  font-size: calc(17px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-slot--column .kiosk-list__row small,
 .kiosk-slot--wide .kiosk-list__row small {
   font-size: 13.5px;
+  font-size: calc(13.5px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-slot--column .kiosk-list__row strong,
 .kiosk-slot--wide .kiosk-list__row strong {
   font-size: 16px;
+  font-size: calc(16px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-slot--column .kiosk-finance__totals strong {
   font-size: 25px;
+  font-size: calc(25px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-slot--column .kiosk-budget-lines {
@@ -1852,10 +2767,12 @@ button.kiosk-list__row--action:disabled {
 
 .kiosk-slot--column .kiosk-budget-line > div:first-child {
   font-size: 16px;
+  font-size: calc(16px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-slot--column .kiosk-budget-line > div:first-child small {
   font-size: 13px;
+  font-size: calc(13px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-slot--column .kiosk-budget-line .kiosk-progress {
@@ -1864,10 +2781,12 @@ button.kiosk-list__row--action:disabled {
 
 .kiosk-slot--column .kiosk-trip__hero > strong {
   font-size: 38px;
+  font-size: calc(38px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-slot--column .kiosk-trip__hero > small {
   font-size: 15px;
+  font-size: calc(15px * var(--kiosk-text-scale, 1));
 }
 
 /* Weather is the ambient surface: the header keeps the brand and the exit
@@ -1883,6 +2802,7 @@ button.kiosk-list__row--action:disabled {
 
 .kiosk-page--ambient .kiosk-brand__text strong {
   font-size: 20px;
+  font-size: calc(20px * var(--kiosk-text-scale, 1));
 }
 
 /* Wide person cards: identity, work and rewards read as three columns, so two
@@ -1921,6 +2841,7 @@ button.kiosk-list__row--action:disabled {
   margin-left: 0;
   margin-top: 2px;
   font-size: 30px;
+  font-size: calc(30px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-slot--full .kiosk-person-card__main {
@@ -1942,10 +2863,12 @@ button.kiosk-list__row--action:disabled {
 
 .kiosk-slot--full .kiosk-person-card__reward .kiosk-goal span {
   font-size: 15px;
+  font-size: calc(15px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-slot--full .kiosk-person-card__reward .kiosk-goal strong {
   font-size: 17px;
+  font-size: calc(17px * var(--kiosk-text-scale, 1));
 }
 
 @media (max-width: 1400px) {
@@ -1965,14 +2888,17 @@ button.kiosk-list__row--action:disabled {
    maximum sizes the 1080p display uses. */
 .kiosk-root--scaled .kiosk-ambient__clock strong {
   font-size: 132px;
+  font-size: calc(132px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-root--scaled .kiosk-ambient__temp {
   font-size: 76px;
+  font-size: calc(76px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-root--scaled .kiosk-clock-page strong {
   font-size: 180px;
+  font-size: calc(180px * var(--kiosk-text-scale, 1));
 }
 
 /* On a wall display the week reads as a plan, not seven tall tiles: one wide
@@ -2000,6 +2926,7 @@ button.kiosk-list__row--action:disabled {
     grid-column: 1;
     grid-row: 1;
     font-size: 12.5px;
+    font-size: calc(12.5px * var(--kiosk-text-scale, 1));
   }
 
   .kiosk-slot--full .kiosk-week__day small,
@@ -2007,6 +2934,7 @@ button.kiosk-list__row--action:disabled {
     grid-column: 1;
     grid-row: 2;
     font-size: 12px;
+    font-size: calc(12px * var(--kiosk-text-scale, 1));
   }
 
   .kiosk-slot--full .kiosk-week__day strong,
@@ -2014,6 +2942,7 @@ button.kiosk-list__row--action:disabled {
     grid-column: 2;
     grid-row: 1 / span 2;
     font-size: 19px;
+    font-size: calc(19px * var(--kiosk-text-scale, 1));
     line-height: 1.25;
     -webkit-line-clamp: 2;
   }
@@ -2024,6 +2953,7 @@ button.kiosk-list__row--action:disabled {
     grid-row: 1 / span 2;
     margin: 0;
     font-size: 14px;
+    font-size: calc(14px * var(--kiosk-text-scale, 1));
     text-align: right;
   }
 }
@@ -2037,7 +2967,9 @@ button.kiosk-list__row--action:disabled {
   display: block;
   color: var(--muted);
   font-size: 11.5px;
+  font-size: calc(11.5px * var(--kiosk-text-scale, 1));
   font-weight: 700;
+  font-weight: calc(700 + var(--kiosk-font-weight-boost, 0));
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
@@ -2047,6 +2979,7 @@ button.kiosk-list__row--action:disabled {
   margin-top: 2px;
   color: var(--accent-bright);
   font-size: 17px;
+  font-size: calc(17px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-budget-overview {
@@ -2058,6 +2991,7 @@ button.kiosk-list__row--action:disabled {
 .kiosk-budget-overview small {
   color: var(--muted);
   font-size: 12.5px;
+  font-size: calc(12.5px * var(--kiosk-text-scale, 1));
 }
 
 /* Bills gain their own totals row and the list follows beneath it. */
@@ -2297,6 +3231,7 @@ button.kiosk-list__row--action:disabled {
   .kiosk-slot--box .kiosk-person-card__percent {
     margin-left: auto;
     font-size: 17px;
+    font-size: calc(17px * var(--kiosk-text-scale, 1));
   }
 
   .kiosk-slot--box .kiosk-person-card__main {
@@ -2312,6 +3247,7 @@ button.kiosk-list__row--action:disabled {
     min-height: 24px;
     padding: 2px 0;
     font-size: 11.5px;
+    font-size: calc(11.5px * var(--kiosk-text-scale, 1));
   }
 }
 
@@ -2327,10 +3263,12 @@ button.kiosk-list__row--action:disabled {
   border-radius: 10px;
   background: rgba(var(--panel-1-rgb), 0.92);
   font-size: 14px;
+  font-size: calc(14px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-official-alert strong {
   font-size: 14px;
+  font-size: calc(14px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-official-alert span {
@@ -2378,4 +3316,799 @@ button.kiosk-list__row--action:disabled {
 .kiosk-photo-page footer strong {
   color: #f4f7ff;
   font-weight: 700;
+  font-weight: calc(700 + var(--kiosk-font-weight-boost, 0));
+}
+
+/* ------------------------------------------------------------------------- */
+/* Living-room readability: larger type on scaled wall displays              */
+/* ------------------------------------------------------------------------- */
+.kiosk-root--scaled .kiosk-slot--box .kiosk-panel__head h2,
+.kiosk-root--scaled .kiosk-slot--column .kiosk-panel__head h2 { font-size: calc(27px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--box .kiosk-panel__head p,
+.kiosk-root--scaled .kiosk-slot--column .kiosk-panel__head p { font-size: calc(17px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--box .kiosk-count { font-size: calc(16px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--box .kiosk-message strong,
+.kiosk-root--scaled .kiosk-slot--column .kiosk-message strong { font-size: calc(24px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--box .kiosk-message span,
+.kiosk-root--scaled .kiosk-slot--column .kiosk-message span { font-size: calc(18px * var(--kiosk-text-scale, 1)); }
+/* Full-screen and wide calendar slots use living-room sizes. Column and box
+   slots (for example the Family overview) keep compact month cells so the
+   small chips still show readable words. */
+.kiosk-root--scaled .kiosk-slot--full .kiosk-calendar__weekday,
+.kiosk-root--scaled .kiosk-slot--wide .kiosk-calendar__weekday { font-size: calc(17px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--full .kiosk-calendar__day,
+.kiosk-root--scaled .kiosk-slot--wide .kiosk-calendar__day { font-size: calc(26px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--full .kiosk-calendar__chip,
+.kiosk-root--scaled .kiosk-slot--wide .kiosk-calendar__chip {
+  padding: 2px 7px 2px 10px;
+  border-left-width: var(--event-accent-width-tv);
+  font-size: 19px;
+  font-size: calc(19px * var(--kiosk-text-scale, 1));
+}
+.kiosk-root--scaled .kiosk-slot--full .kiosk-calendar__more,
+.kiosk-root--scaled .kiosk-slot--wide .kiosk-calendar__more { font-size: calc(17px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--full .kiosk-calendar-week__head,
+.kiosk-root--scaled .kiosk-slot--wide .kiosk-calendar-week__head { font-size: calc(17px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--full .kiosk-calendar-week__head strong,
+.kiosk-root--scaled .kiosk-slot--wide .kiosk-calendar-week__head strong { font-size: calc(28px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--full .kiosk-calendar-week__day,
+.kiosk-root--scaled .kiosk-slot--wide .kiosk-calendar-week__day { gap: 9px; padding: 11px; }
+.kiosk-root--scaled .kiosk-slot--full .kiosk-calendar-event,
+.kiosk-root--scaled .kiosk-slot--wide .kiosk-calendar-event {
+  padding: 8px 10px;
+  border-left-width: var(--event-accent-width-tv);
+}
+.kiosk-root--scaled .kiosk-slot--full .kiosk-calendar-event__time,
+.kiosk-root--scaled .kiosk-slot--wide .kiosk-calendar-event__time { font-size: calc(16px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--full .kiosk-calendar-event__title,
+.kiosk-root--scaled .kiosk-slot--wide .kiosk-calendar-event__title { font-size: calc(21px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--full .kiosk-calendar-event__meta,
+.kiosk-root--scaled .kiosk-slot--wide .kiosk-calendar-event__meta { font-size: calc(15px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--full .kiosk-calendar-week__legend,
+.kiosk-root--scaled .kiosk-slot--wide .kiosk-calendar-week__legend { font-size: calc(16px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--full .kiosk-calendar-event__person,
+.kiosk-root--scaled .kiosk-slot--wide .kiosk-calendar-event__person { width: 28px; height: 28px; flex-basis: 28px; font-size: calc(16px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--full .kiosk-calendar-event__more-people,
+.kiosk-root--scaled .kiosk-slot--wide .kiosk-calendar-event__more-people { font-size: calc(13px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--full .kiosk-calendar-week__empty,
+.kiosk-root--scaled .kiosk-slot--wide .kiosk-calendar-week__empty { font-size: calc(24px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--full .kiosk-kitchen__recipe,
+.kiosk-root--scaled .kiosk-slot--wide .kiosk-kitchen__recipe { padding: 16px 20px; gap: 11px; }
+.kiosk-root--scaled .kiosk-slot--full .kiosk-kitchen__recipe .kiosk-recipe__title strong,
+.kiosk-root--scaled .kiosk-slot--wide .kiosk-kitchen__recipe .kiosk-recipe__title strong { font-size: calc(25px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--full .kiosk-kitchen__recipe .kiosk-recipe__ingredients,
+.kiosk-root--scaled .kiosk-slot--wide .kiosk-kitchen__recipe .kiosk-recipe__ingredients { font-size: calc(20px * var(--kiosk-text-scale, 1)); line-height: 1.45; }
+.kiosk-root--scaled .kiosk-slot--full .kiosk-kitchen__recipe .kiosk-recipe__section h3,
+.kiosk-root--scaled .kiosk-slot--wide .kiosk-kitchen__recipe .kiosk-recipe__section h3 { font-size: calc(17px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--full .kiosk-recipe__action,
+.kiosk-root--scaled .kiosk-slot--wide .kiosk-recipe__action,
+.kiosk-root--scaled .kiosk-slot--full .kiosk-recipe--open .kiosk-recipe__action { padding: 11px 18px; font-size: calc(19px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--column .kiosk-calendar__cell { padding: 6px 7px; gap: 3px; }
+.kiosk-root--scaled .kiosk-slot--box .kiosk-calendar__cell { padding: 5px; gap: 2px; }
+.kiosk-root--scaled .kiosk-slot--column .kiosk-calendar__day { font-size: calc(18px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--box .kiosk-calendar__day { font-size: calc(16px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--column .kiosk-calendar__chip {
+  padding: 2px 6px 2px 8px;
+  border-left-width: 6px;
+  font-size: 14px;
+  font-size: calc(14px * var(--kiosk-text-scale, 1));
+}
+.kiosk-root--scaled .kiosk-slot--box .kiosk-calendar__chip {
+  padding: 1px 3px 1px 4px;
+  border-left-width: 4px;
+  font-size: 11.5px;
+  font-size: calc(11.5px * var(--kiosk-text-scale, 1));
+}
+.kiosk-root--scaled .kiosk-slot--column .kiosk-calendar__more { font-size: calc(13px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--box .kiosk-calendar__more { font-size: calc(11px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--column .kiosk-agenda h3 { font-size: calc(19px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--column .kiosk-agenda__legend { gap: 5px 14px; font-size: calc(15px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--column .kiosk-agenda__legend-avatar { width: 26px; height: 26px; flex-basis: 26px; font-size: calc(16px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--column .kiosk-agenda__item {
+  grid-template-columns: 104px minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 10px 12px 10px 14px;
+  border-left-width: var(--event-accent-width-tv);
+}
+.kiosk-root--scaled .kiosk-slot--column .kiosk-agenda__date { font-size: calc(16px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--column .kiosk-agenda__time { font-size: calc(19px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--column .kiosk-agenda__title { font-size: calc(21px * var(--kiosk-text-scale, 1)); line-height: 1.25; }
+.kiosk-root--scaled .kiosk-slot--column .kiosk-agenda__meta,
+.kiosk-root--scaled .kiosk-slot--column .kiosk-agenda__category { font-size: calc(15px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--column .kiosk-agenda__swatch { width: 11px; height: 11px; flex-basis: 11px; }
+.kiosk-root--scaled .kiosk-slot--column .kiosk-agenda__person { width: 34px; height: 34px; flex-basis: 34px; font-size: calc(19px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--column .kiosk-agenda__more-people { font-size: calc(14px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--column .kiosk-agenda__empty { font-size: calc(18px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--full .kiosk-agenda h3,
+.kiosk-root--scaled .kiosk-slot--wide .kiosk-agenda h3 { font-size: calc(21px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--full .kiosk-agenda__legend,
+.kiosk-root--scaled .kiosk-slot--wide .kiosk-agenda__legend { gap: 5px 16px; font-size: calc(17px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--full .kiosk-agenda__legend-avatar,
+.kiosk-root--scaled .kiosk-slot--wide .kiosk-agenda__legend-avatar { width: 28px; height: 28px; flex-basis: 28px; font-size: calc(18px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--full .kiosk-agenda__item,
+.kiosk-root--scaled .kiosk-slot--wide .kiosk-agenda__item {
+  grid-template-columns: 112px minmax(0, 1fr) auto;
+  gap: 14px;
+  padding: 12px 14px 12px 16px;
+  border-left-width: var(--event-accent-width-tv);
+}
+.kiosk-root--scaled .kiosk-slot--full .kiosk-agenda__date,
+.kiosk-root--scaled .kiosk-slot--wide .kiosk-agenda__date { font-size: calc(18px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--full .kiosk-agenda__time,
+.kiosk-root--scaled .kiosk-slot--wide .kiosk-agenda__time { font-size: calc(21px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--full .kiosk-agenda__title,
+.kiosk-root--scaled .kiosk-slot--wide .kiosk-agenda__title { font-size: calc(25px * var(--kiosk-text-scale, 1)); line-height: 1.25; }
+.kiosk-root--scaled .kiosk-slot--full .kiosk-agenda__meta,
+.kiosk-root--scaled .kiosk-slot--wide .kiosk-agenda__meta { font-size: calc(17px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--full .kiosk-agenda__category,
+.kiosk-root--scaled .kiosk-slot--wide .kiosk-agenda__category { font-size: calc(17px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--full .kiosk-agenda__swatch,
+.kiosk-root--scaled .kiosk-slot--wide .kiosk-agenda__swatch { width: 12px; height: 12px; flex-basis: 12px; }
+.kiosk-root--scaled .kiosk-slot--full .kiosk-agenda__person,
+.kiosk-root--scaled .kiosk-slot--wide .kiosk-agenda__person { width: 38px; height: 38px; flex-basis: 38px; font-size: calc(21px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--full .kiosk-agenda__more-people,
+.kiosk-root--scaled .kiosk-slot--wide .kiosk-agenda__more-people { font-size: calc(16px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--full .kiosk-agenda__empty,
+.kiosk-root--scaled .kiosk-slot--wide .kiosk-agenda__empty { font-size: calc(20px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-person-card > header strong { font-size: calc(22px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-person-card > header small { font-size: calc(15px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-person-card__percent { font-size: calc(18px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-goal { font-size: calc(15.5px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-goal-card header strong { font-size: calc(19.5px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-goal-card__points { font-size: calc(17px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-goal-card__goal { font-size: calc(15.5px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-goal-card__none { font-size: calc(15px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-goal-card__pending { font-size: calc(14.5px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-list__row { font-size: calc(18px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--box .kiosk-list__row { font-size: calc(16.5px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-list__row small,
+.kiosk-root--scaled .kiosk-list__row strong { font-size: calc(14.5px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-slot--box .kiosk-chore { font-size: calc(16px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-tonight__label { font-size: calc(13.5px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-tonight__meta { font-size: calc(16px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-week__name { font-size: calc(13px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-week__day small,
+.kiosk-root--scaled .kiosk-week__cook { font-size: calc(12.5px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-week__day strong { font-size: calc(15px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-recipe > strong { font-size: calc(29px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-recipe__meta,
+.kiosk-root--scaled .kiosk-recipe p,
+.kiosk-root--scaled .kiosk-recipe__ingredients,
+.kiosk-root--scaled .kiosk-cookbook__notes { font-size: calc(16.5px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-cookbook h3 { font-size: calc(15px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-finance__totals span { font-size: calc(14px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-finance__totals strong { font-size: calc(24px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-budget-line > div:first-child { font-size: calc(17px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-budget-line small { font-size: calc(14.5px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-trip__destination { font-size: calc(14.5px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-trip__hero > small { font-size: calc(16px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-trip__tasks h3 { font-size: calc(14px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-packing__categories { font-size: calc(14.5px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-ambient__clock span { font-size: calc(24px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-ambient__now > div > span { font-size: calc(23px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-ambient__now em { font-size: calc(16px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-ambient__forecast span { font-size: calc(16px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-ambient__forecast strong { font-size: calc(20px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-ambient__meta { font-size: calc(15.5px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-official-alert { font-size: calc(17px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-official-alert strong { font-size: calc(17px * var(--kiosk-text-scale, 1)); }
+
+/* --------------------------- text scale manager -------------------------- */
+
+.studio-text-scale {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: rgba(var(--panel-rgb), 0.35);
+}
+
+.studio-text-scale .section-title {
+  margin: 0;
+}
+
+.studio-text-scale__presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.studio-text-scale__controls {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.studio-text-scale__slider {
+  flex: 1 1 260px;
+  margin: 0;
+}
+
+.studio-text-scale__range {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.studio-text-scale__range input[type='range'] {
+  flex: 1 1 auto;
+  min-width: 140px;
+  accent-color: var(--accent);
+}
+
+.studio-text-scale__value {
+  min-width: 116px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: right;
+}
+
+.studio-text-scale__weight {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.studio-text-scale__weight span {
+  display: grid;
+  gap: 2px;
+}
+
+.studio-text-scale__weight small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.studio-slot-tile__pick + .studio-slot-tile__pick {
+  margin-top: 0;
+}
+
+.studio-slot-tile__scale {
+  margin-top: -2px;
+}
+
+@media (max-width: 720px) {
+  .studio-text-scale__controls {
+    align-items: stretch;
+  }
+
+  .studio-text-scale__value {
+    min-width: 96px;
+  }
+}
+
+/* ------------------------------------------------------------------------- */
+/* Readable layouts for large text and small screens                         */
+/* ------------------------------------------------------------------------- */
+
+/* The clock has to fit its own slot; a fixed display size spills over the
+   footer when text is doubled. */
+.kiosk-clock-page {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 0;
+  padding: 10px;
+}
+
+.kiosk-root .kiosk-clock-page strong {
+  max-width: 100%;
+  font-size: calc(clamp(36px, 10vw, 110px) * var(--kiosk-text-scale, 1));
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+
+.kiosk-root .kiosk-slot--box .kiosk-clock-page strong {
+  font-size: calc(28px * var(--kiosk-text-scale, 1));
+}
+.kiosk-root .kiosk-slot--column .kiosk-clock-page strong {
+  font-size: calc(34px * var(--kiosk-text-scale, 1));
+}
+.kiosk-root .kiosk-slot--wide .kiosk-clock-page strong {
+  font-size: calc(44px * var(--kiosk-text-scale, 1));
+}
+.kiosk-root .kiosk-slot--full .kiosk-clock-page strong {
+  font-size: calc(min(9vw, 150px) * var(--kiosk-text-scale, 1));
+}
+
+.kiosk-clock-page span,
+.kiosk-clock-page small {
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+
+.kiosk-root .kiosk-slot--box .kiosk-clock-page span {
+  font-size: calc(14px * var(--kiosk-text-scale, 1));
+}
+.kiosk-root .kiosk-slot--box .kiosk-clock-page small {
+  font-size: calc(12px * var(--kiosk-text-scale, 1));
+}
+
+/* Ambient weather keeps its display type inside the scene. */
+.kiosk-root .kiosk-ambient__clock strong {
+  font-size: min(calc(clamp(36px, 9vw, 132px) * var(--kiosk-text-scale, 1)), 16vw);
+}
+.kiosk-root .kiosk-ambient__temp {
+  font-size: min(calc(clamp(40px, 5.5vw, 76px) * var(--kiosk-text-scale, 1)), 14vw);
+}
+.kiosk-ambient__content {
+  overflow-y: auto;
+}
+.kiosk-ambient__now,
+.kiosk-ambient__forecast {
+  flex-wrap: wrap;
+}
+
+/* Finance totals wrap instead of pushing past the panel edge. */
+.kiosk-finance__totals {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
+/* Large-text widget content reflows, wraps and scrolls without losing words. */
+.kiosk-slot--large-text .kiosk-panel__body {
+  overflow-x: auto;
+  overflow-wrap: break-word;
+}
+
+.kiosk-slot--large-text .kiosk-agenda__title {
+  overflow-wrap: break-word;
+}
+
+.kiosk-slot--large-text .kiosk-day {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.kiosk-slot--large-text .kiosk-day__label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.kiosk-slot--large-text .kiosk-day__label small {
+  margin-top: 0;
+}
+
+.kiosk-slot--large-text .kiosk-finance__totals {
+  grid-template-columns: minmax(0, 1fr);
+}
+.kiosk-slot--large-text .kiosk-finance,
+.kiosk-slot--large-text .kiosk-trip,
+.kiosk-slot--large-text .kiosk-kitchen,
+.kiosk-slot--large-text .kiosk-mydays {
+  height: auto;
+}
+
+.kiosk-slot--large-text .kiosk-budget-line > div:first-child,
+.kiosk-slot--large-text .kiosk-list__row {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+/* At large text a seven-column month grid cannot show whole words in a
+   narrow panel. Show the complete agenda list instead, including in compact
+   slots where the month grid normally hides it. */
+.kiosk-slot--large-text .kiosk-calendar {
+  display: none;
+}
+.kiosk-slot--large-text .kiosk-calendar-layout {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto;
+  height: auto;
+  min-height: 0;
+  align-content: start;
+  gap: 16px;
+}
+.kiosk-slot--large-text .kiosk-calendar-layout .kiosk-agenda {
+  display: flex;
+  width: auto;
+  max-width: none;
+  height: auto;
+  overflow: visible;
+}
+.kiosk-slot--large-text .kiosk-calendar-week {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  height: auto;
+}
+.kiosk-slot--large-text .kiosk-calendar-event__meta {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: break-word;
+}
+.kiosk-slot--large-text .kiosk-calendar-week__legend {
+  flex-wrap: wrap;
+}
+
+.kiosk-slot--large-text .kiosk-week {
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  height: auto;
+}
+.kiosk-slot--large-text .kiosk-week__day {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  height: auto;
+  padding: 10px;
+}
+.kiosk-slot--large-text .kiosk-week__day strong {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+}
+.kiosk-slot--large-text .kiosk-week__cook {
+  margin-top: 0;
+}
+
+.kiosk-slot--large-text .kiosk-recipe__text,
+.kiosk-slot--large-text .kiosk-recipe__section {
+  flex-basis: 100%;
+}
+.kiosk-slot--large-text .kiosk-recipe__photo {
+  flex-basis: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.kiosk-slot--large-text.kiosk-slot--full .kiosk-kitchen__recipe .kiosk-recipe__sections--kitchen {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.kiosk-slot--large-text .kiosk-people,
+.kiosk-slot--large-text .kiosk-goals {
+  grid-template-columns: minmax(0, 1fr);
+  height: auto;
+}
+.kiosk-slot--large-text .kiosk-person-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  height: auto;
+  padding: 14px;
+}
+.kiosk-slot--large-text .kiosk-person-card > header {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.kiosk-slot--large-text .kiosk-person-card__main {
+  gap: 8px;
+}
+.kiosk-slot--large-text .kiosk-person-card__percent {
+  margin-left: auto;
+}
+.kiosk-slot--large-text .kiosk-person-card__reward {
+  display: flex;
+  margin-top: 0;
+  padding-top: 10px;
+  padding-left: 0;
+  border-top: 1px solid var(--line-soft);
+  border-left: 0;
+  grid-column: auto;
+}
+
+/* Small tablet portrait screens with large text scroll as one column too. */
+@media (max-width: 900px) {
+  .kiosk-root--studio.kiosk-root--large-text {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+  .kiosk-root--large-text .kiosk-page--studio {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+  .kiosk-root--large-text .kiosk-stage--studio {
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+  .kiosk-root--large-text .kiosk-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-auto-rows: auto;
+    height: auto;
+  }
+  .kiosk-root--large-text .kiosk-grid > * {
+    grid-column: auto;
+    grid-row: auto;
+  }
+  .kiosk-root--large-text .kiosk-slot {
+    height: auto;
+    min-height: 0;
+  }
+  .kiosk-root--large-text .kiosk-slot > * {
+    height: auto;
+  }
+  .kiosk-root--large-text .kiosk-slot .kiosk-panel {
+    height: auto;
+    overflow: hidden;
+  }
+  .kiosk-root--large-text .kiosk-panel__body {
+    overflow-x: auto;
+    overflow-y: visible;
+  }
+  .kiosk-root--large-text .kiosk-slot > .kiosk-ambient {
+    height: auto;
+    min-height: 360px;
+  }
+  .kiosk-root--large-text .kiosk-slot > .kiosk-photo-page {
+    height: 60vh;
+    min-height: 320px;
+  }
+  .kiosk-root--large-text .kiosk-ambient__content {
+    height: auto;
+    min-height: 360px;
+    overflow: visible;
+  }
+}
+
+/* Phones always use one natural scrolling column instead of a squeezed grid. */
+@media (max-width: 600px) {
+  .kiosk-root--studio {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+  .kiosk-root--studio .kiosk-page--studio {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+  .kiosk-root--studio .kiosk-stage--studio {
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+  .kiosk-root--studio .kiosk-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-auto-rows: auto;
+    height: auto;
+  }
+  .kiosk-root--studio .kiosk-grid > * {
+    grid-column: auto;
+    grid-row: auto;
+  }
+  .kiosk-root--studio .kiosk-slot {
+    height: auto;
+    min-height: 0;
+  }
+  .kiosk-root--studio .kiosk-slot > * {
+    height: auto;
+  }
+  .kiosk-root--studio .kiosk-slot .kiosk-panel {
+    height: auto;
+    overflow: hidden;
+  }
+  .kiosk-root--studio .kiosk-panel__body {
+    overflow-x: auto;
+    overflow-y: visible;
+  }
+  .kiosk-root--studio .kiosk-slot > .kiosk-ambient {
+    height: auto;
+    min-height: 360px;
+  }
+  .kiosk-root--studio .kiosk-slot > .kiosk-photo-page {
+    height: 60vh;
+    min-height: 280px;
+  }
+  .kiosk-root--studio .kiosk-ambient__content {
+    height: auto;
+    min-height: 360px;
+    overflow: visible;
+  }
+
+  .kiosk-root--studio .kiosk-finance__totals,
+  .kiosk-root--studio .kiosk-people,
+  .kiosk-root--studio .kiosk-goals,
+  .kiosk-root--studio .kiosk-mydays {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kiosk-root--studio .kiosk-slot--box .kiosk-person-card {
+    gap: 8px;
+    padding: 12px;
+  }
+  .kiosk-root--studio .kiosk-slot--box .kiosk-person-card__main {
+    gap: 8px;
+  }
+  .kiosk-root--studio .kiosk-slot--box .kiosk-person-card__main > .kiosk-progress {
+    display: block;
+  }
+  .kiosk-root--studio .kiosk-slot--box .kiosk-person-card__reward {
+    display: flex;
+  }
+  .kiosk-root--studio .kiosk-list__row {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    row-gap: 2px;
+  }
+  .kiosk-root--studio .kiosk-list__name,
+  .kiosk-root--studio .kiosk-chore > span:nth-child(2) {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: break-word;
+  }
+  .kiosk-root--studio .kiosk-list__row small,
+  .kiosk-root--studio .kiosk-list__row strong {
+    white-space: normal;
+  }
+  .kiosk-root--studio .kiosk-calendar {
+    display: none;
+  }
+  .kiosk-root--studio .kiosk-calendar-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    height: auto;
+    min-height: 0;
+    gap: 16px;
+  }
+  .kiosk-root--studio .kiosk-calendar-layout .kiosk-agenda {
+    display: flex;
+    width: auto;
+    max-width: none;
+    height: auto;
+    overflow: visible;
+  }
+  .kiosk-root--studio .kiosk-week {
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    height: auto;
+  }
+  .kiosk-root--studio .kiosk-week__day {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    height: auto;
+  }
+  .kiosk-root--studio .kiosk-week__day strong {
+    display: block;
+    overflow: visible;
+    -webkit-line-clamp: unset;
+  }
+  .kiosk-root--studio .kiosk-week__cook {
+    margin-top: 0;
+  }
+  .kiosk-root--studio .kiosk-slot--full .kiosk-kitchen__recipe .kiosk-recipe__sections--kitchen {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kiosk-root--studio .kiosk-recipe__text,
+  .kiosk-root--studio .kiosk-recipe__section {
+    flex-basis: 100%;
+  }
+  .kiosk-root--studio .kiosk-recipe__photo {
+    flex-basis: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .kiosk-root--studio .kiosk-photo-page footer {
+    flex-wrap: wrap;
+  }
+}
+
+/* Keep the clock and agenda readable inside their slots when text is large. */
+.kiosk-slot--large-text .kiosk-clock-page {
+  gap: 4px;
+  padding: 4px 8px;
+}
+.kiosk-slot--large-text.kiosk-slot--column .kiosk-clock-page strong {
+  font-size: calc(28px * var(--kiosk-text-scale, 1));
+}
+.kiosk-slot--large-text.kiosk-slot--column .kiosk-clock-page span {
+  font-size: calc(15px * var(--kiosk-text-scale, 1));
+}
+.kiosk-slot--large-text.kiosk-slot--box .kiosk-clock-page strong {
+  font-size: calc(24px * var(--kiosk-text-scale, 1));
+}
+.kiosk-slot--large-text .kiosk-agenda__item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.kiosk-slot--large-text .kiosk-agenda__when {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.kiosk-slot--large-text .kiosk-agenda__main {
+  width: 100%;
+}
+
+@media (max-width: 600px) {
+  .kiosk-root--studio .kiosk-agenda__item {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .kiosk-root--studio .kiosk-agenda__when {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+  .kiosk-root--studio .kiosk-agenda__main {
+    width: 100%;
+  }
+  .kiosk-root--studio .kiosk-agenda__people {
+    padding-top: 0;
+  }
+}
+
+/* Keep chore and list names readable instead of cutting them with an ellipsis. */
+.kiosk-slot .kiosk-chore {
+  align-items: flex-start;
+}
+.kiosk-slot .kiosk-chore > span:nth-child(2) {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: break-word;
+}
+.kiosk-slot .kiosk-chore__dot,
+.kiosk-slot .kiosk-chore small {
+  margin-top: 2px;
+}
+.kiosk-slot .kiosk-list__name {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: break-word;
+}
+
+/* In the compact two-column slots on a narrow tablet, replace the tiny month
+   grid with the readable agenda list. */
+@media (max-width: 900px) {
+  .kiosk-root--studio .kiosk-slot--box .kiosk-calendar,
+  .kiosk-root--studio .kiosk-slot--column .kiosk-calendar {
+    display: none;
+  }
+  .kiosk-root--studio .kiosk-slot--box .kiosk-calendar-layout,
+  .kiosk-root--studio .kiosk-slot--column .kiosk-calendar-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    height: auto;
+    min-height: 0;
+  }
+  .kiosk-root--studio .kiosk-slot--box .kiosk-calendar-layout .kiosk-agenda,
+  .kiosk-root--studio .kiosk-slot--column .kiosk-calendar-layout .kiosk-agenda {
+    display: flex;
+    width: auto;
+    max-width: none;
+    height: auto;
+  }
+  .kiosk-root--studio .kiosk-slot--box .kiosk-agenda__item,
+  .kiosk-root--studio .kiosk-slot--column .kiosk-agenda__item {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .kiosk-root--studio .kiosk-slot--box .kiosk-agenda__when,
+  .kiosk-root--studio .kiosk-slot--column .kiosk-agenda__when {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+  .kiosk-root--studio .kiosk-slot--box .kiosk-agenda__main,
+  .kiosk-root--studio .kiosk-slot--column .kiosk-agenda__main {
+    width: 100%;
+  }
+  .kiosk-root--studio .kiosk-slot--box .kiosk-agenda__people,
+  .kiosk-root--studio .kiosk-slot--column .kiosk-agenda__people {
+    padding-top: 0;
+  }
+}
+
+/* Compact person slots use fewer, wider cards so chore names read in lines,
+   not one word per line. Large-text slots keep the single-column stack. */
+.kiosk-slot--column:not(.kiosk-slot--large-text) .kiosk-people,
+.kiosk-slot--box:not(.kiosk-slot--large-text) .kiosk-people {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
 }

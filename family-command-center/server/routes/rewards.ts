@@ -4,7 +4,7 @@ import { requireAuth, requirePermission, type AuthContext } from '../auth/guards
 import { getSettings } from '../services/household.js';
 import { ApiError } from '../lib/http.js';
 import { commit } from '../http/helpers.js';
-import { requestReward, reviewRewardRequest, rewardCatalog, rewardMembers, saveReward, setRewardGoal } from '../services/rewards.js';
+import { deleteReward, requestReward, reviewRewardRequest, rewardCatalog, rewardMembers, saveReward, setRewardGoal } from '../services/rewards.js';
 
 const canManage = (ctx: AuthContext) =>
   (ctx.profile.role === 'admin' || ctx.profile.role === 'parent') && ctx.permissions.manage_rewards;
@@ -55,6 +55,14 @@ export default async function rewardRoutes(app: FastifyInstance): Promise<void> 
     const reward = saveReward(ctx.household.id, ctx.profile.id, draft, id, expectedVersion);
     commit(['chores'], ctx.profile.id);
     return { reward };
+  });
+  app.delete('/api/rewards/:id', async (request, reply) => {
+    const ctx = parent(request);
+    const { id } = idSchema.parse(request.params);
+    const { version: expectedVersion } = z.object({ version: z.coerce.number().int().positive() }).parse(request.query);
+    deleteReward(ctx.household.id, id, expectedVersion);
+    commit(['chores'], ctx.profile.id);
+    return reply.code(204).send();
   });
   app.put('/api/rewards/goals/:id', async (request) => {
     const ctx = writing(request);

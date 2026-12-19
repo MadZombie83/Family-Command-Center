@@ -12,8 +12,11 @@ import {
 } from '../services/household.js';
 import { getProfileRow, permissionsFor, toProfile } from '../services/profiles.js';
 import type { TvInteractionMode, TvPinInputMode } from '../../shared/frame.js';
-import { isTvInteractiveAction, tvDevicePreferences } from './tv-interaction.js';
+import { SCENE_CONDITIONS, SCENE_PHASES } from '../../shared/scene-packs.js';
+import { isTvInteractiveAction, screenKeyFromRequest, tvDevicePreferences } from './tv-interaction.js';
 import { FAMILY_READ_ONLY_MESSAGE, familyRouteAccess } from './tv-family-policy.js';
+import { kioskDeviceFingerprint } from './kiosk-lock.js';
+import { isKioskLocked } from '../services/frame.js';
 
 export interface AuthContext {
   profile: Profile;
@@ -37,9 +40,14 @@ export interface AuthContext {
   tvInteractionMode: TvInteractionMode;
   /** This TV session's configured PIN entry preference. */
   tvPinInput: TvPinInputMode;
+  /** This tablet or browser is locked into Kiosk Studio by the server. */
+  kioskLocked: boolean;
+  /** The browser fingerprint saved on this session when the tablet was locked. */
+  kioskFingerprint: string;
 }
 
 const cache = new WeakMap<FastifyRequest, AuthContext | null>();
+const sceneImageReadPattern = new RegExp(`^/api/scene-packs/[^/]+/images/(?:${SCENE_CONDITIONS.join('|')})/(?:${SCENE_PHASES.join('|')})$`);
 
 export function isSecureRequest(request: FastifyRequest): boolean {
   return requestBoundary(request).kind === 'public';
@@ -98,6 +106,24 @@ export function optionalAuth(request: FastifyRequest): AuthContext | null {
     ? tvDevicePreferences(owner.household_id, session.device_key)
     : null;
   const tvInteractionMode = tvPreferences?.interactionMode ?? 'display';
+  // The server decides the tablet kiosk lock from the lock row, not from a
+  // client-supplied screen key alone. A browser that clears its site data or
+  // opens another address still matches the saved device fingerprint, and the
+  // locked session keeps its fingerprint even if its network address changes.
+  const currentFingerprint = kioskDeviceFingerprint(request);
+  // Only the fingerprint saved on this session counts as its session binding.
+  // The current request fingerprint is checked separately so a changed address
+  // cannot drop a lock that this session already holds.
+  const kioskFingerprint = session.device === 'tv' ? '' : session.kiosk_fingerprint;
+  const kioskLocked = session.device === 'tv'
+    // A TV session created on a locked browser by opening ?tv=1 still matches
+    // the locked row's fingerprint. A real television has its own browser name.
+    ? isKioskLocked(owner.household_id, { fingerprint: currentFingerprint })
+    : isKioskLocked(owner.household_id, {
+        key: screenKeyFromRequest(request),
+        fingerprint: currentFingerprint,
+        sessionFingerprint: session.kiosk_fingerprint,
+      });
   // A television is for watching the household, not administering it. Strip
   // every mutating permission for TV sessions while the household keeps the
   // optional TV editing lock on (the default). The request hook in app.ts also
@@ -144,6 +170,8 @@ export function optionalAuth(request: FastifyRequest): AuthContext | null {
     secure: isSecureRequest(request),
     tvInteractionMode,
     tvPinInput: tvPreferences?.pinInput ?? 'hybrid',
+    kioskLocked,
+    kioskFingerprint,
   };
   cache.set(request, ctx);
   return ctx;
@@ -160,10 +188,17 @@ export function requireAuth(request: FastifyRequest): AuthContext {
     const route = request.url.split('?')[0];
     // A signed-in viewer may read the household feed their own kiosk pages
     // render, plus their own day, the cookbook those pages show and the family
-    // photos the kiosk shows. A recipe read is a GET only: every write stays
-    // blocked below.
+    // photos the kiosk shows. Reads are GET only: every write stays blocked below.
     const pageRead = request.method === 'GET'
       && (request.url.startsWith('/api/frame/') || request.url.startsWith('/api/recipes'));
+    // The grocery list read belongs only to the reviewed ingredient flow on an
+    // interactive screen for a profile allowed to edit groceries.
+    const groceryRead = request.method === 'GET' && route === '/api/groceries'
+      && ctx.tvInteractionMode !== 'display' && ctx.permissions.edit_groceries;
+    // The TV displays the household's chosen landscape pack behind its pages.
+    // Reading one scene photo is still display-only; all pack management stays
+    // on a phone or computer.
+    const sceneImageRead = request.method === 'GET' && sceneImageReadPattern.test(route);
     // A TV may still choose its own album and name. The frame route refuses a
     // mode or PIN change from a TV session, so this is not a self-unlock.
     const frameSelfEdit = request.method === 'PUT' && route === '/api/frame/device';
@@ -174,10 +209,10 @@ export function requireAuth(request: FastifyRequest): AuthContext {
     const ownChoreAction = request.method === 'POST'
       && /^\/api\/assignments\/[^/]+\/status$/.test(route);
     if (!['/api/tv/lock', '/api/tv/profiles', '/api/tv/profile', '/api/tv/me', '/api/tv/display', '/api/kiosk/studio', '/api/kiosk/me', '/api/sync/state', '/api/sync/stream', '/api/branding', '/api/weather', '/api/display-effects'].includes(route) &&
-        !pageRead && !frameSelfEdit && !interactiveAction && !ownChoreAction) {
+        !pageRead && !groceryRead && !sceneImageRead && !frameSelfEdit && !interactiveAction && !ownChoreAction) {
       throw ApiError.forbidden('This TV viewer can only access their personal display.');
     }
-    if (!ctx.tvViewerAvailable && !['/api/tv/lock', '/api/tv/profiles', '/api/tv/profile', '/api/branding', '/api/sync/state', '/api/sync/stream', '/api/weather', '/api/display-effects'].includes(route)) {
+    if (!ctx.tvViewerAvailable && !['/api/tv/lock', '/api/tv/profiles', '/api/tv/profile', '/api/branding', '/api/sync/state', '/api/sync/stream', '/api/weather', '/api/display-effects'].includes(route) && !sceneImageRead) {
       throw new ApiError(409, 'tv_profile_unavailable', 'Choose another TV profile.');
     }
   }

@@ -39,6 +39,8 @@ test('a family TV session refuses every household write route', async (t) => {
   assert.equal(familyRouteAccess('GET', '/api/auth/logout'), 'denied');
   assert.equal(familyRouteAccess('GET', '/api/recipes-hidden'), 'denied');
   assert.equal(familyRouteAccess('GET', '/api/frame/albumsevil'), 'denied');
+  assert.equal(familyRouteAccess('GET', '/api/scene-packs/pack/images/clear/day'), 'read');
+  assert.equal(familyRouteAccess('POST', '/api/scene-packs/pack/images/clear/day'), 'denied');
 
   // Pair a television exactly as the real client does, then open the no-PIN
   // family overview. The test uses one live family session for every route.
@@ -56,6 +58,10 @@ test('a family TV session refuses every household write route', async (t) => {
   assert.equal((await tv.post('/api/tv/profile', { profileId: null }, { origin: server.base })).status, 200);
   const bootstrap = await tv.json<any>(await tv.get('/api/bootstrap'));
   assert.equal(bootstrap.tvFamilyMode, true);
+  const copied = await admin.post('/api/scene-packs/countryside-v1/copy', { name: 'Family landscape' });
+  assert.equal(copied.status, 200, await copied.clone().text());
+  const pack = await copied.json() as any;
+  assert.equal((await tv.get(pack.scenes[0].url)).status, 200, 'the family display can read a scene photo');
 
   // The shared display's exact reads are allowed. A management read is not:
   // the invite list contains guest upload tokens, and an album or screen list

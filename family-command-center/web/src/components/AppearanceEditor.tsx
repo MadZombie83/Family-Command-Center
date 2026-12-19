@@ -1,3 +1,5 @@
+import { ScenePackManager } from './ScenePackManager.js';
+import { followsHouseholdAppearance } from '../../../shared/display.js';
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../lib/store.js';
 import { Icon } from './Icon.js';
@@ -89,8 +91,9 @@ const TOKEN_FIELDS: TokenField[] = [
 
 /**
  * Settings → Branding & Appearance. Every control previews immediately. Apply
- * publishes the household look for TVs and kiosks (or saves locally when sharing
- * is off); Cancel returns to this screen's saved look.
+ * publishes the household look for TVs and kiosks, or for every device when
+ * all-device sharing is on (or saves locally when sharing is off); Cancel
+ * returns to this screen's saved look.
  */
 function sameValue(a: unknown, b: unknown): boolean {
   if (a === b) return true;
@@ -114,18 +117,21 @@ function sameAppearance(a: Appearance, b: Appearance): boolean {
 export function AppearanceEditor() {
   const { notify, settings, can, mutate, refresh } = useApp();
   const shareDisplay = can('manage_household');
-  // The household may keep one look for every connected screen, or let each TV
-  // and kiosk keep the look saved on it. Phones and computers always keep their
-  // own look, so a personal theme never changes anyone else's device.
+  // The household may share its look with TVs and kiosks, with every device, or
+  // let each screen keep its own look. With all-device sharing off, phones and
+  // computers keep a private look in this browser.
   const sharedLook = settings?.displayAppearanceShared !== false;
-  const publishes = shareDisplay && sharedLook;
+  const allDevicesFollow = settings?.displayAppearanceSharedAll === true;
   const isTv = document.documentElement.dataset.mode === 'tv';
-  // A phone or computer edits its own saved look. A TV or kiosk that follows
-  // the household look starts from that look, because the screen has no private
-  // look of its own.
-  const [deviceSaved, setDeviceSaved] = useState<Appearance>(() =>
-    publishes && isTv ? settings?.displayAppearance ?? loadAppearance() : loadAppearance(),
-  );
+  const publishes = shareDisplay && (sharedLook || allDevicesFollow);
+  const householdSaved = settings?.displayAppearance;
+  const managedScreen = followsHouseholdAppearance(settings, isTv);
+  const [localSaved, setLocalSaved] = useState<Appearance>(() => loadAppearance());
+  // A phone or computer normally edits its own saved look. A screen that follows
+  // the household look starts from that look, because its private look is unused.
+  const deviceSaved = managedScreen
+    ? householdSaved ?? (allDevicesFollow ? DEFAULT_APPEARANCE : loadAppearance())
+    : localSaved;
   const [draft, setDraft] = useState<Appearance>(deviceSaved);
   const [message, setMessage] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
@@ -154,20 +160,57 @@ export function AppearanceEditor() {
     };
   }, [draft]);
 
-  // Leaving the section without applying puts the saved look back. A TV or
-  // kiosk returns to the household look; a phone or computer returns to the look
-  // saved in this browser.
-  const latestHouseholdLook = useRef(settings?.displayAppearance);
+  // Leaving the section without applying puts the saved look back. A managed
+  // screen returns to the household look; other screens return to the look saved
+  // in this browser.
+  const latestManagedLook = useRef({ managed: managedScreen, allDevices: allDevicesFollow, household: householdSaved });
   useEffect(() => {
-    latestHouseholdLook.current = settings?.displayAppearance;
-  }, [settings?.displayAppearance]);
+    latestManagedLook.current = { managed: managedScreen, allDevices: allDevicesFollow, household: householdSaved };
+  }, [managedScreen, allDevicesFollow, householdSaved]);
   useEffect(() => {
     return () => {
-      applyAppearance(publishes && isTv ? latestHouseholdLook.current ?? loadAppearance() : loadAppearance());
+      const latest = latestManagedLook.current;
+      if (latest.managed) applyAppearance(latest.household ?? (latest.allDevices ? DEFAULT_APPEARANCE : loadAppearance()));
+      else applyAppearance(loadAppearance());
     };
-  }, [publishes, isTv]);
+  }, []);
 
-  const householdSaved = settings?.displayAppearance;
+  // If another screen changes the household look or the sharing scope while this
+  // editor is open, show the latest look instead of keeping a stale draft that
+  // could overwrite the newer setting.
+  const previousScopeLook = useRef({ managed: managedScreen, allDevices: allDevicesFollow, household: householdSaved });
+  useEffect(() => {
+    const previous = previousScopeLook.current;
+    const scopeChanged = previous.managed !== managedScreen || previous.allDevices !== allDevicesFollow;
+    const householdChanged = previous.household !== householdSaved
+      && !(previous.household && householdSaved && sameAppearance(previous.household, householdSaved));
+    if (scopeChanged || ((managedScreen || previous.managed) && householdChanged)) {
+      const next = managedScreen
+        ? householdSaved ?? (allDevicesFollow ? DEFAULT_APPEARANCE : loadAppearance())
+        : localSaved;
+      setDraft(next);
+      applyAppearance(next);
+      if (next.background.kind === 'image' && next.blur > 0) {
+        void resolveBackgroundImage(next).then((image) => { if (image) applyAppearance(next, image); });
+      }
+    }
+    previousScopeLook.current = { managed: managedScreen, allDevices: allDevicesFollow, household: householdSaved };
+  }, [managedScreen, allDevicesFollow, householdSaved, localSaved]);
+
+  if (allDevicesFollow && !shareDisplay) {
+    return (
+      <div className="appearance">
+        <div className="appearance__device">
+          <Icon name="server" size={14} />
+          An administrator manages one look for every device. This screen follows it.
+        </div>
+        <div className="appearance__caption">
+          Ask a household manager to change the shared appearance in Settings → Branding & Appearance.
+        </div>
+      </div>
+    );
+  }
+
   const dirtyDevice = !sameAppearance(draft, deviceSaved);
   const dirtyHousehold = publishes && (!householdSaved || !sameAppearance(draft, householdSaved));
   const dirty = publishes ? dirtyHousehold : dirtyDevice;
@@ -232,7 +275,7 @@ export function AppearanceEditor() {
 
   const saveDeviceLook = (next: Appearance) => {
     saveAppearance(next);
-    setDeviceSaved(next);
+    setLocalSaved(next);
     applyAppearance(next);
     if (next.background.kind === 'image' && next.blur > 0) {
       const image = next.background.value;
@@ -252,11 +295,16 @@ export function AppearanceEditor() {
     try {
       if (publishes) {
         // Publishing changes the household look only. A manager's own phone or
-        // computer keeps its private look until they choose to save it.
+        // computer keeps its private look unless all devices share it.
         await mutate('PATCH', '/api/settings', { settings: { displayAppearance: draft } });
         await refresh();
         setMessage(null);
-        notify('Published to TVs and kiosks. This device keeps its own look.', 'success');
+        notify(
+          allDevicesFollow
+            ? 'Published to all devices. Every screen now follows this look.'
+            : 'Published to TVs and kiosks. This device keeps its own look.',
+          'success',
+        );
       } else {
         saveDeviceLook(draft);
         setMessage(null);
@@ -267,8 +315,28 @@ export function AppearanceEditor() {
     } finally { setWorking(false); }
   };
 
+  // Publish the current preview and make every phone, computer, TV and kiosk
+  // follow it. Turn the all-device switch off to use private browser looks again.
+  const applyToAllDevices = async () => {
+    if (blockers.length > 0) {
+      setMessage(`Those colours are not readable yet. ${blockers[0]}`);
+      return;
+    }
+    setWorking(true);
+    try {
+      await mutate('PATCH', '/api/settings', {
+        settings: { displayAppearance: draft, displayAppearanceShared: true, displayAppearanceSharedAll: true },
+      });
+      await refresh();
+      setMessage(null);
+      notify('Published to all devices. Every screen now follows this look.', 'success');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Could not save the appearance on all devices.');
+    } finally { setWorking(false); }
+  };
+
   // A manager can keep a private look on this phone or computer. This writes
-  // only to this browser; the household look keeps running on TVs and kiosks.
+  // only to this browser while all-device sharing is off.
   const saveOnDevice = () => {
     if (blockers.length > 0) {
       setMessage(`Those colours are not readable yet. ${blockers[0]}`);
@@ -286,13 +354,42 @@ export function AppearanceEditor() {
   // The household switch saves at once: it decides what other screens show, and
   // it never changes this device's own look.
   const setSharedLook = async (next: boolean) => {
-    if (working) return;
+    if (working || allDevicesFollow) return;
     setWorking(true);
     try {
       await mutate('PATCH', '/api/settings', { settings: { displayAppearanceShared: next } });
       await refresh();
       setMessage(null);
       notify(next ? 'TVs and kiosks now follow this look' : 'Each TV and kiosk keeps its own look', 'success');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Could not save that setting.');
+    } finally { setWorking(false); }
+  };
+
+  // Turning all-device sharing on publishes the current preview so the switch
+  // and the button do the same thing. Turning it off restores this browser's
+  // private look while TVs and kiosks keep following the household look.
+  const setAllDevicesLook = async (next: boolean) => {
+    if (working) return;
+    if (next) {
+      await applyToAllDevices();
+      return;
+    }
+    setWorking(true);
+    try {
+      await mutate('PATCH', '/api/settings', { settings: { displayAppearanceSharedAll: false } });
+      await refresh();
+      const saved = loadAppearance();
+      setLocalSaved(saved);
+      setDraft(saved);
+      applyAppearance(saved);
+      if (saved.background.kind === 'image' && saved.blur > 0) {
+        void resolveBackgroundImage(saved).then((image) => {
+          if (image) applyAppearance(saved, image);
+        });
+      }
+      setMessage(null);
+      notify('Phones and computers now keep their own looks', 'success');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Could not save that setting.');
     } finally { setWorking(false); }
@@ -315,30 +412,52 @@ export function AppearanceEditor() {
   return (
     <div className="appearance">
       {shareDisplay ? (
-        <div className="setting-row">
-          <div className="setting-row__text">
-            <div className="setting-row__title">Use this device&apos;s themes and colors on connected devices</div>
-            <div className="setting-row__desc">
-              On, every TV and kiosk follows the household look published here. Off, each TV and kiosk keeps the look saved on that screen.
-              Phones and computers always keep their own.
+        <>
+          <div className="setting-row">
+            <div className="setting-row__text">
+              <div className="setting-row__title">Use this device&apos;s themes and colors on connected devices</div>
+              <div className="setting-row__desc">
+                On, every TV and kiosk follows the household look published here. Off, each TV and kiosk keeps the look saved on that screen.
+                Phones and computers keep their own looks unless all devices are included below.
+              </div>
+            </div>
+            <div className="setting-row__control">
+              <Toggle
+                checked={sharedLook || allDevicesFollow}
+                disabled={allDevicesFollow}
+                onChange={(next) => void setSharedLook(next)}
+                label="Use this device's themes and colors on connected devices"
+              />
             </div>
           </div>
-          <div className="setting-row__control">
-            <Toggle
-              checked={sharedLook}
-              onChange={(next) => void setSharedLook(next)}
-              label="Use this device's themes and colors on connected devices"
-            />
+          <div className="setting-row">
+            <div className="setting-row__text">
+              <div className="setting-row__title">Use the household look on all devices</div>
+              <div className="setting-row__desc">
+                On, phones, computers, TVs and kiosks all follow the look published here. Turn it off to let phones and computers keep their own saved looks.
+              </div>
+            </div>
+            <div className="setting-row__control">
+              <Toggle
+                checked={allDevicesFollow}
+                onChange={(next) => void setAllDevicesLook(next)}
+                label="Use the household look on all devices"
+              />
+            </div>
           </div>
-        </div>
+        </>
       ) : null}
       <div className="appearance__device">
         <Icon name="server" size={14} />
-        {publishes
-          ? 'Apply publishes this look to every TV and kiosk. This screen keeps its own look; save here to change it.'
-          : shareDisplay
-            ? 'Apply saves this look on this device only. TVs and kiosks keep their own.'
-            : `Saved on ${deviceLabel()} only.`}
+        {allDevicesFollow
+          ? shareDisplay
+            ? 'Apply publishes this look to every phone, computer, TV and kiosk. This screen follows it too.'
+            : 'An administrator manages one look for every device. This screen follows it.'
+          : publishes
+            ? 'Apply publishes this look to every TV and kiosk. This screen keeps its own look; save here to change it.'
+            : shareDisplay
+              ? 'Apply saves this look on this device only. TVs and kiosks keep their own.'
+              : `Saved on ${deviceLabel()} only.`}
       </div>
 
       <section className="appearance__section">
@@ -486,13 +605,11 @@ export function AppearanceEditor() {
           <span className={`chip ${draft.preset === 'custom' ? 'chip--active' : ''}`}>Custom</span>
         </div>
 
-        <button type="button" className={`btn ${draft.background.kind === 'weather' ? 'btn--primary' : ''}`} data-focusable
-          onClick={() => chooseBackground('weather','countryside-v1')}>
-          Countryside weather & time · preview pack
-        </button>
-        <p className="muted">Uses local packaged landscapes. Enable weather below for live conditions; otherwise the scene follows local daylight with a clear-weather fallback.</p>
+        <ScenePackManager selectedId={draft.background.kind==='weather'?draft.background.value:'countryside-v1'}
+          onSelect={id=>chooseBackground('weather',id)} canManage={shareDisplay&&!isTv}/>
+        <p className="muted">Enable weather below for live conditions; otherwise the selected pack follows local daylight with a clear-weather fallback.</p>
         <div className="appearance__layout">
-          <div className="stack gap-12">
+          <div className="stack gap-12 appearance__controls">
             <div>
               <div className="appearance__group-label">Theme background</div>
               <div className="swatches">
@@ -585,7 +702,11 @@ export function AppearanceEditor() {
                     </button>
                   ) : null}
                   <span className="muted" style={{ fontSize: 11.5 }}>
-                    {publishes ? 'Photos are resized on this device, then shared with household TVs when you Apply.' : 'Photos stay on this device.'}
+                    {publishes
+                      ? allDevicesFollow
+                        ? 'Photos are resized on this device, then shared with every device when you Apply.'
+                        : 'Photos are resized on this device, then shared with household TVs when you Apply.'
+                      : 'Photos stay on this device.'}
                   </span>
                 </div>
               </div>
@@ -667,7 +788,7 @@ export function AppearanceEditor() {
             </div>
           </div>
 
-          <div className="stack gap-8">
+          <div className="stack gap-8 appearance__side">
             <AppearancePreview theme={draft.theme} panelOpacity={draft.panelOpacity} tint={draft.tint} />
             <div className="appearance__caption">
               Live preview — the whole app updates as you change these.{' '}
@@ -700,10 +821,30 @@ export function AppearanceEditor() {
       ) : null}
 
       <div className="appearance__actions">
-        <button className="btn btn--primary btn--sm" onClick={() => void apply()} disabled={working || !dirty || blockers.length > 0} data-focusable>
-          <Icon name="check" size={14} /> {publishes ? 'Apply to TVs and kiosks' : 'Apply'}
+        <button
+          className="btn btn--primary btn--sm"
+          onClick={() => void apply()}
+          disabled={working || !dirty || blockers.length > 0}
+          data-focusable
+        >
+          <Icon name={allDevicesFollow ? 'server' : 'check'} size={14} />{' '}
+          {allDevicesFollow
+            ? 'Apply to all devices'
+            : publishes
+              ? 'Apply to TVs and kiosks'
+              : 'Apply'}
         </button>
-        {publishes && !isTv ? (
+        {shareDisplay && !isTv && !allDevicesFollow ? (
+          <button
+            className="btn btn--sm"
+            onClick={() => void applyToAllDevices()}
+            disabled={working || blockers.length > 0}
+            data-focusable
+          >
+            <Icon name="server" size={14} /> Apply to all devices
+          </button>
+        ) : null}
+        {publishes && !allDevicesFollow && !isTv ? (
           <button
             className="btn btn--sm"
             onClick={saveOnDevice}
@@ -727,9 +868,11 @@ export function AppearanceEditor() {
         {dirty ? (
           <span className="appearance__dirty">
             {publishes
-              ? dirtyDevice
-                ? 'Previewing changes — publish on TVs and kiosks, or save on this device.'
-                : 'This device\u2019s look. Publish it on TVs and kiosks when you are ready.'
+              ? allDevicesFollow
+                ? 'Previewing changes — apply them to every device.'
+                : dirtyDevice
+                  ? 'Previewing changes — publish on TVs and kiosks, or save on this device.'
+                  : 'This device\u2019s look. Publish it on TVs and kiosks when you are ready.'
               : 'Previewing changes — Apply to save.'}
           </span>
         ) : null}

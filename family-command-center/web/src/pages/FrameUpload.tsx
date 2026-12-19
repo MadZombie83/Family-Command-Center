@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type DragEvent as ReactDragEvent } from 'react';
 import { FRAME_MAX_BYTES, type FrameGuestView } from '../../../shared/frame.js';
 import { api, ApiError } from '../lib/api.js';
+import { FrameUploadError, uploadFramePhoto } from '../lib/frame-upload.js';
 import { Icon } from '../components/Icon.js';
 
 /**
@@ -12,9 +13,18 @@ import { Icon } from '../components/Icon.js';
  */
 
 interface Sent {
+  id: number;
   name: string;
-  state: 'sending' | 'sent' | 'failed';
+  state: 'preparing' | 'sending' | 'sent' | 'failed' | 'duplicate';
+  progress: number;
   message?: string;
+  file?: File;
+}
+
+interface GuestUploadResult {
+  ok: boolean;
+  status: 'pending' | 'approved';
+  duplicate?: boolean;
 }
 
 export function FrameUploadPage({ token }: { token: string }) {
@@ -24,8 +34,11 @@ export function FrameUploadPage({ token }: { token: string }) {
   const [failure, setFailure] = useState('');
   const [sent, setSent] = useState<Sent[]>([]);
   const [busy, setBusy] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
+  const nextId = useRef(1);
+  const dragDepth = useRef(0);
 
   const load = useCallback(async () => {
     try {
@@ -46,61 +59,113 @@ export function FrameUploadPage({ token }: { token: string }) {
     void load();
   }, [load]);
 
-  const upload = async (files: FileList | null) => {
-    if (!files?.length || !view) return;
+  const updateSent = (id: number, patch: Partial<Sent>) => {
+    setSent((current) => current.map((entry) => (entry.id === id ? { ...entry, ...patch } : entry)));
+  };
+
+  const runUpload = async (
+    file: File,
+    id: number,
+    currentView: FrameGuestView,
+  ): Promise<'sent' | 'duplicate' | 'failed' | 'ended'> => {
+    updateSent(id, { state: 'preparing', progress: 0, message: undefined });
+    try {
+      const result = await uploadFramePhoto<GuestUploadResult>({
+        url: `/api/frame/invite/${encodeURIComponent(token)}/photos`,
+        file,
+        maxBytes: currentView.maxBytes || FRAME_MAX_BYTES,
+        onProgress: (progress) => updateSent(id, { state: 'sending', progress }),
+      });
+      if (result.duplicate) {
+        updateSent(id, { state: 'duplicate', progress: 100, message: 'Already sent to this album' });
+        return 'duplicate';
+      }
+      updateSent(id, {
+        state: 'sent',
+        progress: 100,
+        message: result.status === 'pending' ? 'Sent for approval' : 'Sent! It will appear on the family TV',
+      });
+      return 'sent';
+    } catch (err) {
+      if (err instanceof FrameUploadError && (err.status === 404 || err.status === 410)) {
+        setEnded(true);
+        updateSent(id, { state: 'failed', message: 'This upload link has ended.' });
+        return 'ended';
+      }
+      const message = err instanceof FrameUploadError
+        ? err.message
+        : 'Cannot reach the family server. Check the connection and try again.';
+      updateSent(id, { state: 'failed', message });
+      return 'failed';
+    }
+  };
+
+  const upload = async (files: FileList | File[] | null) => {
+    if (!view) return;
+    const list = Array.from(files ?? []).filter((file): file is File => Boolean(file));
+    if (!list.length) return;
     setBusy(true);
-    const list = [...files];
-    setSent((current) => [...current, ...list.map((file) => ({ name: file.name, state: 'sending' as const }))]);
-    for (const [offset, file] of list.entries()) {
-      const index = sent.length + offset;
-      const fail = (message: string) => {
-        setSent((current) => current.map((entry, i) => (i === index ? { ...entry, state: 'failed', message } : entry)));
-      };
-      if (file.size > Math.min(FRAME_MAX_BYTES, view.maxBytes || FRAME_MAX_BYTES)) {
-        fail('That photo is too large.');
-        continue;
-      }
-      if (file.type && file.type !== 'image/jpeg' && file.type !== 'image/png') {
-        fail('Please use a JPEG or PNG photo.');
-        continue;
-      }
-      try {
-        const response = await fetch(`/api/frame/invite/${encodeURIComponent(token)}/photos`, {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': file.type || 'image/jpeg', 'X-Frame-Filename': file.name },
-          body: file,
-        });
-        if (response.status === 404 || response.status === 410) {
-          setEnded(true);
-          fail('This upload link has ended.');
-          break;
+    const entries: Sent[] = list.map((file) => ({
+      id: nextId.current++,
+      name: file.name,
+      state: 'preparing',
+      progress: 0,
+      file,
+    }));
+    setSent((current) => [...current, ...entries]);
+    let linkEnded = false;
+    for (const [index, entry] of entries.entries()) {
+      const result = await runUpload(entry.file!, entry.id, view);
+      if (result === 'ended') {
+        linkEnded = true;
+        for (const rest of entries.slice(index + 1)) {
+          updateSent(rest.id, { state: 'failed', message: 'This upload link has ended.' });
         }
-        if (!response.ok) {
-          const payload = (await response.json().catch(() => null)) as { message?: string } | null;
-          fail(payload?.message ?? 'The photo could not be sent.');
-          continue;
-        }
-        const result = (await response.json()) as { status: 'pending' | 'approved' };
-        setSent((current) =>
-          current.map((entry, i) =>
-            i === index
-              ? {
-                  ...entry,
-                  state: 'sent',
-                  message: result.status === 'pending' ? 'Sent for approval' : 'Sent! It will appear on the family TV',
-                }
-              : entry,
-          ),
-        );
-      } catch {
-        fail('Cannot reach the family server. Check the connection and try again.');
+        break;
       }
     }
     setBusy(false);
     if (picker.current) picker.current.value = '';
     if (camera.current) camera.current.value = '';
-    void load();
+    if (!linkEnded) void load();
+  };
+
+  const retry = async (entry: Sent) => {
+    if (!entry.file || !view || busy) return;
+    setBusy(true);
+    const result = await runUpload(entry.file, entry.id, view);
+    setBusy(false);
+    if (result === 'sent' || result === 'duplicate') void load();
+  };
+
+  const isFileDrag = (event: ReactDragEvent<HTMLDivElement>) =>
+    Array.from(event.dataTransfer?.types ?? []).includes('Files');
+
+  const onDragEnter = (event: ReactDragEvent<HTMLDivElement>) => {
+    if (ended || !view || !isFileDrag(event)) return;
+    event.preventDefault();
+    dragDepth.current += 1;
+    setDragOver(true);
+  };
+
+  const onDragOver = (event: ReactDragEvent<HTMLDivElement>) => {
+    if (ended || !view || !isFileDrag(event)) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+  };
+
+  const onDragLeave = (event: ReactDragEvent<HTMLDivElement>) => {
+    if (ended || !view || !isFileDrag(event)) return;
+    dragDepth.current = Math.max(0, dragDepth.current - 1);
+    if (dragDepth.current === 0) setDragOver(false);
+  };
+
+  const onDrop = (event: ReactDragEvent<HTMLDivElement>) => {
+    if (ended || !view || !isFileDrag(event)) return;
+    event.preventDefault();
+    dragDepth.current = 0;
+    setDragOver(false);
+    void upload(event.dataTransfer?.files ?? null);
   };
 
   if (loading) {
@@ -141,7 +206,13 @@ export function FrameUploadPage({ token }: { token: string }) {
 
   return (
     <div className="auth-screen">
-      <div className="auth-card invite-card frame-upload-card">
+      <div
+        className={`auth-card invite-card frame-upload-card${dragOver ? ' frame-upload-card--drop' : ''}`}
+        onDragEnter={onDragEnter}
+        onDragOver={onDragOver}
+        onDragLeave={onDragLeave}
+        onDrop={onDrop}
+      >
         <div className="auth-brand">
           <span className="brand__mark"><Icon name="image" size={24} /></span>
           <div>
@@ -154,12 +225,20 @@ export function FrameUploadPage({ token }: { token: string }) {
 
         <p className="frame-upload-lead">
           Pick a photo and it goes straight to the family. You do not need an account, and you can send more than one.
+          On a computer you can also drop photos here.
         </p>
 
         {view.requireApproval ? (
           <div className="banner" role="status">
             <Icon name="clock" size={15} />
             <span>The family checks each photo before it appears on their TV.</span>
+          </div>
+        ) : null}
+
+        {dragOver ? (
+          <div className="frame-dropzone frame-dropzone--guest" role="status">
+            <Icon name="upload" size={18} />
+            <span>Drop photos to send them to <strong>{view.albumName}</strong></span>
           </div>
         ) : null}
 
@@ -190,11 +269,34 @@ export function FrameUploadPage({ token }: { token: string }) {
 
         {sent.length ? (
           <ul className="frame-sent" aria-live="polite">
-            {sent.map((entry, index) => (
-              <li key={`${entry.name}-${index}`} className={`frame-sent__row frame-sent__row--${entry.state}`}>
-                <Icon name={entry.state === 'sent' ? 'check' : entry.state === 'failed' ? 'alert' : 'upload'} size={14} />
+            {sent.map((entry) => (
+              <li key={entry.id} className={`frame-sent__row frame-sent__row--${entry.state}`}>
+                <Icon name={entry.state === 'sent' || entry.state === 'duplicate' ? 'check' : entry.state === 'failed' ? 'alert' : 'upload'} size={14} />
                 <span className="ellipsis">{entry.name}</span>
-                <small>{entry.state === 'sending' ? 'Sending…' : entry.message}</small>
+                {entry.state === 'sending' ? (
+                  <span className="frame-upload__bar" aria-hidden="true">
+                    <span style={{ width: `${entry.progress}%` }} />
+                  </span>
+                ) : null}
+                <small>
+                  {entry.state === 'preparing'
+                    ? 'Preparing…'
+                    : entry.state === 'sending'
+                      ? `Sending ${entry.progress}%`
+                      : entry.message}
+                </small>
+                {entry.state === 'failed' && entry.file ? (
+                  <button
+                    type="button"
+                    className="btn btn--sm"
+                    disabled={busy}
+                    onClick={() => void retry(entry)}
+                    aria-label={`Retry ${entry.name}`}
+                    data-focusable
+                  >
+                    Retry
+                  </button>
+                ) : null}
               </li>
             ))}
           </ul>
@@ -203,7 +305,7 @@ export function FrameUploadPage({ token }: { token: string }) {
         <p className="auth-hint invite-foot">
           Photos are checked and their location data is removed before they are stored. This link adds photos to one
           album only; it cannot show you the album or anything else in the household.
-          {view.uploads ? ` You have sent ${view.uploads + sent.filter((entry) => entry.state === 'sent').length} photo${view.uploads === 1 ? '' : 's'} with this link.` : ''}
+          {view.uploads ? ` You have sent ${view.uploads} photo${view.uploads === 1 ? '' : 's'} with this link.` : ''}
         </p>
       </div>
     </div>

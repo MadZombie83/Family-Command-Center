@@ -18,7 +18,8 @@
  * same WebView shell and TV activity are used. --tv remains Google TV.
  *
  * Needs a JDK 17+ and an Android SDK with Build-Tools and Platform 34+ (newer
- * installed versions are detected automatically):
+ * versions, JAVA_HOME, and .tools/android-sdk plus .tools/jdk17 are found
+ * automatically):
  *   sdkmanager "platforms;android-34" "build-tools;34.0.0"
  */
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -28,6 +29,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { projectRoot } from './lib/config.mjs';
 import { findAndroidSdk } from './lib/android-sdk.mjs';
+import { findJdk } from './lib/jdk.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name) => {
@@ -115,14 +117,18 @@ for (const tool of [aapt2, d8, zipalign, apksigner, androidJar]) {
   }
 }
 
-const javaHome = process.env.JAVA_HOME ?? '';
+const javaHome = findJdk(flag('jdk'), projectRoot);
 const javaBin = javaHome ? path.join(javaHome, 'bin') : '';
-const env = { ...process.env, PATH: javaBin ? `${javaBin}${path.delimiter}${process.env.PATH}` : process.env.PATH };
+const env = {
+  ...process.env,
+  ...(javaHome ? { JAVA_HOME: javaHome } : {}),
+  PATH: javaBin ? `${javaBin}${path.delimiter}${process.env.PATH}` : process.env.PATH,
+};
 const probes = { java: ['-version'], javac: ['-version'], jar: ['--version'], keytool: ['-help'], zip: ['-v'] };
 for (const [tool, probe] of Object.entries(probes)) {
   const found = spawnSync(tool, probe, { env, encoding: 'utf8' });
   if (found.error) {
-    console.error(`Missing ${tool}. Install a JDK 17+ and make sure it is on PATH (or set JAVA_HOME).`);
+    console.error(`Missing ${tool}. Install a JDK 17+ and make sure it is on PATH (or set JAVA_HOME; .tools/jdk17 is also checked).`);
     process.exit(1);
   }
 }

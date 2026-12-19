@@ -22,6 +22,15 @@ import {
   type GroceryItemRow,
 } from '../services/groceries.js';
 
+/** Clear shopping-list links on trip packing rows before their item rows go away. */
+function clearPackingLinks(where: string, ...params: unknown[]): number {
+  return Number(run(
+    `UPDATE trip_packing SET grocery_item_id = NULL, version = version + 1
+     WHERE grocery_item_id IN (SELECT id FROM grocery_items WHERE ${where})`,
+    ...params,
+  ).changes ?? 0);
+}
+
 const itemSchema = z.object({
   name: z.string().trim().min(1).max(120),
   category: z.string().max(60).optional(),
@@ -138,9 +147,10 @@ export default async function groceryRoutes(app: FastifyInstance, config: AppCon
     const { id } = z.object({ id: z.string() }).parse(request.params);
     const count = get<{ c: number }>('SELECT COUNT(*) AS c FROM grocery_lists');
     if ((count?.c ?? 0) <= 1) throw ApiError.badRequest('Keep at least one shopping list');
+    const cleared = clearPackingLinks('list_id = ?', id);
     run('DELETE FROM grocery_lists WHERE id = ?', id);
     run('UPDATE grocery_lists SET is_default = 1 WHERE id = (SELECT id FROM grocery_lists ORDER BY sort_order LIMIT 1)');
-    commit(['groceries'], ctx.profile.id);
+    commit(cleared > 0 ? ['groceries', 'trips'] : ['groceries'], ctx.profile.id);
     return { ok: true };
   });
 
@@ -223,8 +233,9 @@ export default async function groceryRoutes(app: FastifyInstance, config: AppCon
     const ctx = requireAuth(request);
     requirePermission(ctx, 'edit_groceries');
     const { id } = z.object({ id: z.string() }).parse(request.params);
+    const cleared = clearPackingLinks('id = ?', id);
     run('DELETE FROM grocery_items WHERE id = ?', id);
-    commit(['groceries', 'dashboard'], ctx.profile.id);
+    commit(cleared > 0 ? ['groceries', 'dashboard', 'trips'] : ['groceries', 'dashboard'], ctx.profile.id);
     return { ok: true };
   });
 
@@ -235,8 +246,9 @@ export default async function groceryRoutes(app: FastifyInstance, config: AppCon
     const body = z.object({ listId: z.string().optional() }).parse(request.body ?? {});
     const listId = body.listId ?? defaultList()?.id;
     if (!listId) return { ok: true, removed: 0 };
+    const cleared = clearPackingLinks('list_id = ? AND done = 1', listId);
     const removed = run('DELETE FROM grocery_items WHERE list_id = ? AND done = 1', listId).changes;
-    commit(['groceries', 'dashboard'], ctx.profile.id);
+    commit(cleared > 0 ? ['groceries', 'dashboard', 'trips'] : ['groceries', 'dashboard'], ctx.profile.id);
     return { ok: true, removed };
   });
 

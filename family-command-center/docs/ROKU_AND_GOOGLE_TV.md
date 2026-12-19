@@ -1,6 +1,6 @@
 # Roku and Google TV clients — development handoff
 
-December 9, 2026; packaged for 0.9.8 on December 11, 2026. The Google TV APK
+December 9, 2026; packaged for 0.9.8 on December 11, 2026, 0.9.9 on December 16, 2026 and 1.0.0 on December 17, 2026. The Google TV APK
 and Roku sideload ZIP are built by `npm run package`; neither is a store package
 and neither has been installed on physical TV hardware. Existing phone, Tizen
 and appliance setup work is preserved. Builders read the current `package.json`
@@ -151,7 +151,7 @@ custom colors, PNG pixels/quiet zone and Google TV discovery/selection/focus.
 The December 9 broad suite run recorded 224 passes, one skipped live Carribrary
 contract and one cancelled reading-UI test. The reading UI passed all nine tests
 when rerun alone; the original broad run remains recorded with its cancellation.
-The 0.9.8 release packages build with the current suite; see the release checks.
+The 1.0.0 release packages are built from the current source; see the release checks.
 See `.temp/native-tv-regressions.log` for the actual run.
 
 Neither client has been sideloaded/tested on physical Roku/Google TV hardware.

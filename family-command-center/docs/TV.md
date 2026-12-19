@@ -61,15 +61,18 @@ The QR carries an approval capability distinct from the TV's private polling
 and redemption credential. It does not carry a password or household session.
 Approval requires an explicit tap. Expired or used requests cannot be redeemed.
 
-Settings → Devices lists connected TVs and can revoke them. TV sessions are
-view-only with finances locked by default. Existing household editing and
-finance-privacy settings remain in force. A public TV cannot unlock finances
-with a PIN. Legacy six-digit pairing remains available for older LAN TV apps.
+Settings → Devices lists connected TVs and can sign them out or delete them.
+Deleting a TV ends its session and removes its screen settings, but keeps the
+household's albums and photos. Settings → Family Frame → TV screens also has a
+**Delete TV** button. TV sessions are view-only with finances locked by default.
+Existing household editing and finance-privacy settings remain in force. A
+public TV cannot unlock finances with a PIN. Legacy six-digit pairing remains
+available for older LAN TV apps.
 
 
 ## Build the package
 
-Current release: **0.9.8**.
+Current release: **1.0.0**.
 
 ```bash
 npm run build                                   # the web app the TV loads
@@ -196,9 +199,10 @@ never move, highlight or animate a keypad key, never show the digit, and never
 make a digit-specific sound; the screen shows only a row of masked dots. A
 Samsung remote whose number keys are registered through TVInputDevice sends the
 digits once, and duplicate native/browser events are swallowed. The chosen
-method applies to the household sign-in screen. The profile picker always uses
-the arrow-key keypad, so a remote that sends no number keys cannot block profile
-selection.
+method applies to the household sign-in screen and also controls physical
+number keys in the profile picker. The profile picker always keeps the
+arrow-key keypad visible, so a remote that sends no number keys cannot block
+profile selection.
 
 The selected mode belongs to this TV session. Signing in or pairing stores the
 screen key on the server session; a later request header cannot move the session
@@ -254,20 +258,31 @@ Kiosk Studio, so a page can show the album like any other panel, and a page can
 be Home for a screen that should open in photos. The TV menu also has **Photos**.
 
 Each TV stores its own album and its own startup behavior, so the kitchen TV can
-start in photos while the bedroom TV still starts on the calendar. A TV adds
-itself to **Settings → Family Frame → TV screens** when it opens FCC, and a
-parent ticks **Starts in photos** for the screens that should open there. Both
+start in photos while the bedroom TV still starts on the calendar. Only a screen
+using Kiosk Studio counts as a TV: a TV app adds itself to **Settings → Family
+Frame → TV screens** when it opens Kiosk Studio, and a tablet adds itself only
+when locked into Kiosk Studio from **Settings → Kiosk Studio → Use this device as
+a kiosk**. The server remembers that tablet lock for the same browser on the
+home network, so clearing browser data or opening another address does not
+escape Kiosk Studio; a signed-in screen also stays locked if the server address
+changes. If both browser data and the network address change, unlock it from
+another device. A tablet kept on the dashboard and Settings stays off that list. A
+parent ticks **Starts in photos** for the screens that should open there; both
 settings are off by default. A screen can also open the photos after a chosen
-number of idle minutes, and any remote key returns to the kiosk.
+number of idle minutes, and any remote key returns to the kiosk. The Tizen app
+sends a stable key derived from the television's hardware ID, so installing a
+widget update reuses the same TV row instead of adding another TV.
 
 The household editing lock stays on. Because photos and input preferences only
 change what that one screen shows, the TV offers **Settings → Photos on this TV**
 while the lock is on: album, startup behaviour, timing, the screen name, the
 interaction mode and the PIN entry method. A phone administrator can change the
 same settings for every listed TV in **Settings → Family Frame → TV screens**.
-The new mode takes effect when that screen next reloads. When the household has
-no album yet, the TV can also create the first one; photos, upload links and any
-further album need a phone or computer.
+The new mode takes effect when that screen next reloads. **Unlock** on that list
+returns a tablet kiosk to the normal dashboard and Settings. **Delete TV** signs
+a TV out and removes its settings while keeping the photos. When the household
+has no album yet, the TV can also create the first one; photos, upload links and
+any further album need a phone or computer.
 
 Photos come from the household's albums. An invited relative can add photos with
 a link for one album; the TV picks them up within seconds. The link cannot read
@@ -353,17 +368,23 @@ locked. Unlocking money does not unlock editing; that is a separate **TV editing
 lock**. Both toggles live under **Settings → Profiles → Family management &
 safety** on a phone or computer.
 
-**Look and readability:** every phone and computer keeps its own theme and
-colors. Household managers use Settings → Branding & Appearance on a phone or
-computer, choose the household look and press **Apply to TVs and kiosks**. That
-publishes the complete look (colors, background, readability and panel opacity)
-to the server, and it follows every TV and kiosk through normal sync, including
-TVs with editing locked. The manager's own phone or computer keeps its private
-look. With **Use this device's themes and colors on connected devices** off, each
-TV and kiosk keeps the look saved on that screen, and Apply saves only on this
-device. Until a household appearance is first applied, TVs use the default look.
-Use **Save on this device only** to set a private look on this phone or computer
-while TVs and kiosks keep the household look.
+**Look and readability:** by default, every phone and computer keeps its own
+theme and colors. Household managers use Settings → Branding & Appearance on a
+phone or computer, choose the household look and press **Apply to TVs and
+kiosks**. That publishes the complete look (colors, background, readability and
+panel opacity) to the server, and it follows every TV and kiosk through normal
+sync, including TVs with editing locked. The manager's own phone or computer
+keeps its private look. With **Use this device's themes and colors on connected
+devices** off, each TV and kiosk keeps the look saved on that screen. Until a
+household appearance is first applied, TVs use the default look. Use **Save on
+this device only** to set a private look on this phone or computer while TVs and
+kiosks keep the household look.
+
+To make every phone, computer, TV and kiosk match, press **Apply to all devices**,
+or turn on **Use the household look on all devices**. That publishes the look
+and makes every signed-in screen follow it. Turn the switch off to let phones and
+computers return to their private looks; TVs and kiosks still follow the
+household look.
 
 Settings → Kiosk Studio chooses the kiosk pages. Add, remove and order pages,
 pick a layout for each, and choose which page each screen opens to. **Launch
@@ -456,9 +477,10 @@ document, kiosk screen-off and low-power mode. At 1920×1080 the scenes measured
 
 The TV's own sign-in screen offers **Enter a PIN** beside **Show the QR code**, so
 a person can sign in with the remote's number keys when no phone is at hand.
-Its digits are only ever shown as masked dots. The profile picker's dialog uses
-the on-screen arrow-key keypad; it never focuses a text box, so the TV keyboard
-stays closed and a remote without usable number keys can still select a profile.
+Its digits are only ever shown as masked dots. The profile picker's dialog
+accepts the remote's number keys and also keeps the on-screen arrow-key keypad
+available, so a remote without usable number keys can still select a profile.
+The dialog never focuses a text box, so the TV keyboard stays closed until
 **Use the TV keyboard for a password** opens an input for a letter-based
 password.
 

@@ -1,5 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+  type DragEvent as ReactDragEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import type {
+  KioskCalendarView,
   KioskLayoutId,
   KioskModuleId,
   KioskPage,
@@ -8,19 +17,33 @@ import type {
   KioskStudio,
 } from '../../../shared/kiosk-studio.js';
 import {
+  HOUSEHOLD_DEFAULT_DISPLAY,
   KIOSK_DWELL_OPTIONS,
   KIOSK_LAYOUTS,
   KIOSK_MODULES,
   KIOSK_PRESETS,
+  KIOSK_TEXT_PRESETS,
+  KIOSK_TEXT_SCALE_MAX,
+  KIOSK_TEXT_SCALE_MIN,
+  KIOSK_TEXT_SCALE_OPTIONS,
+  KIOSK_TEXT_SCALE_STEP,
+  calendarViewForPage,
   formatDuration,
+  kioskPageTextStyle,
   kioskStudioSchema,
+  kioskTextScaleLabel,
   layoutSlots,
+  moduleDefinition,
   moduleFits,
   modulesForSlot,
   newProfilePageSet,
   nominalRotationSeconds,
+  normalizeKioskTextScale,
+  pageDisplaySelection,
   presetPage,
+  pruneDisplayVisibility,
   suggestedProfilePages,
+  togglePageDisplayVisibility,
   uniquePageId,
 } from '../../../shared/kiosk-studio.js';
 import {
@@ -35,10 +58,17 @@ import {
   previewTarget as kioskPreviewTarget,
   previewUrl,
   type EditableProfile,
+  type KioskPreviewText,
 } from '../../../shared/kiosk-studio-editor.js';
 import { Icon } from './Icon.js';
 import { Toggle } from './ui.js';
 import { ApiError } from '../lib/api.js';
+import {
+  isKioskModuleAvailable,
+  type ModuleSettingsLike,
+  type ModuleState,
+  type ModuleVisibility,
+} from '../../../shared/modules.js';
 
 const SLOT_LABELS: Record<string, string[]> = {
   full: ['Full screen'],
@@ -51,12 +81,37 @@ const SLOT_LABELS: Record<string, string[]> = {
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
+const MODULE_DRAG_TYPE = 'application/x-fcc-kiosk-module';
+
+type ModuleDragPayload = {
+  moduleId: KioskModuleId;
+  pageId: string;
+  slotIndex: number | null;
+};
+
+type ModuleDropTarget = { pageId: string; slotIndex: number | 'remove' };
+
+function isModuleDragPayload(value: unknown): value is ModuleDragPayload {
+  if (!value || typeof value !== 'object') return false;
+  const payload = value as Partial<ModuleDragPayload>;
+  return typeof payload.moduleId === 'string'
+    && KIOSK_MODULES.some((module) => module.id === payload.moduleId)
+    && typeof payload.pageId === 'string'
+    && (payload.slotIndex === null || (typeof payload.slotIndex === 'number' && Number.isInteger(payload.slotIndex) && payload.slotIndex >= 0));
+}
+
 const ACCESS_OPTIONS: { id: KioskPageAccess; label: string }[] = [
   { id: 'any', label: 'Any signed-in profile' },
   { id: 'manage_household', label: 'Household managers' },
   { id: 'view_finances', label: 'Profiles that can view finances' },
   { id: 'manage_rewards', label: 'Profiles that manage rewards' },
   { id: 'view_recipes', label: 'Profiles that can view recipes' },
+];
+
+const CALENDAR_VIEW_OPTIONS: { id: KioskCalendarView; label: string }[] = [
+  { id: 'month', label: 'Month — grid and coming up' },
+  { id: 'week', label: 'Week — seven-day planner' },
+  { id: 'day', label: 'Day — today only' },
 ];
 
 const NEW_PAGE_PRESETS: { id: KioskPresetId; label: string }[] = [
@@ -93,6 +148,8 @@ export function KioskStudioManager({
   profiles,
   currentProfileId,
   scope = 'household',
+  moduleSettings,
+  moduleVisibility,
 }: {
   studio: KioskStudio;
   onSave: (studio: KioskStudio) => Promise<void>;
@@ -103,6 +160,9 @@ export function KioskStudioManager({
   currentProfileId?: string;
   /** 'profile' edits only the signed-in profile's pages. */
   scope?: 'household' | 'profile';
+  /** Saved household modules, so turned-off modules are not offered in slots. */
+  moduleSettings?: { modules?: ModuleState | null; moduleVisibility?: ModuleVisibility | null; rewardsEnabled?: boolean } | null;
+  moduleVisibility?: ModuleVisibility | null;
 }) {
   const ownProfileId = scope === 'profile' ? currentProfileId ?? null : null;
   const [draft, setDraft] = useState<KioskStudio>(() => ensureProfileSet(cloneStudio(studio), ownProfileId, profiles));
@@ -113,6 +173,10 @@ export function KioskStudioManager({
   const [adding, setAdding] = useState<KioskPresetId>('custom');
   const [preview, setPreview] = useState<{ pageId: string; size: number } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [drag, setDrag] = useState<ModuleDragPayload | null>(null);
+  const [dropTarget, setDropTarget] = useState<ModuleDropTarget | null>(null);
+  const dragRef = useRef<ModuleDragPayload | null>(null);
+  const pointerDragRef = useRef<{ pointerId: number; startX: number; startY: number; active: boolean } | null>(null);
 
   // Settings rebuilds the studio and the profile list on every render, so their
   // identity changes for reasons that have nothing to do with the pages. Reset
@@ -145,7 +209,21 @@ export function KioskStudioManager({
   const editable: EditableProfile = profileTargetId
     ? activeProfileEntry ?? newProfilePageSet(draft, profileTargetId, roleOf(profiles, profileTargetId))
     : selection.profile;
+  const moduleSource: ModuleSettingsLike = {
+    modules: moduleSettings?.modules ?? undefined,
+    moduleVisibility: moduleVisibility ?? moduleSettings?.moduleVisibility ?? undefined,
+    rewardsEnabled: moduleSettings?.rewardsEnabled ?? true,
+  };
+  const moduleTarget = { profileId: profileTargetId, displayId: profileTargetId ? null : selection.displayId };
   const pages = editable.pages;
+  const displayScale = normalizeKioskTextScale(editable.textScale ?? draft.textScale, 100);
+  const displayStrong = editable.strongText ?? draft.strongText ?? false;
+  let unavailableSlotCount = 0;
+  for (const page of pages) {
+    for (const id of page.modules) {
+      if (id && !isKioskModuleAvailable(id, moduleSource, moduleTarget)) unavailableSlotCount += 1;
+    }
+  }
   const enabledPages = pages.filter((page) => page.enabled);
   const rotation = nominalRotationSeconds(enabledPages.filter((page) => !page.manualOnly));
   const previewTarget = kioskPreviewTarget(preview?.size);
@@ -256,6 +334,205 @@ export function KioskStudioManager({
     });
   };
 
+  const setModuleDrag = (payload: ModuleDragPayload | null) => {
+    dragRef.current = payload;
+    setDrag(payload);
+    if (!payload) setDropTarget(null);
+  };
+
+  const payloadFromDragEvent = (event: ReactDragEvent): ModuleDragPayload | null => {
+    try {
+      const raw = event.dataTransfer?.getData(MODULE_DRAG_TYPE);
+      if (raw) {
+        const parsed = JSON.parse(raw) as unknown;
+        if (isModuleDragPayload(parsed)) return parsed;
+      }
+      const plain = event.dataTransfer?.getData('text/plain');
+      if (plain && dragRef.current?.moduleId === plain) return dragRef.current;
+    } catch {
+      /* synthetic events may not carry a DataTransfer */
+    }
+    return dragRef.current;
+  };
+
+  const startModuleDrag = (event: ReactDragEvent, payload: ModuleDragPayload) => {
+    setModuleDrag(payload);
+    if (event.dataTransfer) {
+      try {
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData(MODULE_DRAG_TYPE, JSON.stringify(payload));
+        event.dataTransfer.setData('text/plain', payload.moduleId);
+      } catch {
+        /* ignore a read-only synthetic DataTransfer */
+      }
+    }
+  };
+
+  const endModuleDrag = () => {
+    setModuleDrag(null);
+  };
+
+  const moduleAvailable = (moduleId: KioskModuleId) =>
+    isKioskModuleAvailable(moduleId, moduleSource, moduleTarget);
+
+  const canDropModule = (payload: ModuleDragPayload, page: KioskPage, target: number | 'remove'): boolean => {
+    if (payload.pageId !== page.id) return false;
+    const slots = layoutSlots(page.layout);
+    if (!slots.length) return false;
+    if (target === 'remove') return payload.slotIndex !== null;
+    if (target < 0 || target >= slots.length) return false;
+    if (payload.slotIndex === target) return false;
+    if (!moduleFits(payload.moduleId, slots[target]!)) return false;
+    if (payload.slotIndex !== null) {
+      if (payload.slotIndex < 0 || payload.slotIndex >= slots.length) return false;
+      const targetModule = page.modules[target] ?? null;
+      return !targetModule || moduleFits(targetModule, slots[payload.slotIndex]!);
+    }
+    return moduleAvailable(payload.moduleId);
+  };
+
+  const applyModuleDrop = (payload: ModuleDragPayload, page: KioskPage, target: number | 'remove'): boolean => {
+    if (!canDropModule(payload, page, target)) return false;
+    const slots = layoutSlots(page.layout);
+    const modules: (KioskModuleId | null)[] = Array.from(
+      { length: slots.length },
+      (_, index) => page.modules[index] ?? null,
+    );
+    const moduleTextScales = slots.map((_, index) => page.moduleTextScales?.[index] ?? null);
+    if (target === 'remove') {
+      if (payload.slotIndex === null) return false;
+      modules[payload.slotIndex] = null;
+      moduleTextScales[payload.slotIndex] = null;
+    } else if (payload.slotIndex === null) {
+      modules[target] = payload.moduleId;
+    } else {
+      const targetModule = modules[target] ?? null;
+      modules[target] = payload.moduleId;
+      modules[payload.slotIndex] = targetModule;
+      const targetScale = moduleTextScales[target] ?? null;
+      moduleTextScales[target] = moduleTextScales[payload.slotIndex] ?? null;
+      moduleTextScales[payload.slotIndex] = targetScale;
+    }
+    updatePage(page.id, { modules, moduleTextScales });
+    return true;
+  };
+
+  const dropModule = (event: ReactDragEvent, page: KioskPage, target: number | 'remove') => {
+    event.preventDefault();
+    event.stopPropagation();
+    const payload = payloadFromDragEvent(event);
+    if (payload) applyModuleDrop(payload, page, target);
+    setModuleDrag(null);
+  };
+
+  const dragOverModule = (event: ReactDragEvent, page: KioskPage, target: number | 'remove') => {
+    const payload = payloadFromDragEvent(event) ?? drag;
+    if (!payload || !canDropModule(payload, page, target)) return;
+    event.preventDefault();
+    if (event.dataTransfer) {
+      try {
+        event.dataTransfer.dropEffect = 'move';
+      } catch {
+        /* ignore */
+      }
+    }
+    setDropTarget((current) =>
+      current?.pageId === page.id && current.slotIndex === target
+        ? current
+        : { pageId: page.id, slotIndex: target },
+    );
+  };
+
+  const removeModuleFromSlot = (page: KioskPage, slotIndex: number) => {
+    const slots = layoutSlots(page.layout);
+    const modules: (KioskModuleId | null)[] = Array.from(
+      { length: slots.length },
+      (_, index) => page.modules[index] ?? null,
+    );
+    const moduleTextScales = slots.map((_, index) => page.moduleTextScales?.[index] ?? null);
+    modules[slotIndex] = null;
+    moduleTextScales[slotIndex] = null;
+    updatePage(page.id, { modules, moduleTextScales });
+  };
+
+  const setModuleTextScale = (page: KioskPage, slotIndex: number, value: number | null) => {
+    const slots = layoutSlots(page.layout);
+    const moduleTextScales = slots.map((_, index) => page.moduleTextScales?.[index] ?? null);
+    moduleTextScales[slotIndex] = value;
+    updatePage(page.id, { moduleTextScales });
+  };
+
+  const addModuleToFirstEmptySlot = (page: KioskPage, moduleId: KioskModuleId) => {
+    const slots = layoutSlots(page.layout);
+    const slotIndex = slots.findIndex((slot, index) => !(page.modules[index] ?? null) && moduleFits(moduleId, slot));
+    if (!moduleAvailable(moduleId) || slotIndex < 0) {
+      onNotify('No empty panel fits that module. Drag the tile onto a panel to replace one.', 'error');
+      return;
+    }
+    const modules: (KioskModuleId | null)[] = Array.from(
+      { length: slots.length },
+      (_, index) => page.modules[index] ?? null,
+    );
+    modules[slotIndex] = moduleId;
+    updatePage(page.id, { modules });
+  };
+
+  const pointerDropTarget = (x: number, y: number, pageId: string): number | 'remove' | null => {
+    const element = typeof document.elementFromPoint === 'function' ? document.elementFromPoint(x, y) : null;
+    const drop = element ? (element.closest('[data-studio-drop]') as HTMLElement | null) : null;
+    if (!drop || (drop.dataset.pageId && drop.dataset.pageId !== pageId)) return null;
+    if (drop.dataset.studioDrop === 'remove') return 'remove';
+    const slotIndex = Number(drop.dataset.studioSlot);
+    return Number.isInteger(slotIndex) ? slotIndex : null;
+  };
+
+  // Touch screens do not fire HTML5 drag events. A short press-and-move on the
+  // grip handle starts the same drop logic for touch and pen pointers.
+  const startTouchPointerDrag = (
+    event: ReactPointerEvent,
+    payload: ModuleDragPayload,
+    page: KioskPage,
+  ) => {
+    if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
+    event.preventDefault();
+    pointerDragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      active: false,
+    };
+    const onMove = (moveEvent: PointerEvent) => {
+      const state = pointerDragRef.current;
+      if (!state || moveEvent.pointerId !== state.pointerId) return;
+      if (!state.active) {
+        if (Math.hypot(moveEvent.clientX - state.startX, moveEvent.clientY - state.startY) < 8) return;
+        state.active = true;
+        setModuleDrag(payload);
+      }
+      moveEvent.preventDefault();
+      const target = pointerDropTarget(moveEvent.clientX, moveEvent.clientY, payload.pageId);
+      setDropTarget(target !== null && canDropModule(payload, page, target)
+        ? { pageId: page.id, slotIndex: target }
+        : null);
+    };
+    const finish = (upEvent: PointerEvent) => {
+      const state = pointerDragRef.current;
+      if (!state || upEvent.pointerId !== state.pointerId) return;
+      pointerDragRef.current = null;
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', finish);
+      window.removeEventListener('pointercancel', finish);
+      if (state.active) {
+        const target = pointerDropTarget(upEvent.clientX, upEvent.clientY, payload.pageId);
+        if (target !== null) applyModuleDrop(payload, page, target);
+        setModuleDrag(null);
+      }
+    };
+    window.addEventListener('pointermove', onMove, { passive: false });
+    window.addEventListener('pointerup', finish);
+    window.addEventListener('pointercancel', finish);
+  };
+
   const move = (id: string, direction: -1 | 1) => {
     updateProfile((next) => {
       const index = next.pages.findIndex((page) => page.id === id);
@@ -293,7 +570,9 @@ export function KioskStudioManager({
       const existing = page.modules[index];
       return existing && moduleFits(existing, slot) ? existing : null;
     });
-    updatePage(page.id, { layout, modules });
+    const moduleTextScales = slots.map((_, index) =>
+      modules[index] ? page.moduleTextScales?.[index] ?? null : null);
+    updatePage(page.id, { layout, modules, moduleTextScales });
   };
 
   const setHome = (page: KioskPage) => {
@@ -318,6 +597,8 @@ export function KioskStudioManager({
           enabled: true,
           layout: 'four-panels',
           modules: [null, null, null, null],
+          options: {},
+          visibleOnDisplays: [],
           dwellSeconds: 30,
           transition: null,
           requiresUnlock: false,
@@ -325,6 +606,9 @@ export function KioskStudioManager({
           requiredAccess: 'any',
           skipWhenEmpty: false,
           schedule: null,
+          textScale: null,
+          strongText: null,
+          moduleTextScales: [],
         }
       : {
           ...template,
@@ -352,6 +636,7 @@ export function KioskStudioManager({
     if (!window.confirm(`Delete the display profile “${activeDisplay.name}”? Its pages do not affect the household default.`)) return;
     update((next) => {
       next.displays = next.displays.filter((display) => display.id !== activeDisplay.id);
+      pruneDisplayVisibility(next);
     });
     setEditingDisplay(null);
     setEditing(null);
@@ -369,9 +654,39 @@ export function KioskStudioManager({
       next.homePageId = profileTargetId ? 'my-day' : 'overview';
       next.navigation = 'hybrid';
       next.idlePauseSeconds = 45;
+      if (!profileTargetId) {
+        next.textScale = 100;
+        next.strongText = false;
+      }
     });
     setEditing(null);
   };
+
+  const resetDisplayTextDefaults = () => {
+    updateProfile((next) => {
+      next.textScale = 100;
+      next.strongText = false;
+      for (const page of next.pages) {
+        page.textScale = null;
+        page.strongText = null;
+        page.moduleTextScales = layoutSlots(page.layout).map(() => null);
+      }
+    });
+  };
+
+  const resetPageTextDefaults = (page: KioskPage) => {
+    updatePage(page.id, {
+      textScale: null,
+      strongText: null,
+      moduleTextScales: layoutSlots(page.layout).map(() => null),
+    });
+  };
+
+  // Preview applies draft text settings live, without waiting for Save.
+  const previewPage = preview ? pages.find((page) => page.id === preview.pageId) ?? null : null;
+  const previewText: KioskPreviewText | null = preview && previewPage
+    ? kioskPageTextStyle({ textScale: displayScale, strongText: displayStrong }, previewPage)
+    : null;
 
   const save = async () => {
     if (!validation.success) {
@@ -557,16 +872,100 @@ export function KioskStudioManager({
         </label>
       </div>
 
+      {profileTargetId ? (
+        <p className="muted studio-manager__intro">
+          Text scaling follows the display this profile signs in to. Edit a display or the family overview to change its
+          default text scale.
+        </p>
+      ) : (
+        <section className="studio-text-scale" aria-label="Display text scaling">
+          <div className="section-title">Text scaling</div>
+          <p className="muted studio-manager__intro">
+            Default text size for {activeDisplay ? activeDisplay.name : 'the family overview'}. Choose 75–200% in 5% steps,
+            or pick a preset. Slides and panels can inherit this or set their own scale. This display keeps its own setting.
+          </p>
+          <div className="studio-text-scale__presets" role="group" aria-label="Text scale presets">
+            {KIOSK_TEXT_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                className={`btn btn--sm${displayScale === preset.scale ? ' btn--primary' : ''}`}
+                aria-pressed={displayScale === preset.scale}
+                onClick={() => updateProfile((current) => { current.textScale = preset.scale; })}
+                data-focusable
+              >
+                {preset.name} · {preset.scale}%
+              </button>
+            ))}
+          </div>
+          <div className="studio-text-scale__controls">
+            <label className="field studio-text-scale__slider">
+              <span className="field__label">Display text scale</span>
+              <div className="studio-text-scale__range">
+                <input
+                  type="range"
+                  min={KIOSK_TEXT_SCALE_MIN}
+                  max={KIOSK_TEXT_SCALE_MAX}
+                  step={KIOSK_TEXT_SCALE_STEP}
+                  value={displayScale}
+                  onInput={(event) => {
+                    const value = normalizeKioskTextScale(Number(event.currentTarget.value));
+                    updateProfile((current) => {
+                      current.textScale = value;
+                    });
+                  }}
+                  aria-label="Display text scale"
+                />
+                <span className="studio-text-scale__value">{kioskTextScaleLabel(displayScale)}</span>
+              </div>
+            </label>
+            <div className="studio-text-scale__weight">
+              <Toggle
+                checked={displayStrong}
+                onChange={(next) => updateProfile((current) => { current.strongText = next; })}
+                label="Increase font weight for this display"
+              />
+              <span>
+                <strong>Heavier text</strong>
+                <small>Optional weight boost for this display.</small>
+              </span>
+            </div>
+            <button type="button" className="btn btn--sm" onClick={resetDisplayTextDefaults} data-focusable>
+              Restore defaults
+            </button>
+          </div>
+        </section>
+      )}
+
       <div className="section-title">Pages</div>
       <p className="muted studio-manager__intro">
         Enabled pages rotate in this order. A manual-only page stays reachable from the pager but is skipped by automatic
         rotation. Use the arrows to reorder; Home is the fallback when nothing else is eligible and its own schedule allows.
       </p>
+      {unavailableSlotCount > 0 ? (
+        <div className="banner banner--warn" role="status">
+          <Icon name="alert" size={15} />
+          <span>
+            Some slots use modules that are turned off or hidden for this target. They stay saved in the page and work
+            again when the module is available.
+          </span>
+        </div>
+      ) : null}
 
       <div className="studio-pages">
         {pages.map((page, index) => {
           const expanded = editing === page.id;
           const isHome = page.id === editable.homePageId;
+          const selectedModules = page.modules
+            .filter((id): id is KioskModuleId => Boolean(id))
+            .map((id) => moduleDefinition(id));
+          const displayIds = draft.displays.map((display) => display.id);
+          const visible = page.visibleOnDisplays ?? [];
+          const selectedDisplays = pageDisplaySelection(visible, displayIds);
+          const shownOn = (id: string) => selectedDisplays.includes(id);
+          const toggleDisplay = (id: string, checked: boolean) => updatePage(page.id, {
+            visibleOnDisplays: togglePageDisplayVisibility(visible, displayIds, id, checked),
+          });
           return (
             <article className={`studio-page ${page.enabled ? '' : 'studio-page--off'}`} key={page.id}>
               <div className="studio-page__head">
@@ -656,33 +1055,292 @@ export function KioskStudioManager({
                         <option value="none">Instant</option>
                       </select>
                     </label>
+                    <label className="field">
+                      <span className="field__label">Slide text scale</span>
+                      <select
+                        className="select"
+                        value={page.textScale ?? ''}
+                        onChange={(event) => updatePage(page.id, {
+                          textScale: event.target.value === '' ? null : normalizeKioskTextScale(Number(event.target.value)),
+                        })}
+                        aria-label={`Text scale for ${page.name}`}
+                      >
+                        <option value="">Inherit display ({kioskTextScaleLabel(displayScale)})</option>
+                        {KIOSK_TEXT_SCALE_OPTIONS.map((scale) => (
+                          <option key={scale} value={scale}>{kioskTextScaleLabel(scale)}</option>
+                        ))}
+                      </select>
+                      <small className="field__hint">Inherit the display default or override only this slide.</small>
+                    </label>
+                    <label className="field">
+                      <span className="field__label">Slide font weight</span>
+                      <select
+                        className="select"
+                        value={page.strongText === null || page.strongText === undefined ? '' : page.strongText ? 'strong' : 'normal'}
+                        onChange={(event) => updatePage(page.id, {
+                          strongText: event.target.value === '' ? null : event.target.value === 'strong',
+                        })}
+                        aria-label={`Font weight for ${page.name}`}
+                      >
+                        <option value="">Inherit display ({displayStrong ? 'heavier' : 'normal'})</option>
+                        <option value="normal">Normal</option>
+                        <option value="strong">Heavier</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div className="studio-page__footer">
+                    <button
+                      type="button"
+                      className="btn btn--sm"
+                      onClick={() => resetPageTextDefaults(page)}
+                      data-focusable
+                    >
+                      Use display defaults
+                    </button>
+                    <span className="muted studio-manager__hint">Clears this slide’s scale, weight and panel overrides.</span>
                   </div>
 
-                  <div className="studio-slots">
-                    {layoutSlots(page.layout).map((slot, slotIndex) => (
-                      <label className="field" key={`${page.id}-${slotIndex}`}>
-                        <span className="field__label">{SLOT_LABELS[page.layout]?.[slotIndex] ?? `Slot ${slotIndex + 1}`}</span>
-                        <select
-                          className="select"
-                          value={page.modules[slotIndex] ?? ''}
-                          onChange={(event) => {
-                            const modules = [...page.modules];
-                            modules[slotIndex] = event.target.value ? event.target.value as KioskModuleId : null;
-                            updatePage(page.id, { modules });
-                          }}
-                        >
-                          <option value="">Empty</option>
-                          {modulesForSlot(slot).map((module) => (
-                            <option key={module.id} value={module.id}>{module.label}</option>
-                          ))}
-                        </select>
-                      </label>
-                    ))}
+                  <div className="studio-dnd">
+                    <div className="studio-dnd__head">
+                      <div>
+                        <div className="studio-dnd__title">Arrange panels and columns</div>
+                        <div className="muted studio-manager__hint">
+                          Drag a module tile from one panel or column to another to rearrange them. Drag a tile from the
+                          list below onto a panel to add it, or drop a placed tile on Remove to take it off the page. The
+                          menus remain for keyboard and touch.
+                        </div>
+                      </div>
+                    </div>
+                    <div
+                      className={`studio-slots studio-board studio-board--${page.layout}`}
+                      role="group"
+                      aria-label={`${page.name} panels and columns`}
+                    >
+                      {layoutSlots(page.layout).map((slot, slotIndex) => {
+                        const slotLabel = SLOT_LABELS[page.layout]?.[slotIndex] ?? `Slot ${slotIndex + 1}`;
+                        const moduleId = page.modules[slotIndex] ?? null;
+                        const module = moduleId ? moduleDefinition(moduleId) : null;
+                        const available = !module || isKioskModuleAvailable(module.id, moduleSource, moduleTarget);
+                        const isDragging = drag?.pageId === page.id && drag.slotIndex === slotIndex;
+                        const isOver = dropTarget?.pageId === page.id && dropTarget.slotIndex === slotIndex;
+                        return (
+                          <div
+                            key={`${page.id}-${slotIndex}`}
+                            role="group"
+                            aria-label={`${slotLabel} panel${module ? `: ${module.label}` : ': empty'}`}
+                            className={`studio-slot-tile studio-slot-tile--${slot}${module ? ' has-module' : ''}${module && !available ? ' is-unavailable' : ''}${isDragging ? ' is-dragging' : ''}${isOver ? ' is-over' : ''}`}
+                            data-studio-drop="slot"
+                            data-studio-slot={slotIndex}
+                            data-page-id={page.id}
+                            onDragOver={(event) => dragOverModule(event, page, slotIndex)}
+                            onDrop={(event) => dropModule(event, page, slotIndex)}
+                          >
+                            <div className="studio-slot-tile__head">
+                              <span className="studio-slot-tile__label">{slotLabel}</span>
+                              {module ? (
+                                <button
+                                  type="button"
+                                  className="studio-icon-btn studio-slot-tile__remove"
+                                  onClick={() => removeModuleFromSlot(page, slotIndex)}
+                                  aria-label={`Remove ${module.label} from ${slotLabel}`}
+                                  title="Remove from page"
+                                  data-focusable
+                                >
+                                  <Icon name="x" size={13} />
+                                </button>
+                              ) : null}
+                            </div>
+                            {module ? (
+                              <div
+                                className="studio-slot-tile__module"
+                                draggable
+                                data-module-id={module.id}
+                                data-studio-drag="slot"
+                                onDragStart={(event) => {
+                                  event.stopPropagation();
+                                  startModuleDrag(event, { moduleId: module.id, pageId: page.id, slotIndex });
+                                }}
+                                onDragEnd={endModuleDrag}
+                              >
+                                <span
+                                  className="studio-drag-handle"
+                                  aria-hidden="true"
+                                  title="Drag to move"
+                                  onPointerDown={(event) =>
+                                    startTouchPointerDrag(event, { moduleId: module.id, pageId: page.id, slotIndex }, page)
+                                  }
+                                >⋮⋮</span>
+                                <Icon name={module.icon as ComponentProps<typeof Icon>['name']} size={18} />
+                                <div className="studio-slot-tile__text">
+                                  <strong>{module.label}</strong>
+                                  <small>{module.description}</small>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="studio-slot-tile__empty">Drop a module here</div>
+                            )}
+                            <label className="studio-slot-tile__pick">
+                              <span className="visually-hidden">{`Module in ${slotLabel}`}</span>
+                              <select
+                                className="select studio-slot-tile__select"
+                                aria-label={`Module in ${slotLabel}`}
+                                value={moduleId ?? ''}
+                                onChange={(event) => {
+                                  const modules: (KioskModuleId | null)[] = Array.from(
+                                    { length: layoutSlots(page.layout).length },
+                                    (_, index) => page.modules[index] ?? null,
+                                  );
+                                  const moduleTextScales = layoutSlots(page.layout).map((_, index) =>
+                                    page.moduleTextScales?.[index] ?? null);
+                                  modules[slotIndex] = event.target.value ? event.target.value as KioskModuleId : null;
+                                  if (!modules[slotIndex]) moduleTextScales[slotIndex] = null;
+                                  updatePage(page.id, { modules, moduleTextScales });
+                                }}
+                              >
+                                <option value="">Empty</option>
+                                {modulesForSlot(slot).map((candidate) => {
+                                  const candidateAvailable = isKioskModuleAvailable(candidate.id, moduleSource, moduleTarget);
+                                  const selected = page.modules[slotIndex] === candidate.id;
+                                  if (!candidateAvailable && !selected) return null;
+                                  return (
+                                    <option key={candidate.id} value={candidate.id} disabled={!candidateAvailable}>
+                                      {candidate.label}{candidateAvailable ? '' : ' — turned off or hidden'}
+                                    </option>
+                                  );
+                                })}
+                              </select>
+                            </label>
+                            {module ? (
+                              <label className="studio-slot-tile__pick">
+                                <span className="visually-hidden">{`Text scale for ${module.label} in ${slotLabel}`}</span>
+                                <select
+                                  className="select studio-slot-tile__select studio-slot-tile__scale"
+                                  aria-label={`Text scale for ${module.label} in ${slotLabel}`}
+                                  value={page.moduleTextScales?.[slotIndex] ?? ''}
+                                  onChange={(event) => setModuleTextScale(
+                                    page,
+                                    slotIndex,
+                                    event.target.value === '' ? null : normalizeKioskTextScale(Number(event.target.value)),
+                                  )}
+                                >
+                                  <option value="">{`Inherit slide (${normalizeKioskTextScale(page.textScale ?? displayScale)}%)`}</option>
+                                  {KIOSK_TEXT_SCALE_OPTIONS.map((scale) => (
+                                    <option key={scale} value={scale}>{kioskTextScaleLabel(scale)}</option>
+                                  ))}
+                                </select>
+                              </label>
+                            ) : null}
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <div
+                      className={`studio-remove-zone${drag && drag.slotIndex !== null ? ' is-active' : ''}${dropTarget?.pageId === page.id && dropTarget.slotIndex === 'remove' ? ' is-over' : ''}`}
+                      data-studio-drop="remove"
+                      data-page-id={page.id}
+                      onDragOver={(event) => dragOverModule(event, page, 'remove')}
+                      onDrop={(event) => dropModule(event, page, 'remove')}
+                    >
+                      <Icon name="trash" size={14} />
+                      <span>
+                        {drag && drag.slotIndex !== null
+                          ? 'Drop here to remove the module from this page'
+                          : 'Drag a placed module tile here to remove it from this page'}
+                      </span>
+                    </div>
+                    <div className="studio-palette" role="group" aria-label="Module tiles">
+                      {KIOSK_MODULES.filter((module) =>
+                        layoutSlots(page.layout).some((slot) => moduleFits(module.id, slot)),
+                      ).map((module) => {
+                        const available = isKioskModuleAvailable(module.id, moduleSource, moduleTarget);
+                        const canAdd = available && layoutSlots(page.layout).some(
+                          (slot, slotIndex) => !(page.modules[slotIndex] ?? null) && moduleFits(module.id, slot),
+                        );
+                        return (
+                          <div
+                            key={module.id}
+                            className={`studio-palette-tile${available ? '' : ' is-disabled'}`}
+                            draggable={available}
+                            data-module-id={module.id}
+                            data-studio-palette="module"
+                            onDragStart={(event) => {
+                              if (!available) {
+                                event.preventDefault();
+                                return;
+                              }
+                              startModuleDrag(event, { moduleId: module.id, pageId: page.id, slotIndex: null });
+                            }}
+                            onDragEnd={endModuleDrag}
+                          >
+                            <span
+                              className="studio-drag-handle"
+                              aria-hidden="true"
+                              title={available ? 'Drag onto a panel to add' : 'Turned off or hidden'}
+                              onPointerDown={(event) => {
+                                if (!available) return;
+                                startTouchPointerDrag(event, { moduleId: module.id, pageId: page.id, slotIndex: null }, page);
+                              }}
+                            >⋮⋮</span>
+                            <Icon name={module.icon as ComponentProps<typeof Icon>['name']} size={16} />
+                            <div className="studio-palette-tile__text">
+                              <strong>{module.label}</strong>
+                              <small>{available ? module.description : 'Turned off or hidden for this target'}</small>
+                            </div>
+                            <button
+                              type="button"
+                              className="btn btn--sm studio-palette-tile__add"
+                              disabled={!canAdd}
+                              onClick={() => addModuleToFirstEmptySlot(page, module.id)}
+                              aria-label={`Add ${module.label} to ${page.name}`}
+                              title={canAdd ? `Add ${module.label} to the first empty panel` : 'No empty panel fits this module. Drag the tile onto a panel to replace one.'}
+                              data-focusable
+                            >
+                              <Icon name="plus" size={13} /> Add
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                   <p className="muted studio-manager__hint">
-                    Only modules that fit this layout&apos;s slot are offered. Changing layout keeps compatible modules and
-                    clears the rest.
+                    Only modules that fit this layout are offered. Changing layout keeps compatible modules and
+                    clears the rest. Drag a tile onto a panel to replace its module, or drop it on Remove to take it off
+                    the page.
                   </p>
+                  {selectedModules.length ? (
+                    <div className="studio-module-policy" aria-label="Module access and actions">
+                      {selectedModules.map((module) => (
+                        <span key={module.id} className="studio-module-policy__item">
+                          <strong>{module.label}</strong>
+                          {' · '}{ACCESS_OPTIONS.find((option) => option.id === module.access)?.label ?? module.access}
+                          {' · '}{module.interaction === 'actions' ? 'Remote/touch actions' : 'Read-only'}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
+                  {selectedModules.some((module) => module.access !== 'any' && page.requiredAccess !== module.access) ? (
+                    <p className="muted studio-manager__hint">
+                      Some modules need a permission. Recipe details or other restricted content stay hidden from profiles
+                      without it, even when the page requires only any signed-in profile.
+                    </p>
+                  ) : null}
+                  {page.modules.includes('calendar') ? (
+                    <label className="field">
+                      <span className="field__label">Calendar view</span>
+                      <select
+                        className="select"
+                        value={calendarViewForPage(page)}
+                        onChange={(event) => updatePage(page.id, {
+                          options: { ...(page.options ?? {}), calendar: { view: event.target.value as KioskCalendarView } },
+                        })}
+                      >
+                        {CALENDAR_VIEW_OPTIONS.map((option) => (
+                          <option key={option.id} value={option.id}>{option.label}</option>
+                        ))}
+                      </select>
+                      <small className="field__hint">Applies to the Full calendar module on this page.</small>
+                    </label>
+                  ) : null}
 
                   <div className="studio-toggles">
                     <label className="chip">
@@ -738,6 +1396,46 @@ export function KioskStudioManager({
                       Applied to the signed-in profile before the page can rotate or open. Room names never grant access.
                     </small>
                   </label>
+
+                  <div className="studio-display-visibility">
+                    <span className="field__label">Visible on displays</span>
+                    {isHome ? (
+                      <small className="field__hint">Home is always shown on every display.</small>
+                    ) : displayIds.length ? (
+                      <div className="studio-toggles">
+                        <label className="chip">
+                          <input
+                            type="checkbox"
+                            checked={shownOn(HOUSEHOLD_DEFAULT_DISPLAY)}
+                            disabled={shownOn(HOUSEHOLD_DEFAULT_DISPLAY) && selectedDisplays.length <= 1}
+                            onChange={(event) => toggleDisplay(HOUSEHOLD_DEFAULT_DISPLAY, event.target.checked)}
+                          />
+                          Household default
+                        </label>
+                        {draft.displays.map((display) => (
+                          <label className="chip" key={display.id}>
+                            <input
+                              type="checkbox"
+                              checked={shownOn(display.id)}
+                              disabled={shownOn(display.id) && selectedDisplays.length <= 1}
+                              onChange={(event) => toggleDisplay(display.id, event.target.checked)}
+                            />
+                            {display.name}
+                          </label>
+                        ))}
+                      </div>
+                    ) : (
+                      <small className="field__hint">
+                        Add a named display above to limit this page to chosen screens. No limit means every display shows it.
+                      </small>
+                    )}
+                    {!isHome && displayIds.length ? (
+                      <small className="field__hint">
+                        All checked means every screen, including the household default. Uncheck a screen to hide this page
+                        there; at least one screen must stay checked (use Enabled to hide it everywhere).
+                      </small>
+                    ) : null}
+                  </div>
 
                   <div className="studio-schedule">
                     <div className="studio-schedule__head">
@@ -946,12 +1644,12 @@ export function KioskStudioManager({
             >
               <iframe
                 title="Kiosk page preview"
-                src={previewUrl(preview.pageId, selection.displayId, profileTargetId)}
+                src={previewUrl(preview.pageId, selection.displayId, profileTargetId, previewText)}
                 style={previewFrame(previewTarget, previewScale)}
               />
             </div>
             <p className="muted studio-preview__note">
-              Saved settings are shown. Draft edits need to be saved before they appear here.
+              Text scale and font weight update this preview live. Save pages to keep the draft and show other edits.
             </p>
           </div>
         </div>

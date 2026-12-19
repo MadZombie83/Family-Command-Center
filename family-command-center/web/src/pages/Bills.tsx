@@ -39,6 +39,7 @@ export function BillsPage() {
   }, [today, monthOffset]);
 
   const canView = can('view_finances');
+  const canEditBills = !readOnly && canDo('edit_finances');
   const { data, loading, refresh } = useResource<BillsResponse>(canView ? `/api/bills?month=${month}` : null, [month], {
     scopes: ['bills', 'dashboard'],
   });
@@ -192,6 +193,30 @@ export function BillsPage() {
     await refresh();
   };
 
+  const removeBill = async (occurrence: BillOccurrence) => {
+    if (!canEditBills) return;
+    if (!window.confirm(`Delete “${occurrence.bill.name}”? Its recorded payments are removed too.`)) return;
+    try {
+      await mutate('DELETE', `/api/bills/${occurrence.bill.id}`);
+    } catch {
+      return;
+    }
+    notify(`${occurrence.bill.name} deleted`, 'success');
+    await refresh();
+  };
+
+  const removePayment = async (occurrence: BillOccurrence) => {
+    if (!canEditBills || !occurrence.payment) return;
+    if (!window.confirm(`Remove the recorded payment for “${occurrence.bill.name}” on ${occurrence.dueDate}?`)) return;
+    try {
+      await mutate('DELETE', `/api/bills/${occurrence.bill.id}/payments/${encodeURIComponent(occurrence.periodKey)}`);
+    } catch {
+      return;
+    }
+    notify('Payment removed', 'success');
+    await refresh();
+  };
+
   return (
     <div className="page">
       <Page
@@ -285,17 +310,41 @@ export function BillsPage() {
                     )}
                   </div>
                 </div>
-                {!paid ? (
+                <div className="row gap-6">
+                  {!paid ? (
+                    <button
+                      className="btn btn--sm"
+                      onClick={() => void markPaid(occurrence, 'confirmed')}
+                      disabled={readOnly}
+                      data-focusable
+                      title="Record this bill as paid"
+                    >
+                      Mark paid
+                    </button>
+                  ) : null}
+                  {occurrence.payment ? (
+                    <button
+                      className="btn btn--sm btn--ghost"
+                      onClick={() => void removePayment(occurrence)}
+                      disabled={!canEditBills}
+                      data-focusable
+                      title="Remove this recorded payment"
+                      aria-label={`Remove payment for ${occurrence.bill.name}`}
+                    >
+                      Undo
+                    </button>
+                  ) : null}
                   <button
-                    className="btn btn--sm"
-                    onClick={() => void markPaid(occurrence, 'confirmed')}
-                    disabled={readOnly}
+                    className="btn btn--icon btn--sm btn--ghost"
+                    onClick={() => void removeBill(occurrence)}
+                    disabled={!canEditBills}
                     data-focusable
-                    title="Record this bill as paid"
+                    title="Delete bill"
+                    aria-label={`Delete bill ${occurrence.bill.name}`}
                   >
-                    Mark paid
+                    <Icon name="trash" size={14} />
                   </button>
-                ) : null}
+                </div>
               </div>
             );
           })}

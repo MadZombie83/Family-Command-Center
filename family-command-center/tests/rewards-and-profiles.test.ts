@@ -1,24 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { startServer, setupHousehold, login } from './helpers.js';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { startServer, setupHousehold, login, client, type TestServer } from './helpers.js';
 import { get } from '../server/db.js';
 import { localDate } from '../server/lib/time.js';
+import { downgradeRewardRequestsToPre30, rewardRequestState } from './reward-migration-fixture.js';
 
-async function household() {
-  const server = await startServer();
+async function household(existingServer?: TestServer) {
+  const server = existingServer ?? await startServer();
   const setup = await setupHousehold(server);
   const created = await setup.admin.json<any>(await setup.admin.post('/api/profiles', {
     displayName: 'Reward Child', role: 'child', avatar: '🐼', color: '#22c55e', pin: '2468',
   }));
   const childProfile = created.profile;
-  const child = (await login(server, childProfile.id, '2468')).client;
+  const signedIn = await login(server, childProfile.id, '2468');
+  const child = signedIn.client;
   const create = await setup.admin.json<any>(await setup.admin.post('/api/chores', {
     title: 'Reward test chore', points: 30, requireApproval: true,
     memberIds: [childProfile.id], recurrence: { freq: 'ONCE', interval: 1, dueTime: '18:00', date: localDate(new Date().toISOString(), 'America/Denver') },
   }));
   const assignment = get<{ id: string }>('SELECT id FROM chore_assignments WHERE chore_id = ? AND profile_id = ?',
     create.chore.id, childProfile.id)!;
-  return { server, ...setup, childProfile, child, assignment, chore: create.chore };
+  return { server, ...setup, childProfile, childCookie: signedIn.cookie, child, assignment, chore: create.chore };
 }
 
 test('approved chore points fund goals and reward requests without earning points twice or overspending', async (t) => {
@@ -97,6 +102,44 @@ test('decline and cancellation release reservations, snapshots survive reward ed
   assert.equal(exported.reward_requests.length, 2);
 });
 
+test('deleting a reward clears goals and keeps request history with a parent check', async (t) => {
+  const f = await household();
+  t.after(() => f.server.close());
+  await f.child.post('/api/assignments/' + f.assignment.id + '/status', { status: 'awaiting_approval' });
+  await f.admin.post('/api/assignments/' + f.assignment.id + '/status', { status: 'done' });
+  const reward = (await f.admin.json<any>(await f.admin.post('/api/rewards', {
+    title: 'Pizza night', description: 'Choose the toppings', cost: 10,
+  }))).reward;
+  assert.equal((await f.child.put('/api/rewards/goals/' + f.childProfile.id, { rewardId: reward.id })).status, 200);
+  const request = (await f.child.json<any>(await f.child.post('/api/rewards/requests', {
+    rewardId: reward.id, version: reward.version, requestKey: 'delete-reward-request-1',
+  }))).request;
+  assert.equal((await f.admin.post('/api/rewards/requests/' + request.id + '/review', {
+    status: 'approved', version: request.version,
+  })).status, 200);
+
+  assert.equal((await f.child.del('/api/rewards/' + reward.id + '?version=' + reward.version)).status, 403);
+  const tv = (await login(f.server, f.body.bootstrap.me.id, 'correct-horse-battery', 'tv')).client;
+  assert.equal((await tv.del('/api/rewards/' + reward.id + '?version=' + reward.version)).status, 403);
+  assert.equal((await f.admin.del('/api/rewards/' + reward.id + '?version=99')).status, 409);
+  const removed = await f.admin.del('/api/rewards/' + reward.id + '?version=' + reward.version);
+  assert.equal(removed.status, 204, await removed.clone().text());
+  assert.equal((await f.admin.del('/api/rewards/' + reward.id + '?version=' + reward.version)).status, 404);
+
+  const data = await f.child.json<any>(await f.child.get('/api/rewards'));
+  assert.ok(!data.rewards.some((entry: any) => entry.id === reward.id), 'the deleted reward leaves the catalog');
+  const member = data.members[0];
+  assert.equal(member.goal, null, 'a goal for the deleted reward is cleared');
+  assert.equal(member.spent, 10, 'approved spending stays recorded');
+  assert.equal(member.available, 20);
+  assert.equal(member.requests.length, 1);
+  assert.equal(member.requests[0].rewardId, null);
+  assert.equal(member.requests[0].title, 'Pizza night');
+  assert.equal(member.requests[0].description, 'Choose the toppings');
+  assert.equal(member.requests[0].cost, 10);
+  assert.equal(member.requests[0].status, 'approved');
+});
+
 test('reward permissions protect other members, parental approval, settings and TV sessions', async (t) => {
   const f = await household();
   t.after(() => f.server.close());
@@ -141,4 +184,78 @@ test('profile edits preserve omitted fields, accept combined emoji avatars and c
   const renameAdmin = await f.admin.patch('/api/profiles/' + adminId, { displayName: 'Renamed admin' });
   assert.equal(renameAdmin.status, 200);
   assert.equal((await f.admin.json<any>(renameAdmin)).profile.role, 'admin', 'a partial edit never applies create defaults');
+});
+
+test('migration 30 upgrades a pre-30 database with reward requests and keeps history after reward deletion', async (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'fcc-reward-migration-'));
+  const dbFile = path.join(dir, 'test.db');
+  let server: Awaited<ReturnType<typeof startServer>> | null = null;
+  t.after(async () => {
+    await server?.close().catch(() => undefined);
+  });
+
+  server = await startServer({ dir, dbFile });
+  const f = await household(server);
+  const { admin, cookie, childProfile, childCookie, child, assignment } = f;
+  assert.equal((await child.post(`/api/assignments/${assignment.id}/status`, { status: 'awaiting_approval' })).status, 200);
+  assert.equal((await admin.post(`/api/assignments/${assignment.id}/status`, { status: 'done' })).status, 200);
+  const reward = (await admin.json<any>(await admin.post('/api/rewards', {
+    title: 'Pizza night', description: 'Choose the toppings', cost: 10,
+  }))).reward;
+  assert.equal((await child.put(`/api/rewards/goals/${childProfile.id}`, { rewardId: reward.id })).status, 200);
+  const request = (await child.json<any>(await child.post('/api/rewards/requests', {
+    rewardId: reward.id, version: reward.version, requestKey: 'pre30-reward-request-001',
+  }))).request;
+  assert.equal((await admin.post(`/api/rewards/requests/${request.id}/review`, {
+    status: 'approved', version: request.version,
+  })).status, 200);
+
+  await server.close();
+  server = null;
+
+  downgradeRewardRequestsToPre30(dbFile);
+  const legacy = rewardRequestState(dbFile);
+  assert.equal(legacy.version, 29, 'the fixture stops before migration 30');
+  assert.equal(legacy.rewardIdNotNull, true, 'pre-30 reward_id is required');
+  assert.equal(legacy.rewardIdTable, 'chore_rewards');
+  assert.equal(legacy.rewardIdOnDelete, 'NO ACTION', 'pre-30 delete did not clear the reward link');
+  assert.equal(legacy.requests.length, 1);
+  assert.equal(legacy.requests[0].reward_id, reward.id);
+  assert.equal(legacy.requests[0].title, 'Pizza night');
+
+  server = await startServer({ dir, dbFile });
+  const upgraded = rewardRequestState(dbFile);
+  assert.equal(upgraded.version, 33, 'the new server applied migration 30 and later');
+  assert.equal(upgraded.rewardIdNotNull, false, 'reward_id is now optional');
+  assert.equal(upgraded.rewardIdOnDelete, 'SET NULL', 'deleting a reward keeps its requests');
+  assert.deepEqual(upgraded.requests, legacy.requests, 'the upgrade changed no request history');
+
+  const adminAfter = client(server, cookie);
+  const catalog = await adminAfter.json<any>(await adminAfter.get('/api/rewards'));
+  const currentReward = catalog.rewards.find((entry: any) => entry.id === reward.id);
+  assert.ok(currentReward, 'the reward is still in the catalog after the upgrade');
+  const removed = await adminAfter.del(`/api/rewards/${reward.id}?version=${currentReward.version}`);
+  assert.equal(removed.status, 204, await removed.clone().text());
+
+  const childAfter = client(server, childCookie);
+  const data = await childAfter.json<any>(await childAfter.get('/api/rewards'));
+  const member = data.members.find((entry: any) => entry.profileId === childProfile.id);
+  assert.ok(member);
+  assert.ok(!data.rewards.some((entry: any) => entry.id === reward.id), 'the deleted reward leaves the catalog');
+  assert.equal(member.goal, null, 'the goal for the deleted reward is cleared');
+  assert.equal(member.spent, 10, 'approved spending stays recorded');
+  assert.equal(member.available, 20);
+  assert.equal(member.requests.length, 1);
+  const kept = member.requests.find((entry: any) => entry.id === request.id);
+  assert.ok(kept, 'the pre-30 request survives deleting its reward');
+  assert.equal(kept.rewardId, null);
+  assert.equal(kept.title, 'Pizza night');
+  assert.equal(kept.description, 'Choose the toppings');
+  assert.equal(kept.cost, 10);
+  assert.equal(kept.status, 'approved');
+  assert.equal(kept.requestedAt, legacy.requests[0].requested_at);
+  assert.equal(kept.reviewedAt, legacy.requests[0].reviewed_at);
+  assert.equal(kept.version, legacy.requests[0].version);
+  const finalState = rewardRequestState(dbFile);
+  assert.deepEqual(finalState.requests, [{ ...legacy.requests[0], reward_id: null }]);
 });

@@ -49,6 +49,44 @@ class BootStorageTests(unittest.TestCase):
             self.assertEqual(backups.stat().st_uid, os.getuid())
             self.assertEqual(backups.stat().st_gid, os.getgid())
 
+    def test_ownership_repair_rejects_directory_and_database_symlinks(self):
+        for name in ['backups', 'family-command-center.db', 'family-command-center.db-wal', 'family-command-center.db-shm']:
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as directory:
+                root = pathlib.Path(directory)
+                data = root / 'data'
+                data.mkdir()
+                target = root / 'outside'
+                if name == 'backups':
+                    target.mkdir(mode=0o755)
+                else:
+                    target.write_text('outside data')
+                    target.chmod(0o644)
+                before = target.stat()
+                (data / name).symlink_to(target)
+                with self.assertRaises(ValueError):
+                    module.ensure_data_owner(data, os.getuid(), os.getgid())
+                after = target.stat()
+                self.assertEqual((before.st_mode, before.st_uid, before.st_gid), (after.st_mode, after.st_uid, after.st_gid))
+
+    def test_ownership_repair_rejects_a_linked_data_root_and_hardlinked_database(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            outside = root / 'outside'
+            outside.mkdir(mode=0o755)
+            alias = root / 'data'
+            alias.symlink_to(outside)
+            with self.assertRaises(ValueError):
+                module.ensure_data_owner(alias, os.getuid(), os.getgid())
+            self.assertEqual(outside.stat().st_mode & 0o777, 0o755)
+            alias.unlink()
+            alias.mkdir()
+            source = root / 'source.db'
+            source.write_text('preserve this file')
+            os.link(source, alias / 'family-command-center.db')
+            with self.assertRaises(ValueError):
+                module.ensure_data_owner(alias, os.getuid(), os.getgid())
+            self.assertEqual(source.read_text(), 'preserve this file')
+
     def test_database_downgrade_is_refused_and_forward_migration_gets_a_consistent_backup(self):
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)
@@ -68,6 +106,16 @@ class BootStorageTests(unittest.TestCase):
             self.assertEqual(len(backups), 1)
             with sqlite3.connect(backups[0]) as snapshot:
                 self.assertEqual(snapshot.execute('SELECT MAX(version) FROM schema_migrations').fetchone()[0], 3)
+
+    def test_service_namespace_preserves_rw_visibility_of_every_persistence_path(self):
+        service = (pathlib.Path(__file__).parent.parent / 'systemd/fcc-os-storage.service').read_text()
+        allowed = set()
+        for line in service.splitlines():
+            if line.startswith('ReadWritePaths='):
+                allowed.update(line.split('=', 1)[1].split())
+        # Otherwise ProtectSystem=strict makes a valid persistence mount look
+        # read-only to the very guard which is supposed to verify it.
+        self.assertEqual(allowed, set(module.PERSISTED_DIRECTORIES) | {'/run/fcc-os'})
 
     def test_the_guard_and_live_boot_agree_on_the_persisted_paths(self):
         conf = pathlib.Path(__file__).parent.parent / 'live/persistence.conf'

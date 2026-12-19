@@ -91,6 +91,7 @@ export function TripsPage() {
   }, [list?.trips.length]);
 
   const trip = detail?.trip;
+  const canEditTrip = can('create_events') && !readOnly;
   const daysUntil = trip
     ? Math.round((Date.parse(`${trip.startDate}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000)
     : 0;
@@ -154,6 +155,49 @@ export function TripsPage() {
     const result = await mutate<{ added: number }>('POST', `/api/trips/${activeId}/template`, { templateId });
     notify(`${result.added ?? 0} items added to the packing list`, 'success');
     await refresh();
+  };
+
+  const deleteTripRecord = async (path: string): Promise<boolean> => {
+    try {
+      await mutate('DELETE', path);
+      return true;
+    } catch {
+      // mutate already shows the server error.
+      return false;
+    }
+  };
+
+  const removeTrip = async () => {
+    if (!activeId || !trip || !canEditTrip) return;
+    if (!window.confirm(`Delete “${trip.title}”? Its calendar event, itinerary, packing list, tasks and meals are removed too.`)) return;
+    if (!(await deleteTripRecord(`/api/trips/${activeId}`))) return;
+    notify('Trip deleted', 'success');
+    setSelectedId(null);
+    await refreshAll();
+  };
+
+  const removeItinerary = async (item: TripDetail['itinerary'][number]) => {
+    if (!canEditTrip) return;
+    if (!window.confirm(`Delete “${item.title}” from the itinerary?`)) return;
+    if (await deleteTripRecord(`/api/trips/itinerary/${item.id}`)) await refresh();
+  };
+
+  const removePacking = async (item: TripPackingItem) => {
+    if (!canEditTrip) return;
+    if (!window.confirm(`Delete “${item.name}” from the packing list?`)) return;
+    if (await deleteTripRecord(`/api/trips/packing/${item.id}`)) await refresh();
+  };
+
+  const removeTask = async (task: TripTask) => {
+    if (!canEditTrip) return;
+    if (!window.confirm(`Delete the task “${task.title}”?`)) return;
+    if (await deleteTripRecord(`/api/trips/tasks/${task.id}`)) await refresh();
+  };
+
+  const removeMeal = async (meal: TripDetail['meals'][number]) => {
+    if (!canEditTrip) return;
+    if (!window.confirm(`Delete “${meal.title}” from the trip meals?`)) return;
+    if (await deleteTripRecord(`/api/trips/meals/${meal.id}`)) await refresh();
   };
 
   const itineraryItems = (detail?.itinerary ?? []).filter((item) => (itineraryTab === 'reservations' ? item.isReservation : true));
@@ -275,6 +319,11 @@ export function TripsPage() {
                   {trip.notes}
                 </p>
               ) : null}
+              {canEditTrip ? (
+                <button className="btn btn--sm btn--ghost" style={{ marginTop: 10 }} onClick={() => void removeTrip()} data-focusable aria-label={`Delete trip ${trip.title}`}>
+                  <Icon name="trash" size={14} /> Delete trip
+                </button>
+              ) : null}
             </div>
             <div className="trip-countdown">
               <div className="trip-countdown__value">{daysUntil >= 0 ? daysUntil : '•'}</div>
@@ -320,7 +369,16 @@ export function TripsPage() {
                       </div>
                       <div className="itinerary-item__meta">{item.notes ?? (item.confirmation ? `Confirmation ${item.confirmation}` : '')}</div>
                     </div>
-                    {item.costCents > 0 ? <span className="num" style={{ fontSize: 12 }}>{cents(item.costCents)}</span> : null}
+                    {item.costCents > 0 || canEditTrip ? (
+                      <div className="row gap-6" style={{ alignItems: 'center' }}>
+                        {item.costCents > 0 ? <span className="num" style={{ fontSize: 12 }}>{cents(item.costCents)}</span> : null}
+                        {canEditTrip ? (
+                          <button className="btn btn--icon btn--sm btn--ghost" onClick={() => void removeItinerary(item)} aria-label={`Delete itinerary item ${item.title}`} title="Delete itinerary item" data-focusable>
+                            <Icon name="trash" size={13} />
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : null}
                   </div>
                 ))}
               </div>
@@ -457,6 +515,11 @@ export function TripsPage() {
                             </option>
                           ))}
                         </select>
+                        {canEditTrip ? (
+                          <button className="btn btn--icon btn--sm btn--ghost" onClick={() => void removePacking(item)} aria-label={`Delete packing item ${item.name}`} title="Delete packing item" data-focusable>
+                            <Icon name="trash" size={13} />
+                          </button>
+                        ) : null}
                       </div>
                     ))}
                   </div>
@@ -489,6 +552,11 @@ export function TripsPage() {
                         </div>
                       </div>
                       {task.assignedTo ? <span className="pill pill--done">{task.done ? 'Done' : 'Assigned'}</span> : <span className="pill pill--todo">Open</span>}
+                      {canEditTrip ? (
+                        <button className="btn btn--icon btn--sm btn--ghost" onClick={() => void removeTask(task)} aria-label={`Delete trip task ${task.title}`} title="Delete trip task" data-focusable>
+                          <Icon name="trash" size={13} />
+                        </button>
+                      ) : null}
                     </div>
                   );
                 })}
@@ -512,6 +580,11 @@ export function TripsPage() {
                         {meal.mealType} · {personById.get(meal.assignedTo ?? '')?.displayName ?? 'anyone'}
                       </div>
                     </div>
+                    {canEditTrip ? (
+                      <button className="btn btn--icon btn--sm btn--ghost" onClick={() => void removeMeal(meal)} aria-label={`Delete trip meal ${meal.title}`} title="Delete trip meal" data-focusable>
+                        <Icon name="trash" size={13} />
+                      </button>
+                    ) : null}
                   </div>
                 ))}
                 <div className="quick-add">

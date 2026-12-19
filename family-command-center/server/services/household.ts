@@ -1,5 +1,6 @@
 import { DEFAULT_WEATHER, DEFAULT_EFFECTS } from '../../shared/display-visuals.js';
 import { defaultKioskStudio } from '../../shared/kiosk-studio.js';
+import { defaultModuleState, defaultModuleVisibility, normalizeModuleState, normalizeModuleVisibility } from '../../shared/modules.js';
 import { get, run, parseJson, tx } from '../db.js';
 import type { HouseholdSettings } from '../../shared/types.js';
 import { ApiError } from '../lib/http.js';
@@ -24,7 +25,10 @@ export function defaultSettings(): HouseholdSettings {
     // Kiosk Studio is the kiosk, so every household starts with its pages.
     kioskStudio: defaultKioskStudio(),
     kioskStudioRev: 0,
+    modules: defaultModuleState(),
+    moduleVisibility: defaultModuleVisibility(),
     displayAppearanceShared: true,
+    displayAppearanceSharedAll: false,
     kioskDisplayProtection: true,
     kioskRotationMinutes: 5,
     kioskTransition: 'slide',
@@ -68,9 +72,16 @@ export function requireHouseholdRow(): HouseholdRow {
 export function getSettings(): HouseholdSettings {
   const row = requireHouseholdRow();
   const parsed = parseJson<Partial<HouseholdSettings>>(row.settings, {});
+  // Older households stored only the rewards toggle. Fold it into the module
+  // state once, then keep the legacy flag equal to the Rewards tile so both
+  // controls and every existing feature guard agree.
+  const modules = normalizeModuleState(parsed.modules, { legacyRewardsEnabled: parsed.rewardsEnabled });
   return {
     ...defaultSettings(),
     ...parsed,
+    modules,
+    moduleVisibility: normalizeModuleVisibility(parsed.moduleVisibility),
+    rewardsEnabled: modules.active.includes('rewards'),
     // Households saved before provider selection existed keep automatic
     // selection instead of receiving an undefined provider in the UI.
     weather: { ...DEFAULT_WEATHER, ...(parsed.weather ?? {}) },

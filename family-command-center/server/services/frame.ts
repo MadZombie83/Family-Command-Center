@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { all, get, run, tx } from '../db.js';
@@ -13,14 +13,19 @@ import type {
   FrameGuestView,
   FrameInvite,
   FramePhoto,
+  FramePhotoVariant,
   FrameScreen,
   FrameSlideshow,
+  FrameStorageSettings,
 } from '../../shared/frame.js';
 import {
+  FRAME_DEFAULT_MAX_PHOTO_BYTES,
+  FRAME_DEFAULT_MAX_TOTAL_BYTES,
   FRAME_DEFAULT_SLIDESHOW_SECONDS,
-  FRAME_MAX_BYTES,
+  FRAME_MAX_PHOTO_BYTES_CAP,
   FRAME_MAX_PHOTOS_PER_ALBUM,
   FRAME_MAX_SCREEN_NAME,
+  FRAME_MAX_TOTAL_BYTES_CAP,
   frameDefaultScreenName,
   framePhotoFileUrl,
   normalizeFrameDeviceSettings,
@@ -57,6 +62,18 @@ interface PhotoRow {
   width: number;
   height: number;
   uploaded_at: string;
+  content_hash: string;
+  thumbnail_file: string;
+  display_file: string;
+  thumbnail_bytes: number;
+  display_bytes: number;
+}
+
+interface StorageRow {
+  household_id: string;
+  max_photo_bytes: number;
+  max_total_bytes: number;
+  updated_at: string;
 }
 
 interface InviteRow {
@@ -80,6 +97,8 @@ interface DeviceRow {
   slideshow_seconds: number;
   interaction_mode: string;
   pin_input: string;
+  kiosk_locked: number;
+  kiosk_fingerprint: string;
   last_seen_at: string | null;
   updated_at: string;
 }
@@ -127,7 +146,75 @@ function toPhoto(row: PhotoRow): FramePhoto {
     width: row.width,
     height: row.height,
     fileUrl: framePhotoFileUrl(row.id, row.uploaded_at),
+    thumbnailUrl: framePhotoFileUrl(row.id, row.uploaded_at, 'thumbnail'),
+    displayUrl: framePhotoFileUrl(row.id, row.uploaded_at, 'display'),
   };
+}
+
+function formatByteLimit(bytes: number): string {
+  if (bytes >= 1024 * 1024) {
+    const mb = bytes / (1024 * 1024);
+    return Number.isInteger(mb) ? `${mb} MB` : `${mb.toFixed(1)} MB`;
+  }
+  if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${bytes} bytes`;
+}
+
+function imageExtension(contentType: 'image/jpeg' | 'image/png'): string {
+  return contentType === 'image/png' ? 'png' : 'jpg';
+}
+
+function photoDiskFiles(photo: { file: string; display_file?: string; thumbnail_file?: string }): string[] {
+  return [...new Set([photo.file, photo.display_file, photo.thumbnail_file].filter((name): name is string => Boolean(name)))];
+}
+
+/* ----------------------------- storage limits ---------------------------- */
+
+export function frameStorageLimits(householdId: string): { maxPhotoBytes: number; maxTotalBytes: number } {
+  const row = get<StorageRow>('SELECT * FROM frame_storage_settings WHERE household_id = ?', householdId);
+  return {
+    maxPhotoBytes: row?.max_photo_bytes ?? FRAME_DEFAULT_MAX_PHOTO_BYTES,
+    maxTotalBytes: row?.max_total_bytes ?? FRAME_DEFAULT_MAX_TOTAL_BYTES,
+  };
+}
+
+export function frameStorageUsage(householdId: string): number {
+  const row = get<{ total: number | null }>(
+    `SELECT SUM(bytes + display_bytes + thumbnail_bytes) AS total
+       FROM frame_photos WHERE household_id = ?`,
+    householdId,
+  );
+  return row?.total ?? 0;
+}
+
+export function frameStorageView(householdId: string): FrameStorageSettings {
+  const limits = frameStorageLimits(householdId);
+  return { ...limits, usedBytes: frameStorageUsage(householdId) };
+}
+
+export function saveFrameStorageSettings(
+  householdId: string,
+  input: { maxPhotoBytes?: number; maxTotalBytes?: number },
+): FrameStorageSettings {
+  const current = frameStorageLimits(householdId);
+  const maxPhotoBytes = input.maxPhotoBytes ?? current.maxPhotoBytes;
+  const maxTotalBytes = input.maxTotalBytes ?? current.maxTotalBytes;
+  if (!Number.isInteger(maxPhotoBytes) || maxPhotoBytes < 1 || maxPhotoBytes > FRAME_MAX_PHOTO_BYTES_CAP) {
+    throw ApiError.badRequest(`A photo can be limited to between 1 byte and ${formatByteLimit(FRAME_MAX_PHOTO_BYTES_CAP)}.`);
+  }
+  if (!Number.isInteger(maxTotalBytes) || maxTotalBytes < 1 || maxTotalBytes > FRAME_MAX_TOTAL_BYTES_CAP) {
+    throw ApiError.badRequest(`Total photo storage must be between 1 byte and ${formatByteLimit(FRAME_MAX_TOTAL_BYTES_CAP)}.`);
+  }
+  run(
+    `INSERT INTO frame_storage_settings (household_id, max_photo_bytes, max_total_bytes, updated_at)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(household_id) DO UPDATE SET
+       max_photo_bytes = excluded.max_photo_bytes,
+       max_total_bytes = excluded.max_total_bytes,
+       updated_at = excluded.updated_at`,
+    householdId, maxPhotoBytes, maxTotalBytes, nowIso(),
+  );
+  return frameStorageView(householdId);
 }
 
 function toInvite(row: InviteRow): FrameInvite {
@@ -193,7 +280,9 @@ export function deleteAlbum(householdId: string, albumId: string, config: AppCon
     run('UPDATE frame_tv_settings SET album_id = NULL WHERE household_id = ? AND album_id = ?', householdId, albumId);
     run('DELETE FROM frame_albums WHERE id = ? AND household_id = ?', albumId, householdId);
   });
-  for (const photo of photos) rmSync(photoPath(config, photo.file), { force: true });
+  for (const photo of photos) {
+    for (const name of photoDiskFiles(photo)) rmSync(photoPath(config, name), { force: true });
+  }
 }
 
 /* --------------------------------- photos --------------------------------- */
@@ -215,6 +304,10 @@ export interface PhotoUpload {
   householdId: string;
   albumId: string;
   bytes: Buffer;
+  /** Browser-optimised full-screen copy; sanitised before storage. */
+  displayBytes?: Buffer | null;
+  /** Browser-generated grid thumbnail; sanitised before storage. */
+  thumbnailBytes?: Buffer | null;
   /** Set when an invited relative uploads; null for the household. */
   guestName?: string | null;
   inviteId?: string | null;
@@ -227,11 +320,10 @@ export interface PhotoUpload {
  */
 export function addPhoto(input: PhotoUpload): FramePhoto {
   const album = albumRow(input.householdId, input.albumId);
-  const count = get<{ total: number }>('SELECT COUNT(*) AS total FROM frame_photos WHERE album_id = ?', album.id);
-  if ((count?.total ?? 0) >= FRAME_MAX_PHOTOS_PER_ALBUM) {
-    throw ApiError.badRequest('This album is full. Remove a few photos first.');
+  const limits = frameStorageLimits(input.householdId);
+  if (input.bytes.length > limits.maxPhotoBytes) {
+    throw ApiError.badRequest(`That photo is too large. The limit is ${formatByteLimit(limits.maxPhotoBytes)}.`);
   }
-  if (input.bytes.length > FRAME_MAX_BYTES) throw ApiError.badRequest('That photo is too large. The limit is 12 MB.');
   let image;
   try {
     image = sanitizeImage(input.bytes);
@@ -239,31 +331,94 @@ export function addPhoto(input: PhotoUpload): FramePhoto {
     throw ApiError.badRequest('Only JPEG and PNG photos are accepted.');
   }
 
+  const contentHash = createHash('sha256').update(image.bytes).digest('hex');
+  let existing = get<PhotoRow>(
+    'SELECT * FROM frame_photos WHERE album_id = ? AND household_id = ? AND content_hash = ? LIMIT 1',
+    album.id, input.householdId, contentHash,
+  );
+  if (!existing) {
+    // Photos stored before migration 33 have no hash yet. Hash them once when
+    // the album is checked so a new upload cannot slip in a second copy.
+    const legacy = all<PhotoRow>(
+      "SELECT * FROM frame_photos WHERE album_id = ? AND household_id = ? AND content_hash = ''",
+      album.id, input.householdId,
+    );
+    for (const row of legacy) {
+      try {
+        const file = photoPath(input.config, row.file);
+        if (!existsSync(file)) continue;
+        const legacyHash = createHash('sha256').update(sanitizeImage(readFileSync(file)).bytes).digest('hex');
+        run('UPDATE frame_photos SET content_hash = ? WHERE id = ?', legacyHash, row.id);
+        if (legacyHash === contentHash) {
+          existing = { ...row, content_hash: legacyHash };
+          break;
+        }
+      } catch {
+        /* A missing or unreadable old file must not block new uploads. */
+      }
+    }
+  }
+  if (existing) return { ...toPhoto(existing), duplicate: true };
+
+  const count = get<{ total: number }>('SELECT COUNT(*) AS total FROM frame_photos WHERE album_id = ?', album.id);
+  if ((count?.total ?? 0) >= FRAME_MAX_PHOTOS_PER_ALBUM) {
+    throw ApiError.badRequest('This album is full. Remove a few photos first.');
+  }
+
+  const optionalCopy = (bytes: Buffer | null | undefined, message: string) => {
+    if (!bytes?.length) return null;
+    try {
+      return sanitizeImage(bytes);
+    } catch {
+      throw ApiError.badRequest(message);
+    }
+  };
+  const displayImage = optionalCopy(input.displayBytes, 'That photo could not be prepared for display. Try another photo.');
+  const thumbImage = optionalCopy(input.thumbnailBytes, 'That photo could not be prepared for the thumbnail. Try another photo.');
+
+  const storedBytes = image.bytes.length + (displayImage?.bytes.length ?? 0) + (thumbImage?.bytes.length ?? 0);
+  if (frameStorageUsage(input.householdId) + storedBytes > limits.maxTotalBytes) {
+    throw ApiError.badRequest('Photo storage is full. Remove photos or raise the storage limit in Family Frame settings.');
+  }
+
   const id = newId('fph');
-  const extension = image.contentType === 'image/png' ? 'png' : 'jpg';
-  const filename = `${id}.${extension}`;
+  const filename = `${id}.${imageExtension(image.contentType)}`;
+  const displayFilename = displayImage ? `${id}.display.${imageExtension(displayImage.contentType)}` : '';
+  const thumbnailFilename = thumbImage ? `${id}.thumb.${imageExtension(thumbImage.contentType)}` : '';
   const dir = frameDir(input.config);
   mkdirSync(dir, { recursive: true });
-  writeFileSync(path.join(dir, filename), image.bytes);
-
-  const guest = input.guestName ?? null;
-  const pending = guest !== null && album.approval_required === 1;
-  const now = nowIso();
+  const written: string[] = [];
   try {
+    writeFileSync(path.join(dir, filename), image.bytes);
+    written.push(filename);
+    if (displayImage && displayFilename) {
+      writeFileSync(path.join(dir, displayFilename), displayImage.bytes);
+      written.push(displayFilename);
+    }
+    if (thumbImage && thumbnailFilename) {
+      writeFileSync(path.join(dir, thumbnailFilename), thumbImage.bytes);
+      written.push(thumbnailFilename);
+    }
+
+    const guest = input.guestName ?? null;
+    const pending = guest !== null && album.approval_required === 1;
+    const now = nowIso();
     tx(() => {
       run(
         `INSERT INTO frame_photos
-           (id, album_id, household_id, status, guest_name, source, file, content_type, bytes, width, height, uploaded_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           (id, album_id, household_id, status, guest_name, source, file, content_type, bytes, width, height, uploaded_at,
+            content_hash, thumbnail_file, display_file, thumbnail_bytes, display_bytes)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         id, album.id, input.householdId, pending ? 'pending' : 'approved', guest,
         input.inviteId ? 'invite' : 'household', filename, image.contentType, image.bytes.length,
-        image.width, image.height, now,
+        image.width, image.height, now, contentHash, thumbnailFilename, displayFilename,
+        thumbImage?.bytes.length ?? 0, displayImage?.bytes.length ?? 0,
       );
       if (input.inviteId) run('UPDATE frame_invites SET uploads = uploads + 1 WHERE id = ?', input.inviteId);
       touchAlbum(album.id);
     });
   } catch (err) {
-    rmSync(path.join(dir, filename), { force: true });
+    for (const name of written) rmSync(path.join(dir, name), { force: true });
     throw err;
   }
   return toPhoto(get<PhotoRow>('SELECT * FROM frame_photos WHERE id = ?', id)!);
@@ -276,7 +431,7 @@ export function removePhoto(householdId: string, photoId: string, config: AppCon
     run('DELETE FROM frame_photos WHERE id = ?', photoId);
     touchAlbum(row.album_id);
   });
-  rmSync(photoPath(config, row.file), { force: true });
+  for (const name of photoDiskFiles(row)) rmSync(photoPath(config, name), { force: true });
 }
 
 export function setPhotoStatus(householdId: string, photoId: string, status: 'approved' | 'pending'): FramePhoto {
@@ -290,12 +445,26 @@ export function setPhotoStatus(householdId: string, photoId: string, status: 'ap
 }
 
 /** Photo bytes for a household member. Invited relatives never get this. */
-export function photoFile(householdId: string, photoId: string, config: AppConfig): { bytes: Buffer; contentType: string } {
+export function photoFile(
+  householdId: string,
+  photoId: string,
+  config: AppConfig,
+  variant: FramePhotoVariant = 'original',
+): { bytes: Buffer; contentType: string } {
   const row = get<PhotoRow>('SELECT * FROM frame_photos WHERE id = ? AND household_id = ?', photoId, householdId);
   if (!row) throw ApiError.notFound('That photo is no longer in the album.');
-  const file = photoPath(config, row.file);
+  let name = row.file;
+  let contentType = row.content_type;
+  if (variant === 'display' && row.display_file) {
+    name = row.display_file;
+    contentType = name.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg';
+  } else if (variant === 'thumbnail' && row.thumbnail_file) {
+    name = row.thumbnail_file;
+    contentType = name.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg';
+  }
+  const file = photoPath(config, name);
   if (!existsSync(file)) throw ApiError.notFound('That photo file is missing.');
-  return { bytes: readFileSync(file), contentType: row.content_type };
+  return { bytes: readFileSync(file), contentType };
 }
 
 /* --------------------------------- invites -------------------------------- */
@@ -359,11 +528,16 @@ export function guestView(token: string): FrameGuestView {
     albumName: row.album_name,
     requireApproval: row.approval_required === 1,
     uploads: row.uploads,
-    maxBytes: FRAME_MAX_BYTES,
+    maxBytes: frameStorageLimits(row.household_id).maxPhotoBytes,
   };
 }
 
-export function addGuestPhoto(token: string, bytes: Buffer, config: AppConfig): FramePhoto {
+export function addGuestPhoto(
+  token: string,
+  bytes: Buffer,
+  config: AppConfig,
+  extras: { displayBytes?: Buffer | null; thumbnailBytes?: Buffer | null } = {},
+): FramePhoto {
   const row = inviteByToken(token);
   if (!row || row.revoked_at) {
     throw new ApiError(404, 'frame_invite_ended', 'This upload link has ended. Ask your family for a new one.');
@@ -372,6 +546,8 @@ export function addGuestPhoto(token: string, bytes: Buffer, config: AppConfig): 
     householdId: row.household_id,
     albumId: row.album_id,
     bytes,
+    displayBytes: extras.displayBytes,
+    thumbnailBytes: extras.thumbnailBytes,
     guestName: row.label || 'A relative',
     inviteId: row.id,
     config,
@@ -391,6 +567,7 @@ function toDevice(row: DeviceRow | undefined, key: string): FrameDeviceSettings 
     slideshowSeconds: row?.slideshow_seconds ?? FRAME_DEFAULT_SLIDESHOW_SECONDS,
     interactionMode: normalizeTvInteractionMode(row?.interaction_mode),
     pinInput: normalizeTvPinInputMode(row?.pin_input),
+    kioskLocked: row?.kiosk_locked === 1,
   });
 }
 
@@ -398,40 +575,52 @@ function screenName(value: unknown): string {
   return typeof value === 'string' ? value.trim().slice(0, FRAME_MAX_SCREEN_NAME) : '';
 }
 
-/** A screen nobody has named yet is still easy to tell apart: "TV 1", "TV 2". */
+/** A kiosk screen nobody has named yet is still easy to tell apart: "TV 1", "TV 2". */
 function nextScreenName(householdId: string): string {
-  const row = get<{ n: number }>('SELECT COUNT(*) AS n FROM frame_tv_settings WHERE household_id = ?', householdId);
-  return frameDefaultScreenName((row?.n ?? 0) + 1);
+  const rows = all<{ name: string }>(
+    'SELECT name FROM frame_tv_settings WHERE household_id = ? AND kiosk_locked = 1',
+    householdId,
+  );
+  const taken = new Set(rows.map((row) => row.name));
+  let index = rows.length + 1;
+  // After a deletion, skip a default name another screen still uses.
+  while (taken.has(frameDefaultScreenName(index))) index += 1;
+  return frameDefaultScreenName(index);
 }
 
 /**
- * A screen reads its own settings. A TV passes `register`, which records that
- * the screen exists and when it was last seen, so a phone can list it.
+ * A screen reads its own settings. A TV running Kiosk Studio passes `register`
+ * with `tvScreen`, which records it as a kiosk screen (counted as a TV) and
+ * updates when it was last seen. An ordinary tablet or browser never joins the
+ * TV list just by reading or previewing Kiosk Studio; only an existing locked
+ * kiosk screen is touched.
  */
 export function deviceSettings(
   householdId: string,
   key: string,
-  options: { register?: boolean; name?: string } = {},
+  options: { register?: boolean; name?: string; tvScreen?: boolean } = {},
 ): FrameDeviceSettings {
   const clean = key.trim().slice(0, 80);
   if (!clean) throw ApiError.badRequest('This screen has no settings key.');
   let row = get<DeviceRow>('SELECT * FROM frame_tv_settings WHERE household_id = ? AND device_key = ?', householdId, clean);
-  if (options.register) {
+  if (options.register && (options.tvScreen || row?.kiosk_locked === 1)) {
     const stamp = nowIso();
     const asked = screenName(options.name);
     if (!row) {
       run(
         `INSERT INTO frame_tv_settings
            (household_id, device_key, name, album_id, start_on_photos, idle_minutes, slideshow_seconds,
-            last_seen_at, updated_at)
-         VALUES (?, ?, ?, NULL, 0, 0, ?, ?, ?)`,
+            kiosk_locked, last_seen_at, updated_at)
+         VALUES (?, ?, ?, NULL, 0, 0, ?, 1, ?, ?)`,
         householdId, clean, asked || nextScreenName(householdId), FRAME_DEFAULT_SLIDESHOW_SECONDS, stamp, stamp,
       );
     } else {
-      // A screen only fills in a name; a name the household chose stays.
+      // A TV running Kiosk Studio is always a kiosk screen. A locked tablet
+      // already has kiosk_locked = 1; anything else stays hidden from the list.
+      const lock = options.tvScreen ? 1 : row.kiosk_locked;
       run(
-        'UPDATE frame_tv_settings SET last_seen_at = ?, name = CASE WHEN name = \'\' THEN ? ELSE name END WHERE household_id = ? AND device_key = ?',
-        stamp, asked, householdId, clean,
+        'UPDATE frame_tv_settings SET kiosk_locked = ?, last_seen_at = ?, name = CASE WHEN name = \'\' THEN ? ELSE name END WHERE household_id = ? AND device_key = ?',
+        lock, stamp, asked, householdId, clean,
       );
     }
     row = get<DeviceRow>('SELECT * FROM frame_tv_settings WHERE household_id = ? AND device_key = ?', householdId, clean);
@@ -439,26 +628,121 @@ export function deviceSettings(
   return toDevice(row, clean);
 }
 
-/** Every screen that has opened FCC, with the album each one shows. */
+/**
+ * True when this request belongs to a screen locked into Kiosk Studio.
+ *
+ * The lock holds when the screen key, the browser's locked-session fingerprint,
+ * or the current device fingerprint matches a locked row. A saved session
+ * fingerprint also survives a changed network address; clearing local storage,
+ * clearing cookies or opening another address on the same network does not
+ * unlock the tablet.
+ */
+export function isKioskLocked(
+  householdId: string,
+  input: { key?: string | null; fingerprint?: string | null; sessionFingerprint?: string | null } = {},
+): boolean {
+  const key = typeof input.key === 'string' ? input.key.trim().slice(0, 80) : '';
+  const fingerprint = typeof input.fingerprint === 'string' ? input.fingerprint : '';
+  const sessionFingerprint = typeof input.sessionFingerprint === 'string' ? input.sessionFingerprint : '';
+  if (!key && !fingerprint && !sessionFingerprint) return false;
+  const row = get<{ kiosk_locked: number }>(
+    `SELECT kiosk_locked FROM frame_tv_settings
+      WHERE household_id = ? AND kiosk_locked = 1
+        AND (
+          (? <> '' AND device_key = ?)
+          OR (kiosk_fingerprint <> '' AND (kiosk_fingerprint = ? OR kiosk_fingerprint = ?))
+        )
+      LIMIT 1`,
+    householdId, key, key, fingerprint, sessionFingerprint,
+  );
+  return row?.kiosk_locked === 1;
+}
+
+/** Save a fingerprint on a legacy locked row from an authenticated bootstrap. */
+export function bindKioskFingerprint(householdId: string, key: string, fingerprint: string): boolean {
+  const clean = key.trim().slice(0, 80);
+  if (!clean || !fingerprint) return false;
+  const result = run(
+    `UPDATE frame_tv_settings SET kiosk_fingerprint = ?
+      WHERE household_id = ? AND device_key = ? AND kiosk_locked = 1 AND kiosk_fingerprint = ''`,
+    fingerprint, householdId, clean,
+  );
+  return Number(result.changes ?? 0) > 0;
+}
+
+/** Every screen using Kiosk Studio, with the album each one shows. */
 export function listScreens(householdId: string): FrameScreen[] {
   const rows = all<DeviceRow & { album_name: string | null }>(
     `SELECT s.*, a.name AS album_name
        FROM frame_tv_settings s
        LEFT JOIN frame_albums a ON a.id = s.album_id AND a.household_id = s.household_id
-      WHERE s.household_id = ?
+      WHERE s.household_id = ? AND s.kiosk_locked = 1
       ORDER BY s.name COLLATE NOCASE, s.device_key`,
     householdId,
   );
   return rows.map((row) => ({ ...toDevice(row, row.device_key), albumName: row.album_name ?? null }));
 }
 
+/**
+ * Remove one television's screen settings and sign out its TV sessions.
+ * Albums, photos and upload links belong to the household and stay.
+ */
+export function deleteScreen(householdId: string, key: string): void {
+  const clean = key.trim().slice(0, 80);
+  const existing = clean
+    ? get<{ device_key: string; kiosk_fingerprint: string }>(
+        'SELECT device_key, kiosk_fingerprint FROM frame_tv_settings WHERE household_id = ? AND device_key = ?',
+        householdId,
+        clean,
+      )
+    : undefined;
+  if (!existing) throw ApiError.notFound('That TV screen no longer exists.');
+  tx(() => {
+    // A session made before screen keys were bound has no device_key. End it
+    // with the screen too, or the old TV could create the deleted screen again.
+    run(
+      `DELETE FROM sessions
+        WHERE device = 'tv'
+          AND (device_key = ? OR device_key IS NULL)
+          AND profile_id IN (SELECT id FROM profiles WHERE household_id = ?)`,
+      clean,
+      householdId,
+    );
+    if (existing.kiosk_fingerprint) {
+      run(
+        `UPDATE sessions SET kiosk_fingerprint = ''
+          WHERE kiosk_fingerprint = ? AND profile_id IN (SELECT id FROM profiles WHERE household_id = ?)`,
+        existing.kiosk_fingerprint,
+        householdId,
+      );
+    }
+    run('DELETE FROM frame_tv_settings WHERE household_id = ? AND device_key = ?', householdId, clean);
+  });
+}
+
 export function saveDeviceSettings(
   householdId: string,
   input: Partial<FrameDeviceSettings> & { key: string },
+  options: { tvScreen?: boolean; fingerprint?: string } = {},
 ): FrameDeviceSettings {
   const key = input.key.trim().slice(0, 80);
   if (!key) throw ApiError.badRequest('This screen has no settings key.');
   const existing = get<DeviceRow>('SELECT * FROM frame_tv_settings WHERE household_id = ? AND device_key = ?', householdId, key);
+  // A TV session always counts as a kiosk screen. Other devices keep their
+  // current lock unless the manager explicitly turns the tablet lock on or off.
+  const kioskLocked = options.tvScreen === true
+    ? true
+    : input.kioskLocked === undefined
+      ? existing?.kiosk_locked === 1
+      : input.kioskLocked === true;
+  // Bind the lock to the browser that turned it on. Saving an album or name
+  // from a phone later must not replace that fingerprint.
+  const freshlyLocked = kioskLocked && existing?.kiosk_locked !== 1;
+  const kioskFingerprint = !kioskLocked || options.tvScreen
+    ? ''
+    : freshlyLocked
+      ? options.fingerprint ?? ''
+      : existing?.kiosk_fingerprint || '';
   const next = normalizeFrameDeviceSettings({
     key,
     name: input.name === undefined ? existing?.name ?? '' : input.name,
@@ -470,28 +754,43 @@ export function saveDeviceSettings(
       ? normalizeTvInteractionMode(existing?.interaction_mode)
       : input.interactionMode,
     pinInput: input.pinInput === undefined ? normalizeTvPinInputMode(existing?.pin_input) : input.pinInput,
+    kioskLocked,
   });
   if (next.albumId) {
     // The TV can only point at an album this household owns.
     albumRow(householdId, next.albumId);
   }
-  // A screen saved before it ever opened FCC still gets a name for the list.
-  const name = next.name || existing?.name || nextScreenName(householdId);
+  // A tablet saving an album while it is not a kiosk screen stays off the TV
+  // list and does not use up a default TV name. Locking it into Kiosk Studio
+  // gives it a name for the list.
+  let name = next.name || existing?.name || '';
+  if (kioskLocked && !name) name = nextScreenName(householdId);
   const stamp = nowIso();
   run(
     `INSERT INTO frame_tv_settings
        (household_id, device_key, name, album_id, start_on_photos, idle_minutes, slideshow_seconds,
-        interaction_mode, pin_input, last_seen_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)
+        interaction_mode, pin_input, kiosk_locked, kiosk_fingerprint, last_seen_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)
      ON CONFLICT(household_id, device_key) DO UPDATE SET
        name = excluded.name, album_id = excluded.album_id, start_on_photos = excluded.start_on_photos,
        idle_minutes = excluded.idle_minutes, slideshow_seconds = excluded.slideshow_seconds,
        interaction_mode = excluded.interaction_mode, pin_input = excluded.pin_input,
+       kiosk_locked = excluded.kiosk_locked, kiosk_fingerprint = excluded.kiosk_fingerprint,
        updated_at = excluded.updated_at`,
     householdId, key, name, next.albumId, next.startOnPhotos ? 1 : 0, next.idleMinutes, next.slideshowSeconds,
-    next.interactionMode, next.pinInput, stamp,
+    next.interactionMode, next.pinInput, kioskLocked ? 1 : 0, kioskFingerprint, stamp,
   );
-  return { ...next, name };
+  // Unlocking a tablet forgets the browser fingerprint saved when it locked so
+  // a fresh sign-in from that browser returns to the dashboard.
+  if (!kioskLocked && existing?.kiosk_fingerprint) {
+    run(
+      `UPDATE sessions SET kiosk_fingerprint = ''
+        WHERE kiosk_fingerprint = ? AND profile_id IN (SELECT id FROM profiles WHERE household_id = ?)`,
+      existing.kiosk_fingerprint,
+      householdId,
+    );
+  }
+  return { ...next, name, kioskLocked };
 }
 
 /**
@@ -524,7 +823,7 @@ export function slideshow(householdId: string, input: { key?: string; albumId?: 
     album: { id: album.id, name: album.name, updatedAt: album.updated_at },
     photos: photos.map((photo) => ({
       id: photo.id,
-      fileUrl: framePhotoFileUrl(photo.id, photo.uploaded_at),
+      fileUrl: framePhotoFileUrl(photo.id, photo.uploaded_at, 'display'),
       uploadedAt: photo.uploaded_at,
       guestName: photo.guest_name,
     })),

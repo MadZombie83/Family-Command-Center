@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useEffect,useState } from 'react';
+import {getAppliedAppearance,type Appearance} from '../lib/appearance.js';
+import {BUILTIN_SCENE_PACK,sceneFamily,type ScenePack} from '../../../shared/scene-packs.js';
 import { DEFAULT_EFFECTS,DEFAULT_WEATHER,EFFECTS,EFFECT_LABELS,WEATHER_CONDITIONS,WEATHER_INTENSITIES,WEATHER_INTENSITY_LABELS,WEATHER_LABELS,WEATHER_PROVIDER_IDS,WEATHER_PROVIDER_LABELS,weatherImage,type WeatherCondition,type DayPhase,type EffectSettings,type WeatherSettings,type WeatherIntensity } from '../../../shared/display-visuals.js';
 import { WeatherIcon } from './WeatherIcon.js';
 import { WeatherAnimationPreview } from './WeatherAnimationPreview.js';
 import type { WeatherEmergency, WeatherState } from '../lib/weather-scene.js';
-import { useApp } from '../lib/store.js';
+import { useApp,useResource } from '../lib/store.js';
 import { Field } from './ui.js';
 import { api } from '../lib/api.js';
 type LocationResult={id:number;label:string;latitude:number;longitude:number};
@@ -18,6 +20,13 @@ export function DisplayVisualSettings(){
   const [query,setQuery]=useState(''),[searching,setSearching]=useState(false),[searchError,setSearchError]=useState('');
   const [results,setResults]=useState<LocationResult[]>([]),[searched,setSearched]=useState(false),[location,setLocation]=useState('');
   const allowed=can('manage_household');
+  const [look,setLook]=useState<Appearance|null>(()=>getAppliedAppearance());
+  useEffect(()=>{const handler=(event:Event)=>setLook((event as CustomEvent<Appearance>).detail);window.addEventListener('fcc:appearance',handler);return()=>window.removeEventListener('fcc:appearance',handler);},[]);
+  const library=useResource<{packs:ScenePack[]}>('/api/scene-packs',[],{scopes:['settings']});
+  const selected=library.data?.packs.find(p=>p.id===(look?.background.kind==='weather'?look.background.value:BUILTIN_SCENE_PACK));
+  let family=sceneFamily(condition);
+  if(selected?.weatherBackgroundMode==='cloudy-under-animation'&&(selected.builtin||weather.effects)&&['rain','snow'].includes(family))family='cloudy';
+  const previewPhoto=selected?.scenes.find(s=>s.condition===family&&s.phase===phase)?.url??weatherImage(condition,phase);
   async function search(){
     if(searching||!allowed)return;
     setSearching(true);setSearchError('');setResults([]);setSearched(false);
@@ -36,7 +45,7 @@ export function DisplayVisualSettings(){
   }
   return <div className="display-visual-settings stack gap-16">
     <h3>Weather & countryside scenes</h3>
-    <p className="muted">Weather is optional. Automatic uses the US National Weather Service in the US and MET Norway elsewhere, including as a US backup. The provider receives your configured coordinates and request options, your server’s IP address, and an application identifier and contact. Sunrise and sunset are calculated on your server. The landscape images stay local.</p>
+    <p className="muted">Weather is optional. Automatic uses the US National Weather Service in the US and MET Norway elsewhere, including as a US backup. The provider receives your configured coordinates and request options, your server’s IP address, and an application identifier and contact. Sunrise and sunset are calculated on your server. FCC groups forecast conditions into its own weather symbols and rounds displayed values. The landscape images stay local.</p>
     <label><input type="checkbox" checked={weather.enabled} disabled={!allowed||busy} onChange={e=>setWeather({...weather,enabled:e.target.checked})}/> Enable weather updates</label>
     <Field label="Weather provider" hint="Automatic is free and needs no account. Open-Meteo is optional and needs a commercial key on the server.">
       <select className="select" value={weather.provider} disabled={!allowed||busy} onChange={e=>setWeather({...weather,provider:e.target.value as WeatherSettings['provider']})}>
@@ -61,18 +70,18 @@ export function DisplayVisualSettings(){
     <label><input type="checkbox" checked={weather.effects} disabled={!allowed||busy} onChange={e=>setWeather({...weather,effects:e.target.checked})}/> Animate the current weather on the dashboard</label>
     <Field label="Weather animation intensity"><select className="select" value={weather.weatherIntensity} disabled={!allowed||busy||!weather.effects} onChange={e=>setWeather({...weather,weatherIntensity:e.target.value as WeatherIntensity})}>{WEATHER_INTENSITIES.map(level=><option key={level} value={level}>{WEATHER_INTENSITY_LABELS[level]}</option>)}</select></Field>
     <p className="muted">Rain falls when it is raining, snow drifts when it is snowing, thunderstorm clouds flash during a thunderstorm and fog banks roll through when it is misty. The sky is built from the supplied art pack's cartoon pieces — flat clouds, sun, storm, fog and wind — with the falling rain, snow or hail drawn from the pack's own pieces beneath the seasonal scenes. Subtle suits a low-power TV; reduced motion and low-power display mode always stop it.</p>
-    <p className="muted">Select “Countryside weather & time” in Appearance to use the pack. Existing photos and colors stay selected until you choose it. A failed refresh keeps the last available condition and marks it “last update”; after 24 hours without a successful refresh the badge uses a clear-weather fallback.</p>
+    <p className="muted">Select a landscape pack in Appearance to use its scene photos. Existing photos and colors stay selected until you choose it. A failed refresh keeps the last available condition and marks it “last update”; after 24 hours without a successful refresh the badge uses a clear-weather fallback.</p>
     <button className="btn" disabled={!allowed||busy} onClick={()=>void save('weather')}>Save weather settings</button>
-    <details><summary>Preview countryside pack</summary><div className="form-grid">
+    <details><summary>Preview selected pack & weather animation</summary><div className="form-grid">
       <Field label="Preview condition"><select className="select" value={condition} onChange={e=>setCondition(e.target.value as WeatherCondition)}>{WEATHER_CONDITIONS.map(v=><option key={v} value={v}>{WEATHER_LABELS[v]}</option>)}</select></Field>
       <Field label="Preview time"><select className="select" value={phase} onChange={e=>setPhase(e.target.value as DayPhase)}>{['dawn','day','dusk','night'].map(v=><option key={v}>{v}</option>)}</select></Field>
     </div><div className="row gap-12" style={{alignItems:'center'}}><WeatherIcon condition={condition} phase={phase} size={44} title={WEATHER_LABELS[condition]} /><span>{emergency?`${emergency[0]?.toUpperCase()}${emergency.slice(1)} scene`:WEATHER_LABELS[condition]}</span></div>
-    <WeatherAnimationPreview state={{condition,phase,intensity:weather.weatherIntensity,windSpeed:null,emergency}} photo={weatherImage(condition,phase)} label={`${emergency?`${emergency[0]?.toUpperCase()}${emergency.slice(1)}`:WEATHER_LABELS[condition]} · ${phase} · live animation`} />
-    <p className="muted">The box above animates the weather over that countryside frame, using the same scene the dashboard draws, so rain, fog, snow, lightning and the severe scenes can be judged before saving. South-facing view · dawn light from the left/east · dusk light from the right/west. Previewing does not replace your saved background, and it animates even when “Animate the current weather on the dashboard” is switched off.</p>
+    <WeatherAnimationPreview state={{condition,phase,intensity:weather.weatherIntensity,windSpeed:null,emergency}} photo={previewPhoto} label={`${emergency?`${emergency[0]?.toUpperCase()}${emergency.slice(1)}`:WEATHER_LABELS[condition]} · ${phase} · live animation`} />
+    <p className="muted">The box above animates the weather over the selected landscape frame, using the same scene the dashboard draws, so rain, fog, snow, lightning and the severe scenes can be judged before saving. The original countryside pack faces south, with dawn on the left and dusk on the right; uploaded packs follow their own scene photos. Previewing does not replace your saved background, and it animates even when “Animate the current weather on the dashboard” is switched off.</p>
     <div className="row gap-8" style={{flexWrap:'wrap'}}>
       {(['clear','fog','rain','thunder','snow','sleet'] as WeatherCondition[]).map(value=><button key={value} className="btn btn--sm" type="button" disabled={!allowed} onClick={()=>previewWeather(value)}><WeatherIcon condition={value} phase={phase} size={18} /> Preview {WEATHER_LABELS[value]}</button>)}
     </div>
-    <p className="muted">Severe art from the same pack. The live dashboard draws the matching scene while the National Weather Service has a Severe or Extreme tornado, flood or wildfire warning for a watched place, and pauses seasonal scenes until it ends. Watches, advisories, Red Flag warnings and other warnings keep the ordinary sky; the banner and Alerts page always carry the official text. The buttons below are manual previews.</p>
+    <p className="muted">Built-in severe-weather overlays remain independent of the landscape pack. The live dashboard draws the matching scene while the National Weather Service has a Severe or Extreme tornado, flood or wildfire warning for a watched place, and pauses seasonal scenes until it ends. Watches, advisories, Red Flag warnings and other warnings keep the ordinary sky; the banner and Alerts page always carry the official text. The buttons below are manual previews.</p>
     <div className="row gap-8" style={{flexWrap:'wrap'}}>
       {([['flood','Flood'],['tornado','Tornado'],['wildfire','Wildfire']] as [WeatherEmergency,string][]).map(([value,label])=><button key={value} className="btn btn--sm" type="button" disabled={!allowed} onClick={()=>previewWeather('thunder',value)}>Preview {label} scene</button>)}
     </div></details>

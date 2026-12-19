@@ -4,8 +4,8 @@ import path from 'node:path';
 
 /**
  * Finds the Android SDK the way Android Studio users usually have it: an
- * explicit --sdk flag, the environment, local.properties, or the default
- * install location for the platform.
+ * explicit --sdk flag, the environment, local.properties, a local .tools
+ * checkout, or the default install location for the platform.
  */
 export function findAndroidSdk(explicit, projectRoot = process.cwd()) {
   const candidates = [explicit, process.env.ANDROID_SDK_ROOT, process.env.ANDROID_HOME];
@@ -15,6 +15,8 @@ export function findAndroidSdk(explicit, projectRoot = process.cwd()) {
     const sdkDir = /^sdk\.dir=(.+)$/m.exec(readFileSync(localProperties, 'utf8'))?.[1]?.trim();
     if (sdkDir) candidates.push(sdkDir.replace(/\\(.)/g, '$1'));
   }
+
+  candidates.push(path.join(projectRoot, '.tools', 'android-sdk'));
 
   if (process.platform === 'win32') {
     candidates.push(path.join(process.env.LOCALAPPDATA ?? '', 'Android', 'Sdk'));

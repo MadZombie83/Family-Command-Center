@@ -133,8 +133,26 @@ function RewardEditor({ initial, onClose, onSaved }: {
   const [active, setActive] = useState(initial.active ?? true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  return <Modal open title={initial.id ? 'Edit reward' : 'Add reward'} icon="trophy" onClose={busy ? () => undefined : onClose}>
-    <form className="stack gap-12" onSubmit={(event) => {
+  const remove = () => {
+    if (!initial.id) return;
+    if (!window.confirm(`Delete reward “${initial.title || title}”? Existing requests keep their saved titles and points.`)) return;
+    setBusy(true); setError('');
+    void api.del(`/api/rewards/${encodeURIComponent(initial.id)}?version=${initial.version}`)
+      .then(onSaved)
+      .catch((failure: Error) => setError(failure.message))
+      .finally(() => setBusy(false));
+  };
+  return <Modal open title={initial.id ? 'Edit reward' : 'Add reward'} icon="trophy" onClose={busy ? () => undefined : onClose} footer={<>
+    {initial.id ? <button className="btn btn--danger" type="button" disabled={busy} onClick={remove} data-focusable>
+      <Icon name="trash" size={14} /> Delete reward
+    </button> : null}
+    <div className="spacer" />
+    <button className="btn btn--ghost" type="button" disabled={busy} onClick={onClose} data-focusable>Cancel</button>
+    <button className="btn btn--primary" disabled={busy || !title.trim()} type="submit" form="reward-editor" data-focusable>
+      {busy ? 'Saving…' : 'Save reward'}
+    </button>
+  </>}>
+    <form id="reward-editor" className="stack gap-12" onSubmit={(event) => {
       event.preventDefault(); setBusy(true); setError('');
       const body = { title, description, cost: Number(cost), active, version: initial.version };
       const save = initial.id ? api.put('/api/rewards/' + initial.id, body) : api.post('/api/rewards', body);
@@ -146,7 +164,6 @@ function RewardEditor({ initial, onClose, onSaved }: {
       {initial.id ? <label className="row gap-8"><input type="checkbox" checked={active} onChange={(event) => setActive(event.target.checked)} /> Available to request</label> : null}
       <p className="field__hint">Points are reserved when requested. A parent approves or declines each request. Existing requests keep the reward and points shown when requested.</p>
       {error ? <p className="auth-error" role="alert">{error}</p> : null}
-      <button className="btn btn--primary" disabled={busy || !title.trim()} type="submit">{busy ? 'Saving…' : 'Save reward'}</button>
     </form>
   </Modal>;
 }

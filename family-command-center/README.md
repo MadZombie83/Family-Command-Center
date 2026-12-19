@@ -16,7 +16,7 @@ laptops, and the living-room Samsung TV.
 The visual design follows the seven approved mockups in `Assets/` (dashboard,
 calendar, chores, groceries, bills, trips, settings).
 
-Current source version (not a published release): **0.9.8**.
+Current release: **1.0.0**.
 
 **Versioning:** every rebuild gets a new version. Patch releases are small fixes,
 minor releases add features, and major releases are rewrites. The version in
@@ -53,11 +53,13 @@ npm start
 Family Command Center listening on http://localhost:8123 (LAN: http://192.168.1.20:8123)
 ```
 
-Open that LAN address on any device in the house. The first visit shows a short
-setup wizard: household name, time zone, your name, a password, and a 4–8 digit
-PIN for quick sign-in on shared screens. You can optionally load a sample family
-to explore the app; it is never loaded automatically, and real households start
-empty.
+Open that LAN address on any device in the house. The first visit shows a guided
+setup wizard with one simple question per screen. It asks for your family name,
+your name, a password, an optional 4–8 digit PIN for quick sign-in on shared
+screens, your time zone (already picked from your device), whether to add example
+data, and which modules to keep active in the same tile organizer as
+**Settings → Modules**. You can review and edit each answer before you finish.
+Example data is never loaded automatically, and real households start empty.
 
 Then:
 
@@ -81,9 +83,12 @@ instead of installing or reading Caddy documentation.
 `npm run package` writes prebuilt Linux, Raspberry Pi, Windows and macOS
 packages, Android and Google TV APKs, the Tizen `.wgt` and the Roku sideload ZIP
 into `release/<version>/`, so each release keeps its own folder and checksums.
-The Android and Google TV APKs need an Android SDK, and the Windows `.exe` needs
-NSIS (`--nsis /path/to/makensis` or `MAKENSIS`); a build without them skips that
-artifact instead of shipping an older one. The Raspberry Pi card image is built
+The Android and Google TV APKs need an Android SDK and JDK 17+, and the Windows
+`.exe` needs NSIS. The scripts check `--sdk`/`--jdk`/`--nsis`, `ANDROID_SDK_ROOT`,
+`ANDROID_HOME`, `JAVA_HOME` and `MAKENSIS`, then the checkout's local
+`.tools/android-sdk`, `.tools/jdk17` and `.tools/nsis` folders, then standard
+locations. A build without them skips that artifact instead of shipping an
+older one. The Raspberry Pi card image is built
 separately with `npm run raspberry-pi:image`. The FCC OS ISO and PC image are
 built with `platform/fcc-os/live/build-live.sh`; see
 [`platform/fcc-os/README.md`](platform/fcc-os/README.md). The desktop packages contain
@@ -158,6 +163,12 @@ database and HTTPS settings are kept. See
 
 - Dashboard with the four approved panels (appointments, chores, groceries,
   bills), live-updating across devices.
+- Module organizer: **Settings → Modules** lets a household manager turn modules
+  on or off and reorder active and inactive tiles. Disabled modules leave
+  navigation and Kiosk Studio. Their API routes return `module_disabled`; Weather
+  stays reachable for its settings, and Rewards keeps its existing toggle
+  response. Their data and settings stay safe. Per-profile and per-display
+  visibility remains separate.
 - Calendar: month/week/day/agenda views, per-person filters, categories, all-day
   and timed events, recurrence (daily/weekly/monthly/yearly) with "this event" or
   "whole series" edits, cancellations, and an ICS feed for other calendar apps.
@@ -240,9 +251,10 @@ database and HTTPS settings are kept. See
   add photos through a one-album upload link that cannot read anything back, and
   the owner can revoke it or require approval. GPS and other photo metadata is
   removed before storage. Each TV keeps its own album and startup/idle setting,
-  off by default. See [`docs/FAMILY_FRAME.md`](docs/FAMILY_FRAME.md).
+  off by default, and can be deleted from the screen list without deleting its
+  photos. See [`docs/FAMILY_FRAME.md`](docs/FAMILY_FRAME.md).
 - FCC Kiosk Studio: the kiosk itself. One Settings heading holds a playlist of
-  up to twelve household pages, the seven presets and custom layouts, per-page
+  up to twelve household pages, eight presets and custom layouts, per-page
   dwell, transitions, schedules, skip-empty rules, manual-only pages, access
   guards and display protection (rotation, transition, pixel shift, dimming and
   screen off). Also includes independent named display profiles opened with
@@ -256,14 +268,22 @@ database and HTTPS settings are kept. See
   background, panels, text, borders and focus ring, all checked for contrast.
   Backgrounds can follow the scheme, use a built-in gradient or solid colour, or
   be your own photo, with an adjustable readability layer, prepared blur and
-  panel opacity. Devices can also follow their own light/dark setting. Every
-  phone and computer keeps its own look. A household manager decides in
-  **Settings → Branding & Appearance** whether TVs and kiosks follow the saved
-  household look (the default) or keep the look saved on each screen, with the
-  switch **Use this device's themes and colors on connected devices**. **Apply to
-  TVs and kiosks** publishes the household look and leaves the manager's own
-  phone or computer on its private look. Use **Save on this device only** to set
-  that private look.
+  panel opacity. Devices can also follow their own light/dark setting. By
+  default, every phone and computer keeps its own look. A household manager
+  decides in **Settings → Branding & Appearance** whether TVs and kiosks follow
+  the saved household look (the default) or keep the look saved on each screen,
+  with the switch **Use this device's themes and colors on connected devices**.
+  **Apply to TVs and kiosks** publishes the household look and leaves the
+  manager's own phone or computer on its private look. **Apply to all devices**
+  publishes the look and turns on **Use the household look on all devices**, so
+  phones, computers, TVs and kiosks all follow it. Turn that switch off to let
+  phones and computers use their private looks again. Use **Save on this device
+  only** to keep a private look on the manager's phone or computer.
+- Weather and time landscape packs: the protected original 16-image countryside
+  pack and up to ten household packs, with a downloadable ZIP template, editable
+  copies, per-scene photo replacement and ZIP upload. Photos are stored in the
+  household database and included in database backups. See
+  [`docs/TV_PROFILES_AND_VISUALS.md`](docs/TV_PROFILES_AND_VISUALS.md).
 - Theme-aware identity: the shipped logo and splash screen are layered SVG drawn
   from the current colour tokens, so every scheme — including a family's custom
   one — gets matching artwork with no rebuild and no colour filters. Uploaded
@@ -284,6 +304,9 @@ leave room for each of them, and none is required for the app to work.
 
 ## Documentation
 
+- [`COMMERCIAL-RELEASE-READINESS.md`](COMMERCIAL-RELEASE-READINESS.md) — proposed commercial release gates and known priorities (v1.0, December 14, 2026; not a completed audit); [0.9.9 gate snapshot](docs/COMMERCIAL_READINESS_STATUS.md)
+- [`IMPLEMENTATION.md`](IMPLEMENTATION.md) — original Kiosk Studio implementation specification; current behavior in [`docs/KIOSK_STUDIO.md`](docs/KIOSK_STUDIO.md) and reconciliation in [`docs/KIOSK_STUDIO_RECONCILIATION.md`](docs/KIOSK_STUDIO_RECONCILIATION.md)
+- [`docs/VISUAL-REFINEMENT-STATUS.md`](docs/VISUAL-REFINEMENT-STATUS.md) — visual refinement status, evidence and blockers (captured before the 0.9.9 version bump); [baseline](docs/VISUAL-BASELINE.md)
 - [`docs/INSTALL.md`](docs/INSTALL.md) — install, run as a service, HTTPS, remote access
 - [`docs/CADDY_WITH_OTHER_APPS.md`](docs/CADDY_WITH_OTHER_APPS.md) — run FCC and another app behind one existing Caddy service
 - [`docs/UPGRADING.md`](docs/UPGRADING.md) — in-place upgrades for every package, without uninstalling

@@ -15,10 +15,28 @@ export const displayAppearanceSchema = z.object({
     }),
   }),
   background: z.object({ fit: z.enum(['cover', 'contain', 'stretch']).optional(), position: z.enum(['center', 'top', 'bottom', 'left', 'right', 'top left', 'top right', 'bottom left', 'bottom right']).optional(), kind: z.enum(['theme', 'builtin', 'gradient', 'solid', 'image', 'weather']), value: z.string().max(MAX_BACKGROUND_DATA_URL) })
-    .refine(({ kind, value }) => kind === 'weather' ? value === 'countryside-v1' : kind === 'image' ? /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value)
-      : kind === 'solid' ? /^#[\da-f]{6}$/i.test(value) : /^[a-z-]{1,40}$/.test(value), 'Choose a packaged weather scene, built-in background or local photo.'),
+    .refine(({ kind, value }) => kind === 'weather' ? /^[a-z0-9][a-z0-9_-]{0,79}$/.test(value) : kind === 'image' ? /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value)
+      : kind === 'solid' ? /^#[\da-f]{6}$/i.test(value) : /^[a-z-]{1,40}$/.test(value), 'Choose an installed scene pack, built-in background or local photo.'),
   tint: z.number().int().min(0).max(100), tintMode: z.enum(['dark', 'light']),
   blur: z.number().int().min(0).max(20), panelOpacity: z.number().int().min(50).max(100),
   preset: z.enum(['clear', 'balanced', 'contrast', 'custom']),
 });
 export type DisplayAppearance = z.infer<typeof displayAppearanceSchema>;
+
+export interface AppearanceShareSettings {
+  displayAppearanceShared?: boolean;
+  displayAppearanceSharedAll?: boolean;
+}
+
+/**
+ * Whether this screen follows the server-managed household look. All-device
+ * sharing covers phones and computers; otherwise only TVs and kiosks follow the
+ * household look when display sharing is on.
+ */
+export function followsHouseholdAppearance(
+  settings: AppearanceShareSettings | null | undefined,
+  displayScreen: boolean,
+): boolean {
+  return settings?.displayAppearanceSharedAll === true
+    || (settings?.displayAppearanceShared !== false && displayScreen);
+}

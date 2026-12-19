@@ -1,18 +1,22 @@
-import { useEffect, useMemo, useState } from 'react';
-import type { KioskDisplayData, KioskLayoutId, KioskModuleId, KioskPage, KioskSlotSize } from '../../../../shared/kiosk-studio.js';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { KioskDisplayData, KioskLayoutId, KioskMealEntry, KioskModuleId, KioskPage, KioskSlotSize } from '../../../../shared/kiosk-studio.js';
+import { calendarViewForPage, moduleAccessAllowed } from '../../../../shared/kiosk-studio.js';
 import type { FrameSlideshow } from '../../../../shared/frame.js';
+import type { IngredientSource, MealRecipe } from '../../../../shared/meal-planning.js';
 import { useResource } from '../../lib/store.js';
 import { frameDeviceKey, frameDeviceQuery } from '../../lib/frame-device.js';
 import type { ChoreAssignment, EventOccurrence, GroceryItem, HouseholdSettings } from '../../../../shared/types.js';
 import type { Recipe, RecipeCollection } from '../../../../shared/recipes.js';
 import type { TvPersonalData } from '../../../../shared/tv-profiles.js';
 import { groupTvChores } from '../../../../shared/tv-profiles.js';
-import { WEATHER_LABELS, conditionFor, type WeatherEmergency } from '../../../../shared/display-visuals.js';
+import { WEATHER_LABELS, WEATHER_MODIFICATION_NOTICE, conditionFor, type WeatherEmergency } from '../../../../shared/display-visuals.js';
 import { Icon } from '../Icon.js';
 import { WeatherIcon } from '../WeatherIcon.js';
 import { KioskWeatherScene } from './KioskWeatherScene.js';
 import { KioskScrollBody } from './KioskScrollBody.js';
-import { addDays, cents, dateLabel, longDate, monthLabel, relativeDay, timeLabel, weekdayShort } from '../../lib/format.js';
+import { IngredientReview } from '../IngredientReview.js';
+import { addDays, cents, dateLabel, longDate, monthLabel, relativeDay, startOfWeekDate, timeLabel, weekdayShort } from '../../lib/format.js';
+import { useEventAccent } from '../../lib/useThemeTokens.js';
 
 export interface KioskPanelContext {
   data: KioskDisplayData | null;
@@ -31,6 +35,12 @@ export interface KioskPanelContext {
   hazard?: WeatherEmergency | null;
   /** The signed-in profile's own day, for the My day module. */
   personal?: { data: TvPersonalData | null; loading: boolean; available: boolean };
+  /** The page that owns this module, for per-page options such as calendar view. */
+  page?: KioskPage;
+  /** Signed-in profile permissions, for declared module access. */
+  permissions?: Record<string, boolean | undefined>;
+  /** Refresh the kiosk feed after a reviewed ingredient transfer. */
+  onIngredientSaved?: () => void | Promise<unknown>;
   /** This screen is configured for remote or touch actions. */
   interactive?: boolean;
   /** The signed-in profile; null on a family display. */
@@ -59,11 +69,35 @@ function memberFor(context: KioskPanelContext, id: string | undefined) {
   return context.data?.members.find((member) => member.id === id) ?? null;
 }
 
-function eventColor(context: KioskPanelContext, event: EventOccurrence): string {
+function categoryFor(context: KioskPanelContext, event: EventOccurrence) {
+  return context.settings?.eventCategories.find((item) => item.id === event.category) ?? null;
+}
+
+/**
+ * The calendar uses one language on every screen: the leading bar names the
+ * event category, and member colours live on avatars. Unknown categories fall
+ * back to the first member's colour so an old event still has a visible mark.
+ */
+function eventColor(
+  context: KioskPanelContext,
+  event: EventOccurrence,
+  accent: (hex: string) => string,
+): string {
+  const category = categoryFor(context, event);
+  if (category?.color) return accent(category.color);
   const person = memberFor(context, event.participantIds[0]);
-  if (person) return person.color;
-  const category = context.settings?.eventCategories.find((item) => item.id === event.category);
-  return category?.color ?? 'var(--accent)';
+  if (person?.color) return accent(person.color);
+  return 'var(--accent)';
+}
+
+function eventCategoryLabel(context: KioskPanelContext, event: EventOccurrence): string {
+  return categoryFor(context, event)?.label ?? 'Uncategorised';
+}
+
+function eventMembers(context: KioskPanelContext, event: EventOccurrence) {
+  return event.participantIds
+    .map((id) => memberFor(context, id))
+    .filter((member): member is NonNullable<typeof member> => member !== null);
 }
 
 function Panel({
@@ -87,7 +121,7 @@ function Panel({
         <span className="kiosk-panel__icon">
           <Icon name={icon as never} size={26} />
         </span>
-        <div>
+        <div className="kiosk-panel__title">
           <h2>{title}</h2>
           {subtitle ? <p>{subtitle}</p> : null}
         </div>
@@ -116,6 +150,7 @@ function Loading() {
 
 function AppointmentsPanel(context: KioskPanelContext) {
   const { data, timezone, today, settings } = context;
+  const accent = useEventAccent();
   const groups = useMemo(() => {
     if (!data) return [];
     const unique = new Map<string, EventOccurrence>();
@@ -150,7 +185,11 @@ function AppointmentsPanel(context: KioskPanelContext) {
             </div>
             <div className="kiosk-day__events">
               {events.map((event) => (
-                <div className="kiosk-event" key={event.occurrenceId}>
+                <div
+                  className="kiosk-event"
+                  key={event.occurrenceId}
+                  style={{ ['--event-colour' as string]: eventColor(context, event, accent) }}
+                >
                   <span className="kiosk-event__time">
                     {event.allDay ? 'All day' : timeLabel(event.startsAt, timezone, settings?.use24Hour)}
                   </span>
@@ -168,11 +207,18 @@ function AppointmentsPanel(context: KioskPanelContext) {
 
 /* -------------------------------- calendar ------------------------------- */
 
+function eventOrder(a: EventOccurrence, b: EventOccurrence): number {
+  return a.startsAt.localeCompare(b.startsAt) || a.title.localeCompare(b.title);
+}
+
 function CalendarPanel(context: KioskPanelContext) {
-  const { data, settings } = context;
+  const { data, settings, timezone, today } = context;
+  const accent = useEventAccent();
   const weekStartsOn = settings?.weekStartsOn ?? 0;
-  const grid = useMemo(() => {
+  const view = calendarViewForPage(context.page);
+  const calendar = useMemo(() => {
     if (!data) return null;
+    const allEvents = data.calendar?.events ?? data.month.events;
     const [year, month] = data.month.month.split('-').map(Number);
     const first = `${data.month.month}-01`;
     const firstWeekday = new Date(`${first}T12:00:00Z`).getUTCDay();
@@ -180,7 +226,7 @@ function CalendarPanel(context: KioskPanelContext) {
     const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
     const rows = Math.max(5, Math.ceil((lead + daysInMonth) / 7));
     const byDate = new Map<string, EventOccurrence[]>();
-    for (const event of data.month.events) {
+    for (const event of allEvents) {
       const list = byDate.get(event.occurrenceDate) ?? [];
       list.push(event);
       byDate.set(event.occurrenceDate, list);
@@ -189,84 +235,317 @@ function CalendarPanel(context: KioskPanelContext) {
       const date = addDays(first, index - lead);
       return { date, inMonth: date.startsWith(data.month.month), events: byDate.get(date) ?? [] };
     });
-    const agenda = data.month.events
-      .filter((event) => event.occurrenceDate >= context.today)
-      .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
-    return { first, cells, agenda, rows };
-  }, [data, weekStartsOn, context.today, context.compact]);
+    // The agenda is the fallback when the month grid is hidden on a narrow
+    // or large-text layout, so it uses the same grid event window.
+    const agendaEvents = data.calendar?.events ?? data.month.events;
+    const agenda = agendaEvents
+      .filter((event) => event.occurrenceDate >= today)
+      .sort(eventOrder);
+    const todayAgenda = agenda.filter((event) => event.occurrenceDate === today);
+    const laterAgenda = agenda.filter((event) => event.occurrenceDate > today);
+    // Keep earlier-month events reachable with full titles on the TV too; the
+    // month grid can only show a compact preview of each busy day.
+    const pastAgenda = agendaEvents
+      .filter((event) => event.occurrenceDate < today)
+      .sort((a, b) => b.occurrenceDate.localeCompare(a.occurrenceDate) || eventOrder(a, b));
+    const pastOutsideMonth = pastAgenda.some((event) => !event.occurrenceDate.startsWith(data.month.month));
+    const presentCategories = (settings?.eventCategories ?? []).filter((category) =>
+      agendaEvents.some((event) => event.category === category.id),
+    );
+    const weekStart = startOfWeekDate(today, weekStartsOn);
+    const weekDays = Array.from({ length: 7 }, (_, index) => {
+      const date = addDays(weekStart, index);
+      return { date, events: [...(byDate.get(date) ?? [])].sort(eventOrder) };
+    });
+    const weekCategories = (settings?.eventCategories ?? []).filter((category) =>
+      weekDays.some((day) => day.events.some((event) => event.category === category.id)),
+    );
+    const dayEvents = [...(byDate.get(today) ?? [])].sort(eventOrder);
+    return { cells, eventCount: agendaEvents.length, agenda, todayAgenda, laterAgenda, pastAgenda, pastOutsideMonth, presentCategories, weekStart, weekDays, weekCategories, dayEvents };
+  }, [data, weekStartsOn, today, settings]);
 
-  if (!data || !grid) return <Loading />;
+  if (!data || !calendar) return <Loading />;
   const weekdayNames = Array.from({ length: 7 }, (_, index) =>
     weekdayShort(addDays('2024-01-07', index + weekStartsOn)),
   );
-  const chipLimit = context.slot === 'box' ? 1 : context.slot === 'full' || context.slot === 'wide' ? 2 : 2;
+  const chipLimit = context.slot === 'box' ? 1 : context.slot === 'full' ? 3 : 2;
+  const renderAgendaItem = (event: EventOccurrence) => {
+    const members = eventMembers(context, event);
+    const category = eventCategoryLabel(context, event);
+    const when = event.allDay ? 'All day' : timeLabel(event.startsAt, context.timezone, settings?.use24Hour);
+    const spoken = `${event.title}, ${when}, ${category}${event.location ? `, ${event.location}` : ''}${
+      members.length ? `, with ${members.map((member) => member.name).join(', ')}` : ''
+    }`;
+    return (
+      <div
+        className="kiosk-agenda__item"
+        key={event.occurrenceId}
+        style={{ ['--event-colour' as string]: eventColor(context, event, accent) }}
+        role="group"
+        aria-label={spoken}
+      >
+        <div className="kiosk-agenda__when">
+          <span className="kiosk-agenda__date">{relativeDay(event.occurrenceDate, context.today)}</span>
+          <span className="kiosk-agenda__time">{when}</span>
+        </div>
+        <div className="kiosk-agenda__main">
+          <span className="kiosk-agenda__title" title={event.title}>{event.title}</span>
+          <span className="kiosk-agenda__meta">
+            <span className="kiosk-agenda__category">
+              <span className="kiosk-agenda__swatch" aria-hidden="true" />
+              {category}
+            </span>
+            {event.location ? <span className="kiosk-agenda__where">{event.location}</span> : null}
+          </span>
+        </div>
+        {members.length ? (
+          <div className="kiosk-agenda__people" role="group" aria-label={`Assigned to ${members.map((member) => member.name).join(', ')}`}>
+            {members.slice(0, 3).map((member) => (
+              <span
+                className="kiosk-agenda__person"
+                key={member.id}
+                title={member.name}
+                style={{ ['--member-colour' as string]: accent(member.color) }}
+              >
+                {member.avatar}
+              </span>
+            ))}
+            {members.length > 3 ? <span className="kiosk-agenda__more-people">+{members.length - 3}</span> : null}
+          </div>
+        ) : null}
+      </div>
+    );
+  };
+  const renderEventLegends = (categories: { id: string; label: string; color: string }[]) => (
+    <>
+      {categories.length ? (
+        <div className="kiosk-agenda__legend" role="list" aria-label="Event categories">
+          {categories.map((category) => (
+            <span key={category.id} role="listitem">
+              <span
+                className="kiosk-calendar__dot"
+                style={{ background: accent(category.color) }}
+                aria-hidden="true"
+              />
+              {category.label}
+            </span>
+          ))}
+        </div>
+      ) : null}
+      {data.members.length ? (
+        <div className="kiosk-agenda__legend kiosk-agenda__members" role="list" aria-label="Family members">
+          {data.members.map((member) => (
+            <span key={member.id} role="listitem">
+              <span
+                className="kiosk-agenda__legend-avatar"
+                style={{ ['--member-colour' as string]: accent(member.color) }}
+                aria-hidden="true"
+              >
+                {member.avatar}
+              </span>
+              {member.name}
+            </span>
+          ))}
+        </div>
+      ) : null}
+    </>
+  );
+
+  if (view === 'week') {
+    const weekEnd = addDays(calendar.weekStart, 6);
+    const weekEventCount = calendar.weekDays.reduce((total, day) => total + day.events.length, 0);
+    return (
+      <Panel
+        title="Family calendar"
+        subtitle={`${dateLabel(calendar.weekStart, 'UTC', { month: 'short', day: 'numeric' })} – ${dateLabel(weekEnd, 'UTC', { month: 'short', day: 'numeric', year: 'numeric' })}`}
+        icon="calendar"
+        aside={`${weekEventCount} event${weekEventCount === 1 ? '' : 's'}`}
+        className="kiosk-panel--calendar-board kiosk-panel--calendar-week"
+      >
+        <div className="kiosk-calendar-week-board">
+          <div className="kiosk-calendar-week__legend">
+            {renderEventLegends(calendar.weekCategories)}
+          </div>
+          <div
+            className="kiosk-calendar-week"
+            role="grid"
+            aria-label={`Week of ${dateLabel(calendar.weekStart, 'UTC', { month: 'short', day: 'numeric' })}`}
+            data-calendar-view="week"
+          >
+            {calendar.weekDays.map((day) => {
+              const isToday = day.date === today;
+              const spoken = day.events
+                .map((event) => {
+                  const names = eventMembers(context, event).map((member) => member.name);
+                  return `${event.title}, ${eventCategoryLabel(context, event)}${names.length ? `, with ${names.join(', ')}` : ''}`;
+                })
+                .join('; ');
+              return (
+                <div
+                  key={day.date}
+                  className={`kiosk-calendar-week__day ${isToday ? 'kiosk-calendar-week__day--today' : ''}`}
+                  role="gridcell"
+                  aria-label={`${weekdayShort(day.date)} ${Number(day.date.slice(8))}${spoken ? `: ${spoken}` : ', no events'}`}
+                >
+                  <div className="kiosk-calendar-week__head">
+                    <span>{weekdayShort(day.date)}</span>
+                    <strong>{Number(day.date.slice(8))}</strong>
+                  </div>
+                  <div className="kiosk-calendar-week__events">
+                    {day.events.map((event) => {
+                      const members = eventMembers(context, event);
+                      const category = eventCategoryLabel(context, event);
+                      return (
+                        <div
+                          className="kiosk-calendar-event"
+                          key={event.occurrenceId}
+                          style={{ ['--event-colour' as string]: eventColor(context, event, accent) }}
+                          title={`${event.title}, ${category}`}
+                        >
+                          <span className="kiosk-calendar-event__time">
+                            {event.allDay ? 'All day' : timeLabel(event.startsAt, timezone, settings?.use24Hour)}
+                          </span>
+                          <span className="kiosk-calendar-event__title">{event.title}</span>
+                          <div className="kiosk-calendar-event__foot">
+                            <span className="kiosk-calendar-event__meta">
+                              {[category, event.location].filter(Boolean).join(' · ')}
+                            </span>
+                            {members.length ? (
+                              <span
+                                className="kiosk-calendar-event__people"
+                                role="group"
+                                aria-label={`Assigned to ${members.map((member) => member.name).join(', ')}`}
+                              >
+                                {members.slice(0, 2).map((member) => (
+                                  <span
+                                    className="kiosk-calendar-event__person"
+                                    key={member.id}
+                                    title={member.name}
+                                    style={{ ['--member-colour' as string]: accent(member.color) }}
+                                  >
+                                    {member.avatar}
+                                  </span>
+                                ))}
+                                {members.length > 2 ? (
+                                  <span className="kiosk-calendar-event__more-people">+{members.length - 2}</span>
+                                ) : null}
+                              </span>
+                            ) : null}
+                          </div>
+                        </div>
+                      );
+                    })}
+                    {day.events.length === 0 ? <span className="kiosk-calendar-week__empty" aria-hidden="true">—</span> : null}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </Panel>
+    );
+  }
+
+  if (view === 'day') {
+    const dayCategories = (settings?.eventCategories ?? []).filter((category) =>
+      calendar.dayEvents.some((event) => event.category === category.id),
+    );
+    return (
+      <Panel
+        title="Family calendar"
+        subtitle={longDate(today, timezone)}
+        icon="calendar"
+        aside={`${calendar.dayEvents.length} event${calendar.dayEvents.length === 1 ? '' : 's'}`}
+        className="kiosk-panel--calendar-board kiosk-panel--calendar-day"
+      >
+        <div className="kiosk-calendar-day" data-calendar-view="day">
+          <aside className="kiosk-agenda kiosk-calendar-day__agenda" aria-label="Today">
+            {renderEventLegends(dayCategories)}
+          </aside>
+          {calendar.dayEvents.length === 0 ? (
+            <Empty icon="calendar" title="Nothing scheduled" detail="No appointments today." />
+          ) : (
+            <div className="kiosk-calendar-day__list">
+              {calendar.dayEvents.map(renderAgendaItem)}
+            </div>
+          )}
+        </div>
+      </Panel>
+    );
+  }
 
   return (
     <Panel
       title="Family calendar"
       subtitle={monthLabel(data.month.month)}
       icon="calendar"
-      aside={`${data.month.events.length} events`}
+      aside={`${calendar.eventCount} event${calendar.eventCount === 1 ? '' : 's'}`}
       className="kiosk-panel--calendar-board"
     >
-      <div className="kiosk-calendar-layout">
+      <div className="kiosk-calendar-layout" data-calendar-view="month">
         <div className="kiosk-calendar" role="grid" aria-label={monthLabel(data.month.month)}>
           {weekdayNames.map((day) => (
             <div className="kiosk-calendar__weekday" key={day} role="columnheader">{day}</div>
           ))}
-          {grid.cells.map((cell) => (
-            <div
-              className={`kiosk-calendar__cell ${cell.inMonth ? '' : 'kiosk-calendar__cell--out'} ${
-                cell.date === context.today ? 'kiosk-calendar__cell--today' : ''
-              }`}
-              key={cell.date}
-              role="gridcell"
-              aria-label={`${cell.date}, ${cell.events.length} events`}
-            >
-              <span className="kiosk-calendar__day">{Number(cell.date.slice(8))}</span>
-              <div className="kiosk-calendar__chips">
-                {cell.events.slice(0, chipLimit).map((event) => (
-                  <span
-                    className="kiosk-calendar__chip"
-                    key={event.occurrenceId}
-                    style={{ borderLeftColor: eventColor(context, event) }}
-                  >
-                    {event.title}
-                  </span>
-                ))}
-                {cell.events.length > chipLimit ? (
-                  <span className="kiosk-calendar__more">+{cell.events.length - chipLimit}</span>
-                ) : null}
+          {calendar.cells.map((cell) => {
+            const spoken = cell.events
+              .map((event) => `${event.title}, ${eventCategoryLabel(context, event)}`)
+              .join('; ');
+            return (
+              <div
+                className={`kiosk-calendar__cell ${cell.inMonth ? '' : 'kiosk-calendar__cell--out'} ${
+                  cell.date === context.today ? 'kiosk-calendar__cell--today' : ''
+                }`}
+                key={cell.date}
+                role="gridcell"
+                aria-label={`${cell.date}${spoken ? `: ${spoken}` : ', no events'}`}
+              >
+                <span className="kiosk-calendar__day">{Number(cell.date.slice(8))}</span>
+                <div className="kiosk-calendar__chips">
+                  {cell.events.slice(0, chipLimit).map((event) => {
+                    const label = `${event.title}, ${eventCategoryLabel(context, event)}`;
+                    return (
+                      <span
+                        className="kiosk-calendar__chip"
+                        key={event.occurrenceId}
+                        style={{ ['--event-colour' as string]: eventColor(context, event, accent) }}
+                        title={label}
+                      >
+                        {event.title}
+                      </span>
+                    );
+                  })}
+                  {cell.events.length > chipLimit ? (
+                    <span className="kiosk-calendar__more">+{cell.events.length - chipLimit} more</span>
+                  ) : null}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
-        <aside className="kiosk-agenda" aria-label="Coming up">
-          {data.members.length ? (
-            <div className="kiosk-agenda__legend" aria-label="Family colours">
-              {data.members.map((member) => (
-                <span key={member.id}>
-                  <span className="kiosk-calendar__dot" style={{ background: member.color }} />
-                  {member.name}
-                </span>
-              ))}
-            </div>
+        <aside className="kiosk-agenda" aria-label="Today, coming up and earlier this month">
+          {renderEventLegends(calendar.presentCategories)}
+          {calendar.todayAgenda.length ? (
+            <>
+              <h3>Today</h3>
+              {calendar.todayAgenda.map(renderAgendaItem)}
+            </>
           ) : null}
-          <h3>Coming up</h3>
-          {grid.agenda.length === 0 ? <p className="kiosk-agenda__empty">Nothing on the calendar.</p> : null}
-          {grid.agenda.map((event) => (
-            <div
-              className="kiosk-agenda__item"
-              key={event.occurrenceId}
-              style={{ borderLeftColor: eventColor(context, event) }}
-            >
-              <span className="kiosk-agenda__date">{relativeDay(event.occurrenceDate, context.today)}</span>
-              <span className="kiosk-agenda__title">{event.title}</span>
-              <span className="kiosk-agenda__time">
-                {event.allDay ? 'All day' : timeLabel(event.startsAt, context.timezone, settings?.use24Hour)}
-              </span>
-            </div>
-          ))}
+          {calendar.laterAgenda.length ? (
+            <>
+              <h3>{calendar.todayAgenda.length ? 'Coming up' : 'Upcoming'}</h3>
+              {calendar.laterAgenda.map(renderAgendaItem)}
+            </>
+          ) : null}
+          {calendar.todayAgenda.length === 0 && calendar.laterAgenda.length === 0 && calendar.pastAgenda.length === 0 ? (
+            <p className="kiosk-agenda__empty">Nothing on the calendar.</p>
+          ) : null}
+          {calendar.pastAgenda.length ? (
+            <>
+              <h3>{calendar.pastOutsideMonth ? 'Earlier' : 'Earlier this month'}</h3>
+              {calendar.pastAgenda.map(renderAgendaItem)}
+            </>
+          ) : null}
         </aside>
       </div>
     </Panel>
@@ -560,6 +839,11 @@ function InventoryPanel(context: KioskPanelContext) {
 
 /* ---------------------------------- meals -------------------------------- */
 
+/** One recipe line as the cook reads it: amount first, then the ingredient. */
+function ingredientLine(item: { name: string; quantity?: string; unit?: string }): string {
+  return [item.quantity, item.unit, item.name].filter(Boolean).join(' ');
+}
+
 function MealDays(context: KioskPanelContext) {
   const { data } = context;
   if (!data?.meals) return [];
@@ -577,87 +861,194 @@ function MealDays(context: KioskPanelContext) {
   });
 }
 
+function canReviewMealIngredients(
+  context: KioskPanelContext,
+  entry: KioskMealEntry,
+  recipe: MealRecipe | null,
+): boolean {
+  if (!context.interactive || context.meId == null || !context.canEditGroceries) return false;
+  // Recipe details and reviewed ingredient sources need the recipe permission.
+  if (entry.hasRecipe && !moduleAccessAllowed('recipe', context.permissions)) return false;
+  return (recipe?.ingredients.length ?? 0) > 0 || entry.ingredients.length > 0;
+}
+
+function useIngredientReview(context: KioskPanelContext) {
+  const [source, setSource] = useState<IngredientSource | null>(null);
+  const close = useCallback(() => setSource(null), []);
+  const dialog = source ? (
+    <IngredientReview
+      source={source}
+      onClose={close}
+      onSaved={() => { void context.onIngredientSaved?.(); }}
+    />
+  ) : null;
+  return { open: setSource, close, dialog };
+}
+
+function RecipeDetails({ recipe }: { recipe: MealRecipe }) {
+  return (
+    <div className="kiosk-recipe__sections kiosk-recipe__sections--kitchen">
+      {recipe.ingredients.length ? (
+        <section className="kiosk-recipe__section">
+          <h3>Ingredients</h3>
+          <ul className="kiosk-recipe__ingredients">
+            {recipe.ingredients.map((item, index) => (
+              <li key={`${item.name}-${index}`}>{ingredientLine(item)}</li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {recipe.instructions.length ? (
+        <section className="kiosk-recipe__section">
+          <h3>Method</h3>
+          <ol className="kiosk-recipe__ingredients kiosk-recipe__steps">
+            {recipe.instructions.map((step, index) => (
+              <li key={index}>{step}</li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
+      {recipe.notes ? <p className="kiosk-recipe__note">{recipe.notes}</p> : null}
+    </div>
+  );
+}
+
 function MealsPanel(context: KioskPanelContext) {
+  const review = useIngredientReview(context);
   const { data } = context;
   if (!data) return <Loading />;
   const days = MealDays(context);
   const todayMeals = days.find((day) => day.date === context.today);
   const dinner = todayMeals?.dinner ?? null;
+  const recipe = dinner?.recipe ?? null;
+  const canReview = Boolean(dinner && canReviewMealIngredients(context, dinner, recipe));
+  const hasRecipeSection = Boolean(dinner && (recipe || dinner.hasRecipe || dinner.ingredients.length));
   return (
-    <Panel
-      title="Kitchen"
-      subtitle="This week at a glance"
-      icon="utensils"
-      aside={dinner ? `${dinner.title}` : 'No dinner planned'}
-      className="kiosk-panel--kitchen"
-    >
-      {data.meals && data.meals.entries.length === 0 ? (
-        <Empty icon="utensils" title="No meals planned" detail="Plan the week in FCC's Kitchen." />
-      ) : (
-        <div className="kiosk-kitchen">
-          <article className="kiosk-tonight">
-            <span className="kiosk-tonight__label">Tonight</span>
-            <strong>{dinner?.title ?? 'No dinner planned'}</strong>
-            <div className="kiosk-tonight__meta">
-              {dinner?.servings ? <span><Icon name="users" size={14} /> Serves {dinner.servings}</span> : null}
-              {todayMeals?.cook ? <span><Icon name="user" size={14} /> {todayMeals.cook} cooks</span> : null}
-              {dinner?.notes ? <span className="kiosk-tonight__notes">{dinner.notes}</span> : null}
-            </div>
-          </article>
-          <div className="kiosk-week">
-            {days.map((day) => (
-              <div className={`kiosk-week__day ${day.date === context.today ? 'kiosk-week__day--today' : ''}`} key={day.date}>
-                <span className="kiosk-week__name">{weekdayShort(day.date)}</span>
-                <small>{dateLabel(day.date, 'UTC')}</small>
-                <strong>{day.dinner?.title ?? '—'}</strong>
-                {day.cook ? <span className="kiosk-week__cook">{day.cook}</span> : null}
+    <>
+      <Panel
+        title="Kitchen"
+        subtitle="This week at a glance"
+        icon="utensils"
+        aside={dinner ? `${dinner.title}` : 'No dinner planned'}
+        className="kiosk-panel--kitchen"
+      >
+        {data.meals && data.meals.entries.length === 0 ? (
+          <Empty icon="utensils" title="No meals planned" detail="Plan the week in FCC's Kitchen." />
+        ) : (
+          <div className={`kiosk-kitchen ${hasRecipeSection ? 'kiosk-kitchen--with-recipe' : ''}`}>
+            <article className="kiosk-tonight">
+              <span className="kiosk-tonight__label">Tonight</span>
+              <strong>{dinner?.title ?? 'No dinner planned'}</strong>
+              <div className="kiosk-tonight__meta">
+                {dinner?.servings ? <span><Icon name="users" size={14} /> Serves {dinner.servings}</span> : null}
+                {todayMeals?.cook ? <span><Icon name="user" size={14} /> {todayMeals.cook} cooks</span> : null}
+                {dinner?.notes ? <span className="kiosk-tonight__notes">{dinner.notes}</span> : null}
               </div>
-            ))}
+              {canReview && dinner ? (
+                <div className="kiosk-recipe__actions">
+                  <button
+                    type="button"
+                    className="kiosk-recipe__action"
+                    onClick={() => review.open({ mealId: dinner.id, version: dinner.version })}
+                    data-focusable
+                  >
+                    <Icon name="cart" size={15} /> Review ingredients &amp; add to groceries
+                  </button>
+                </div>
+              ) : null}
+            </article>
+            {hasRecipeSection ? (
+              <section className="kiosk-kitchen__recipe" aria-label="Tonight's recipe">
+                <div className="kiosk-recipe__title">
+                  <h3>Tonight&apos;s recipe</h3>
+                  {recipe ? <strong>{recipe.title}</strong> : null}
+                </div>
+                {recipe ? <RecipeDetails recipe={recipe} /> : null}
+                {!recipe && dinner?.ingredients.length ? (
+                  <ul className="kiosk-recipe__ingredients">
+                    {dinner.ingredients.map((ingredient, index) => (
+                      <li key={`${ingredient}-${index}`}>{ingredient}</li>
+                    ))}
+                  </ul>
+                ) : null}
+                {dinner?.hasRecipe && !recipe ? (
+                  <p className="kiosk-recipe__notice">Recipe details are not available for this profile.</p>
+                ) : null}
+              </section>
+            ) : null}
+            <div className="kiosk-week">
+              {days.map((day) => (
+                <div className={`kiosk-week__day ${day.date === context.today ? 'kiosk-week__day--today' : ''}`} key={day.date}>
+                  <span className="kiosk-week__name">{weekdayShort(day.date)}</span>
+                  <small>{dateLabel(day.date, 'UTC')}</small>
+                  <strong>{day.dinner?.title ?? '—'}</strong>
+                  {day.cook ? <span className="kiosk-week__cook">{day.cook}</span> : null}
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
-      )}
-    </Panel>
+        )}
+      </Panel>
+      {review.dialog}
+    </>
   );
 }
 
 function RecipePanel(context: KioskPanelContext) {
+  const review = useIngredientReview(context);
   const { data } = context;
   if (!data) return <Loading />;
   const days = MealDays(context);
   const next = days.find((day) => day.dinner && day.date >= context.today) ?? days.find((day) => day.dinner);
   const entry = next?.dinner ?? null;
+  const recipe = entry?.recipe ?? null;
+  const canReview = Boolean(entry && canReviewMealIngredients(context, entry, recipe));
   return (
-    <Panel title="Tonight’s dinner" subtitle={next ? relativeDay(next.date, context.today) : undefined} icon="utensils">
-      {!entry ? (
-        <Empty icon="utensils" title="Nothing planned" detail="Add a dinner to the meal plan in FCC's Kitchen." />
-      ) : (
-        <div className="kiosk-recipe">
-          <strong>{entry.title}</strong>
-          <div className="kiosk-recipe__meta">
-            {entry.servings ? <span><Icon name="users" size={15} /> {entry.servings} servings</span> : null}
-            {next?.cook ? <span><Icon name="user" size={15} /> {next.cook}</span> : null}
-            {entry.hasRecipe ? <span><Icon name="utensils" size={15} /> Saved recipe</span> : null}
+    <>
+      <Panel title="Tonight’s dinner" subtitle={next ? relativeDay(next.date, context.today) : undefined} icon="utensils">
+        {!entry ? (
+          <Empty icon="utensils" title="Nothing planned" detail="Add a dinner to the meal plan in FCC's Kitchen." />
+        ) : (
+          <div className="kiosk-recipe kiosk-recipe--panel">
+            <strong>{entry.title}</strong>
+            <div className="kiosk-recipe__meta">
+              {entry.servings ? <span><Icon name="users" size={15} /> {entry.servings} servings</span> : null}
+              {next?.cook ? <span><Icon name="user" size={15} /> {next.cook}</span> : null}
+              {entry.hasRecipe ? <span><Icon name="utensils" size={15} /> Saved recipe</span> : null}
+            </div>
+            {entry.notes ? <p>{entry.notes}</p> : null}
+            {canReview && entry ? (
+              <div className="kiosk-recipe__actions">
+                <button
+                  type="button"
+                  className="kiosk-recipe__action"
+                  onClick={() => review.open({ mealId: entry.id, version: entry.version })}
+                  data-focusable
+                >
+                  <Icon name="cart" size={15} /> Review ingredients &amp; add to groceries
+                </button>
+              </div>
+            ) : null}
+            {recipe ? <RecipeDetails recipe={recipe} /> : null}
+            {!recipe && entry.ingredients.length ? (
+              <ul className="kiosk-recipe__ingredients">
+                {entry.ingredients.map((ingredient, index) => (
+                  <li key={`${ingredient}-${index}`}>{ingredient}</li>
+                ))}
+              </ul>
+            ) : null}
+            {entry.hasRecipe && !recipe ? (
+              <p className="kiosk-recipe__notice">Recipe details are not available for this profile.</p>
+            ) : null}
           </div>
-          {entry.notes ? <p>{entry.notes}</p> : null}
-          {entry.ingredients.length ? (
-            <ul className="kiosk-recipe__ingredients">
-              {entry.ingredients.map((ingredient, index) => (
-                <li key={`${ingredient}-${index}`}>{ingredient}</li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
-      )}
-    </Panel>
+        )}
+      </Panel>
+      {review.dialog}
+    </>
   );
 }
 
 /* -------------------------------- cookbook ------------------------------- */
-
-/** One recipe line as the cook reads it: amount first, then the ingredient. */
-function ingredientLine(item: Recipe['ingredients'][number]): string {
-  return [item.quantity, item.unit, item.name].filter(Boolean).join(' ');
-}
 
 function cookTime(recipe: Recipe): string | null {
   const total = (recipe.prepMinutes ?? 0) + (recipe.cookMinutes ?? 0);
@@ -674,30 +1065,45 @@ function cookTime(recipe: Recipe): string | null {
  * `data-kiosk-pause`, so the wall waits instead of rotating away in the middle
  * of a sentence.
  */
-function CookbookPanel(_props: KioskPanelContext) {
+function CookbookPanel(context: KioskPanelContext) {
   const [openId, setOpenId] = useState<string | null>(null);
+  const review = useIngredientReview(context);
+  const closeReview = review.close;
+  const canViewRecipes = moduleAccessAllowed('cookbook', context.permissions);
   // Back closes the open recipe first. Only the next Back leaves the kiosk.
   useEffect(() => {
     if (!openId) return;
     const close = (event: Event) => {
       event.preventDefault();
+      closeReview();
       setOpenId(null);
     };
     window.addEventListener('fcc:kiosk-back', close);
     return () => window.removeEventListener('fcc:kiosk-back', close);
-  }, [openId]);
+  }, [openId, closeReview]);
   const list = useResource<RecipeCollection>(
-    openId ? null : '/api/recipes?sort=title&limit=48',
-    [],
+    canViewRecipes && !openId ? '/api/recipes?sort=title&limit=48' : null,
+    [openId, canViewRecipes],
     { scopes: ['recipes'], pollMs: 120_000, cache: false },
   );
-  const open = useResource<{ recipe: Recipe }>(openId ? `/api/recipes/${openId}` : null, [openId], {
+  const open = useResource<{ recipe: Recipe }>(canViewRecipes && openId ? `/api/recipes/${openId}` : null, [openId, canViewRecipes], {
     scopes: ['recipes'],
     cache: false,
   });
 
+  if (!canViewRecipes) {
+    return (
+      <Panel title="Cookbook" icon="book">
+        <Empty icon="book" title="Cookbook unavailable" detail="This profile is not allowed to show the family recipes." />
+      </Panel>
+    );
+  }
+
   if (openId) {
     const recipe = open.data?.recipe ?? null;
+    const canReview = Boolean(
+      recipe && recipe.ingredients.length > 0 && context.interactive && context.meId != null && context.canEditGroceries,
+    );
     return (
       <Panel
         title={recipe?.title ?? 'Recipe'}
@@ -707,7 +1113,7 @@ function CookbookPanel(_props: KioskPanelContext) {
         className="kiosk-panel--cookbook"
       >
         <div className="kiosk-cookbook kiosk-cookbook--open" data-kiosk-pause>
-          <button type="button" className="kiosk-cookbook__back" onClick={() => setOpenId(null)} data-focusable>
+          <button type="button" className="kiosk-cookbook__back" onClick={() => { review.close(); setOpenId(null); }} data-focusable>
             <Icon name="arrowLeft" size={18} /> All recipes
           </button>
           {open.loading && !recipe ? <Loading /> : null}
@@ -722,6 +1128,18 @@ function CookbookPanel(_props: KioskPanelContext) {
                   {cookTime(recipe) ? <span><Icon name="clock" size={19} /> {cookTime(recipe)}</span> : null}
                   {recipe.category ? <span><Icon name="tag" size={19} /> {recipe.category}</span> : null}
                 </div>
+                {canReview ? (
+                  <div className="kiosk-recipe__actions">
+                    <button
+                      type="button"
+                      className="kiosk-recipe__action"
+                      onClick={() => review.open({ recipeId: recipe.id, version: recipe.version })}
+                      data-focusable
+                    >
+                      <Icon name="cart" size={18} /> Review ingredients &amp; add to groceries
+                    </button>
+                  </div>
+                ) : null}
                 <div className="kiosk-recipe__sections">
                   {recipe.ingredients.length ? (
                     <section className="kiosk-recipe__section">
@@ -753,6 +1171,7 @@ function CookbookPanel(_props: KioskPanelContext) {
               ) : null}
             </div>
           ) : null}
+          {review.dialog}
         </div>
       </Panel>
     );
@@ -1067,17 +1486,17 @@ function WeatherPanel(context: KioskPanelContext) {
         </div>
         <div className="kiosk-ambient__now">
           <WeatherIcon
-            condition={weather?.condition ?? 'clear'}
+            condition={weather?.available ? weather.condition : 'cloudy'}
             phase={phase}
             size={96}
-            title={weather ? WEATHER_LABELS[weather.condition] : 'Weather'}
+            title={weather?.available ? WEATHER_LABELS[weather.condition] : 'Weather unavailable'}
           />
           <div>
             <strong className="kiosk-ambient__temp">
               {weather?.temperature == null ? '—' : round(weather.temperature)}
               <small>{unit}</small>
             </strong>
-            <span>{weather ? WEATHER_LABELS[weather.condition] : 'Weather unavailable'}</span>
+            <span>{weather?.available ? WEATHER_LABELS[weather.condition] : 'Weather unavailable'}</span>
             {weather?.stale && weather.available ? <em>Last updated {weather.updatedAt ? timeLabel(weather.updatedAt, timezone) : 'earlier'}</em> : null}
             {weather?.fallback && weather.available ? <em>Backup provider</em> : null}
             {!weather?.available ? <em>No current conditions</em> : null}
@@ -1100,10 +1519,11 @@ function WeatherPanel(context: KioskPanelContext) {
         <div className="kiosk-ambient__meta">
           {wind ? <span>{wind}</span> : null}
           {weather?.precipitation != null ? <span>{weather.precipitation} mm</span> : null}
-          {weather ? <span>
+          {weather?.available ? <span>
             <a href={weather.attributionUrl} target="_blank" rel="noreferrer" tabIndex={-1} data-focus-skip>{weather.providerLabel}</a>
             {' · '}
             <a href={weather.attributionLicenseUrl} target="_blank" rel="noreferrer" tabIndex={-1} data-focus-skip>{weather.attributionLicense}</a>
+            {' · '}{WEATHER_MODIFICATION_NOTICE}
           </span> : <span>Weather unavailable</span>}
         </div>
       </div>
@@ -1379,7 +1799,13 @@ export function renderKioskModule(moduleId: KioskModuleId, context: KioskPanelCo
 }
 
 /** Should a page be skipped while its modules have nothing to show? */
-export function pageIsEmpty(page: KioskPage, data: KioskDisplayData | null, personal?: TvPersonalData | null): boolean {
+export function pageIsEmpty(
+  page: KioskPage,
+  data: KioskDisplayData | null,
+  personal?: TvPersonalData | null,
+  today?: string,
+  weekStartsOn: 0 | 1 = 0,
+): boolean {
   if (!data) return false;
   const modules = page.modules.filter((id): id is KioskModuleId => Boolean(id));
   if (!modules.length) return true;
@@ -1396,8 +1822,19 @@ export function pageIsEmpty(page: KioskPage, data: KioskDisplayData | null, pers
           && !(data.rewards.length > 0);
       case 'goals':
         return data.rewards.length === 0;
-      case 'calendar':
+      case 'calendar': {
+        const view = calendarViewForPage(page);
+        const events = data.calendar?.events ?? data.month.events;
+        if (view === 'day' && today) {
+          return !events.some((event) => event.occurrenceDate === today);
+        }
+        if (view === 'week' && today) {
+          const start = startOfWeekDate(today, weekStartsOn);
+          const end = addDays(start, 6);
+          return !events.some((event) => event.occurrenceDate >= start && event.occurrenceDate <= end);
+        }
         return data.month.events.length === 0;
+      }
       case 'appointments':
         return data.dashboard.appointments.length === 0 && data.dashboard.upcoming.length === 0;
       case 'groceries':

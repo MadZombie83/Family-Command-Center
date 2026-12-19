@@ -5,9 +5,9 @@
     "moduleResolution": "Bundler",
     "jsx": "react-jsx",
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
-    "types": ["node"],
+    "types": ["node", "vite/client"],
     "noEmit": true,
     "allowImportingTsExtensions": false
   },
-  "include": ["tests/kiosk-studio-manager.test.ts", "tests/kiosk-scroll-body.test.ts", "tests/reading-ui.test.ts",     "tests/display-animation-budget.test.ts", "tests/tv-pin-signin.test.ts"]
+  "include": ["tests/kiosk-studio-manager.test.ts", "tests/kiosk-scroll-body.test.ts", "tests/reading-ui.test.ts", "tests/alerts-ui.test.ts", "tests/display-animation-budget.test.ts", "tests/tv-pin-signin.test.ts", "tests/setup-wizard.test.ts", "tests/modules-ui.test.ts", "tests/modules-nav.test.ts", "tests/appearance-ui.test.ts", "tests/family-frame-ui.test.ts", "tests/frame-photo-upload.test.ts", "tests/delete-actions-ui.test.ts", "tests/kiosk-device-lock-ui.test.ts"]
 }

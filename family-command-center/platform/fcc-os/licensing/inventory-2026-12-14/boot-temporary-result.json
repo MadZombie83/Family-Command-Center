@@ -1,0 +1,53 @@
+{
+  "ok": true,
+  "firmware": "uefi",
+  "mode": "temporary",
+  "iso": {
+    "path": "/path/to/family-command-center/.temp/fcc-os/build-0.9.8-notices-2026-12-14-final/FCC-OS-Live-amd64.iso",
+    "bytes": 2578972672,
+    "sha256": "22ef558c5e44f554f58b46f3ff2ad3ce243310ae318bbf019cacfd84b5854101"
+  },
+  "harness": {
+    "path": "/path/to/family-command-center/platform/fcc-os/tests/boot-harness.mjs",
+    "sha256": "7adc97428e142a1ee6d4bcae31233d94421bf012becb82269fad0ce8b5a9fc27",
+    "commit": "dbdbafe67c800f74216dce4d4fbe35692fd6cbf7",
+    "dirty": false
+  },
+  "health": {
+    "ok": true,
+    "version": "0.9.8",
+    "time": "2026-12-14T05:49:00.300Z"
+  },
+  "splash": {
+    "sampledFrames": 82,
+    "artworkFrames": 31,
+    "menuReferenceMatchedArtwork": true,
+    "menuLikeFrames": 0,
+    "firstArtworkMs": 24334,
+    "lastArtworkMs": 60783,
+    "maxGapMs": 1226,
+    "evidence": "splash.ppm",
+    "best": {
+      "meanDifference": 1,
+      "menuDifference": 69.6,
+      "menuMeanDifference": 6.1,
+      "atMs": 24334,
+      "width": 1280,
+      "height": 800,
+      "rect": {
+        "left": 0,
+        "top": 40,
+        "width": 1280,
+        "height": 720
+      }
+    }
+  },
+  "kiosk": {
+    "evidence": "kiosk.ppm",
+    "atMs": 11,
+    "mean": 31.5,
+    "spread": 10,
+    "samples": 20079
+  },
+  "modeEvidence": "health passed with no persistence media attached"
+}

@@ -68,11 +68,13 @@ weather parameters leave the server. No names, profiles, household events,
 sessions or credentials are sent. See
 [provider terms and cache rules](WEATHER_PROVIDERS.md).
 
-Selecting **Countryside weather & time** in Appearance opts into the supplied
-landscape pack. Enabling weather alone does not replace an existing photo.
-Clear, cloudy/foggy, rain/thunderstorm and snow/sleet conditions select one of
-four local images for dawn, day, dusk or night. Unknown weather falls back to
-clear. The local solar calculation uses coordinates and household timezone,
+The **Weather & time scene packs** panel in Appearance offers the protected
+original **Countryside — Weather & Time** pack and any household landscape
+packs. Enabling weather alone does not replace an existing photo. Each pack has
+sixteen still landscape photos: clear, cloudy, rain and snow at dawn, day, dusk
+and night. Clear, cloudy/foggy, rain/thunderstorm and snow/sleet conditions
+select one of four images for dawn, day, dusk or night. Unknown weather falls
+back to clear. The local solar calculation uses coordinates and household timezone,
 including DST and polar day/night. Dawn and dusk span 45 minutes either side of
 the computed sunrise/sunset. Without coordinates, a local clock fallback is used.
 
@@ -82,8 +84,26 @@ the Nordic region and 3 hours elsewhere; the later provider `Expires` time wins.
 Refreshes are delayed by a random pause. A failed refresh retains the last
 available condition for up to 24 hours, then uses the clear fallback. Solar phase
 is recalculated independently. A new image loads before replacing the current
-one; a failed preload leaves the current image. All sixteen images are packaged
-locally and precached by the service worker.
+one; a failed preload leaves the current image. The original sixteen images are
+packaged locally and precached by the service worker. Uploaded pack photos are
+served from the household database and are not cached in the service worker.
+
+A manager on a phone or computer can download the original or any installed
+pack as a ready-to-edit ZIP template, create an editable copy, upload a ZIP,
+edit pack details and replace any single scene photo. JPEG, PNG and still WebP
+files are accepted at 640×360 through 3840×2160, at most 2 MiB each; all sixteen
+must have the same dimensions. A ZIP is limited to 34 MiB, and an import
+validates all sixteen images before saving anything. The household can store up
+to ten uploaded packs and 128 MiB of scene photos in its SQLite database;
+database snapshots include them. Imported photos have metadata removed. Each
+uploaded or copied pack can use `condition` to show all sixteen photos, or
+`cloudy-under-animation` to use its cloudy photos under animated rain or snow;
+the original uses the latter. A copy keeps the source pack's mode. The original
+pack cannot be changed or removed. Uploading never activates a pack: choose it
+and use the Appearance apply button. Replacing a photo in a pack that is already
+in use refreshes screens using it. A replacement marks the pack as edited and
+adds a separate edited-pack notice to downloads; review its attribution and
+permission text before sharing the pack.
 
 The shared viewport background renderer is reused. Cover, Contain, Stretch,
 position, tint, blur and panel opacity keep their existing meanings. Switching
@@ -182,7 +202,8 @@ slightly, so the UI identifies the artwork as a preview pack rather than a
 pixel-registered final seasonal set. Images were integrated without mirroring,
 recoloring, changing the user's controls or adding third-party image requests.
 A thumbnail selector previews every condition/time without changing the saved
-background. Full seasonal landscape variants remain a future extension.
+background. Official FCC seasonal landscape variants remain a future extension;
+households can supply their own 16-scene pack from Appearance.
 
 ## Optional celebrations
 

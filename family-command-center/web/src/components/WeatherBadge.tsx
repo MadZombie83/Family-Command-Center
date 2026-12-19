@@ -1,5 +1,5 @@
 import type { WeatherData } from '../../../shared/display-visuals.js';
-import { WEATHER_LABELS, conditionFor } from '../../../shared/display-visuals.js';
+import { WEATHER_LABELS, WEATHER_MODIFICATION_NOTICE, conditionFor } from '../../../shared/display-visuals.js';
 import { useApp, useResource } from '../lib/store.js';
 import { WeatherIcon } from './WeatherIcon.js';
 import '../styles/weather.css';
@@ -24,14 +24,16 @@ export function WeatherBadge() {
     : data.units === 'celsius'
       ? `${Math.round(data.windSpeed)} km/h`
       : `${Math.round(data.windSpeed * 0.621371)} mph`;
+  const condition = data?.available ? data.condition : 'cloudy';
+  const label = data?.available ? WEATHER_LABELS[data.condition] : 'Weather unavailable';
   return (
-    <section className="weather-badge" data-condition={data?.condition ?? 'cloudy'} aria-label="Household weather">
+    <section className="weather-badge" data-condition={condition} aria-label="Household weather">
       <WeatherIcon
-        condition={data?.condition ?? 'cloudy'}
+        condition={condition}
         phase={phase}
         size={46}
         className="weather-badge__glyph"
-        title={data ? WEATHER_LABELS[data.condition] : 'Weather'}
+        title={label}
       />
       <div className="weather-badge__now">
         <div className="weather-badge__reading">
@@ -43,9 +45,7 @@ export function WeatherBadge() {
           ) : (
             <span className="weather-badge__temp weather-badge__temp--none">—</span>
           )}
-          <span className="weather-badge__label">
-            {data ? WEATHER_LABELS[data.condition] : 'Weather unavailable'}
-          </span>
+          <span className="weather-badge__label">{label}</span>
         </div>
         <div className="weather-badge__meta">
           {data?.forecast[0] ? (
@@ -58,7 +58,7 @@ export function WeatherBadge() {
           {data?.fallback && data.available ? <span className="weather-badge__stale">backup provider</span> : null}
         </div>
       </div>
-      {data?.forecast.length ? (
+      {data?.available && data.forecast.length ? (
         <ul className="weather-badge__forecast" aria-label="Three-day forecast">
           {data.forecast.map((day) => {
             const condition = conditionFor(day.code);
@@ -76,10 +76,11 @@ export function WeatherBadge() {
           })}
         </ul>
       ) : null}
-      {data ? <small className="weather-badge__credit">
+      {data?.available ? <small className="weather-badge__credit">
         <a href={data.attributionUrl} target="_blank" rel="noreferrer" tabIndex={-1} data-focus-skip>{data.providerLabel}</a>
         {' · '}
         <a href={data.attributionLicenseUrl} target="_blank" rel="noreferrer" tabIndex={-1} data-focus-skip>{data.attributionLicense}</a>
+        {' · '}{WEATHER_MODIFICATION_NOTICE}
       </small> : null}
     </section>
   );

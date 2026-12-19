@@ -37,7 +37,7 @@ const TOPICS: HelpTopic[] = [
         steps: [
           'Open the address of your household server in a browser. On a phone or tablet you can install it to the home screen after it loads.',
           'Choose your profile, then enter your PIN or choose Password and enter your password.',
-          'If this is a new installation, the first screen creates the household and the administrator profile.',
+          'If this is a new installation, the guided first screen asks one question at a time, creates the household and administrator profile, and lets you choose which modules to keep active.',
           'Forgot your secret? A household administrator can reset it from Settings → Profiles on another signed-in device.',
         ],
       },
@@ -65,7 +65,7 @@ const TOPICS: HelpTopic[] = [
           'Bills — recurring bills, payments and budgets.',
           'Trips — itineraries, reservations and packing lists.',
           'Alerts — official National Weather Service alerts for watched places.',
-          'Settings — people, permissions, appearance, devices, connections and backups.',
+          'Settings — people, permissions, modules, appearance, devices, connections and backups.',
         ],
       },
     ],
@@ -450,8 +450,9 @@ const TOPICS: HelpTopic[] = [
           'Approved completed chores earn points. When a chore needs approval, its points stay unavailable until a parent approves it.',
           'Choose Request reward when enough points are available. The request reserves those points while a parent reviews it.',
           'A parent approves or declines the request. Approval spends the reserved points. Declining or cancelling a pending request releases them.',
+          'Choose Edit, then Delete reward to remove a reward. Member goals for it are cleared, and existing requests keep their saved titles and points.',
         ],
-        note: 'The balance shows earned, reserved, redeemed and available points. Reward edits keep existing requests at their original description and point cost. Household settings can turn points and rewards off.',
+        note: 'The balance shows earned, reserved, redeemed and available points. Reward edits and deletions keep existing requests at their original description and point cost. Household settings can turn points and rewards off.',
       },
       {
         heading: 'Rotations and history',
@@ -476,6 +477,7 @@ const TOPICS: HelpTopic[] = [
           'Check items off as you shop. The remaining count updates on the Dashboard.',
           'Use shopping mode for a larger, focused view while walking around the store.',
           'Choose New list to make a custom list, such as one for a single store. Choose the trash button beside a custom list to delete it and its items; the household list stays.',
+          'Choose the trash button beside an item to delete it, or Clear completed to remove all checked-off items.',
           'Keep low-stock inventory items and move them onto the list when you run out.',
         ],
       },
@@ -509,9 +511,10 @@ const TOPICS: HelpTopic[] = [
         steps: [
           'Every recipe has a category. Choose Breakfast, Lunch, Dinner, Dessert, Snack, Side dish, Drink or Miscellaneous.',
           'Choose Create a new category… in the Category list, type a name of up to 40 characters and save. The name stays on the list for other recipes.',
+          'Choose Manage categories to delete a custom category. Recipes in it move to Miscellaneous; starter categories stay on the list.',
           'A recipe saved with no category goes to Miscellaneous, and the Cookbook filter lists every category. The same name in different capital letters counts as one category.',
         ],
-        note: 'A profile that can edit recipes can add a category. A profile with view access reads the list, and a TV session stays read-only.',
+        note: 'A profile that can edit recipes can add or delete a category. A profile with view access reads the list, and a TV session stays read-only.',
       },
       {
         heading: 'Import from a website',
@@ -546,6 +549,7 @@ const TOPICS: HelpTopic[] = [
         steps: [
           'Create a bill with its name, amount, due day and recurrence.',
           'Mark it paid when the payment is made, or record it as autopay if it is taken automatically.',
+          'Choose Undo beside a paid bill to remove that recorded payment, or the trash button to delete the bill and its recorded payments.',
           'Use the month summary and category budgets to see what is left.',
         ],
       },
@@ -573,6 +577,7 @@ const TOPICS: HelpTopic[] = [
           'Add itinerary items and reservations so the schedule and confirmation details stay together.',
           'Build a packing list and mark each item owned, packed or still to buy.',
           'Promote to-buy packing items into the shopping list, or turn a packing task into a chore.',
+          'Choose Delete trip to remove the trip and its linked calendar event. Trash buttons remove individual itinerary items, packing items, tasks and meals.',
         ],
       },
       {
@@ -632,7 +637,7 @@ const TOPICS: HelpTopic[] = [
     title: 'Television and remote',
     summary: 'Use TV mode or a protected kiosk wall display, pair a television without typing a PIN, and leave either view again.',
     icon: 'server',
-    keywords: ['tv', 'television', 'samsung', 'tizen', 'remote', 'pair', 'pairing', 'finances', 'tv mode', 'exit', 'view only', 'read only', 'editing lock', 'kiosk', 'wall display', 'burn in', 'calendar display', 'display protection', 'pixel shift', 'dim', 'screen off', 'oled'],
+    keywords: ['tv', 'television', 'samsung', 'tizen', 'remote', 'pair', 'pairing', 'delete tv', 'remove tv', 'finances', 'tv mode', 'exit', 'view only', 'read only', 'editing lock', 'kiosk', 'wall display', 'burn in', 'calendar display', 'display protection', 'pixel shift', 'dim', 'screen off', 'oled'],
     sections: [
       {
         heading: 'Open TV mode',
@@ -670,7 +675,7 @@ const TOPICS: HelpTopic[] = [
           'Open the app on the TV. It shows a QR code.',
           'Scan the QR with a phone already signed in as a parent. If you use the Android app, choose Open in FCC app to use that session.',
           'Tap Approve TV. The television connects automatically, without entering a pairing code, invitation link or password on the TV.',
-          'The TV appears in Signed-in screens and can be signed out from the same page.',
+          'Only a screen using Kiosk Studio counts as a TV: a TV app appears in Settings → Family Frame → TV screens when it opens Kiosk Studio, and a tablet appears when it is locked into Kiosk Studio. A tablet on the dashboard and Settings stays off the TV list. Unlock a tablet from that list to return it to the dashboard; Delete TV signs a TV out and removes its screen settings.',
         ],
       },
       {
@@ -796,9 +801,9 @@ const TOPICS: HelpTopic[] = [
   {
     id: 'settings',
     title: 'Settings and appearance',
-    summary: 'Household identity, time zone, notifications, kiosk protection, devices, branding and the household or private look.',
+    summary: 'Household identity, time zone, notifications, kiosk protection, devices, branding and the household, all-device or private look.',
     icon: 'settings',
-    keywords: ['settings', 'timezone', 'household name', 'theme', 'appearance', 'branding', 'logo', 'notifications', 'devices', 'font', 'colour', 'kiosk mode', 'display protection', 'dimming', 'screen off', 'household look', 'private look', 'apply', 'publish', 'save on this device'],
+    keywords: ['settings', 'timezone', 'household name', 'theme', 'appearance', 'branding', 'logo', 'notifications', 'devices', 'font', 'colour', 'kiosk mode', 'display protection', 'dimming', 'screen off', 'household look', 'all devices', 'server-wide', 'apply to all devices', 'private look', 'apply', 'publish', 'save on this device'],
     sections: [
       {
         heading: 'Household',
@@ -813,7 +818,7 @@ const TOPICS: HelpTopic[] = [
           'Quiet hours hold non-urgent reminders overnight.',
           'Allow notifications per device under Settings → This device; the Help topic “Notifications on each device” covers browsers and the Android app.',
           'In-app reminders are local to the household server. Email or background push delivery is not required for the app to work.',
-          'Settings → Devices lists signed-in screens. Sign out a lost or retired device immediately.',
+          'Settings → Devices lists signed-in screens. Sign out a lost or retired device immediately. Delete TV removes the TV, its screen settings and its session.',
         ],
       },
       {
@@ -822,6 +827,8 @@ const TOPICS: HelpTopic[] = [
           'Kiosk Studio is the kiosk: Settings → Kiosk Studio chooses the pages, their layouts and the page each screen opens to.',
           'If another screen saved the pages first, FCC refuses your save and says so; reload, make the change again, and nothing is lost.',
           'Launch kiosk shows the saved result on this screen.',
+          'In a page editor, drag module tiles between panels and columns to rearrange them. Drag a tile from the module list onto a panel to add it, or drop a placed tile on Remove to take it off the page.',
+          'Use this device as a kiosk locks this tablet into Kiosk Studio and counts it as a TV screen. Off, it keeps the dashboard and Settings. The server holds the lock for that browser on the home network, so clearing browser data or opening another address does not escape Kiosk Studio; a signed-in screen also stays locked if the server address changes. If both browser data and the network address change, unlock it from another device. A parent unlocks it on another device under Settings → Family Frame → TV screens.',
           'Family Frame is one of the modules you can put on a page; the kiosk also keeps its own Photos shortcut.',
           'Display protection, below the pages in Settings → Kiosk Studio, holds the rotation interval, transition style, pixel shifting, scheduled dimming and scheduled screen off.',
           'Turning display protection off leaves the kiosk layout fixed. It does not change the selected theme or any other appearance setting.',
@@ -831,17 +838,32 @@ const TOPICS: HelpTopic[] = [
       {
         heading: 'Branding and appearance',
         body: [
-          'Administrators can rename the installation and change its logo, launcher icon, welcome image, tagline and typeface. The colour scheme editor is separate from the brand and has two looks: the household look for TVs and kiosks, and a private look for this phone or computer.',
+          'Administrators can rename the installation and change its logo, launcher icon, welcome image, tagline and typeface. The colour scheme editor is separate from the brand and has two saved scopes: the household look for TVs and kiosks (or every device when all-device sharing is on), and a private look for this phone or computer.',
         ],
         bullets: [
           'Apply to TVs and kiosks publishes the household look only. This phone or computer keeps its own saved look; the manager’s screen does not change.',
+          'Apply to all devices publishes the household look and turns on Use the household look on all devices. Every phone, computer, TV and kiosk follows it, including this screen.',
           'Save on this device only keeps a private look in this browser. TVs, kiosks and other family members do not change.',
-          'Cancel returns to this device’s saved look, so an unapplied preview is never kept by accident.',
-          'The switch “Use this device’s themes and colors on connected devices” decides whether TVs and kiosks follow the published household look. Phones and computers always keep their own look.',
+          'Cancel returns to this screen’s saved look, so an unapplied preview is never kept by accident. On a screen that follows the household look, that is the household look.',
+          'The switch “Use this device’s themes and colors on connected devices” decides whether TVs and kiosks follow the published household look. The switch “Use the household look on all devices” also applies it to phones and computers; turning it off returns phones and computers to their private looks.',
           'A TV or kiosk that follows the household look starts its editor from that look. The TV editing lock still applies, so change the household look from a phone or computer unless the lock is off.',
           'Themes are checked for readable contrast before they can be saved. A custom brand can be exported or reset without touching household data.',
         ],
-        note: 'The notice above the editor says which action applies to this screen. Publishing changes the household look; saving on this device changes only this browser.',
+        note: 'The notice above the editor says which action applies to this screen. Publishing changes the household look for TVs and kiosks or all devices; saving on this device changes only this browser.',
+      },
+      {
+        heading: 'Landscape packs',
+        body: [
+          'Settings → Branding & Appearance → Background includes the protected original Countryside — Weather & Time pack and any household landscape packs. Each pack has 16 still landscape photos: clear, cloudy, rain and snow at dawn, day, dusk and night.',
+        ],
+        bullets: [
+          'A manager on a phone or computer can download the original or any installed pack as a ready-to-edit ZIP template. Keep manifest.json and its 16 mapped image paths. Use JPEG, PNG or still WebP, 16:9, 640×360 to 3840×2160, up to 2 MiB each, and make all 16 the same size.',
+          'Upload a ZIP or create an editable copy. The original pack cannot be changed or removed. Uploading never activates a pack: choose it and use the Appearance apply button.',
+          'On an editable copy, replace any one of the 16 photos, edit its name, attribution and permission notes, or choose whether rain and snow keep their own photos or show cloudy photos under animated weather. A copy keeps the source pack’s mode. Replacing a photo marks the pack as edited and adds a separate edited-pack notice to downloads; review its attribution and permission text before sharing.',
+          'Up to 10 uploaded packs and 128 MiB of scene photos are allowed. Every import is checked completely before saving; an invalid ZIP changes nothing. Uploaded photos have their metadata removed.',
+          'Packs are stored in the household database and included in database backups. Download a copy before replacing photos or removing a pack.',
+        ],
+        note: 'Landscape packs replace still background photos only. They do not install character animations, change your fit, position, tint, blur or panel transparency, or replace the separate Kiosk Studio weather page.',
       },
       {
         heading: 'Television editing lock',

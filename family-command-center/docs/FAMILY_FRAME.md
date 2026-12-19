@@ -36,6 +36,10 @@ still starts on the calendar.
 A new screen is named **TV 1**, **TV 2** and so on until someone renames it.
 The name can be changed in the list or on the TV itself.
 
+A parent or administrator can delete a TV from the list. Deleting removes that
+screen's settings and signs every TV session bound to it out. Albums, photos and
+upload links stay. The same TV is added again after it connects and pairs again.
+
 Everything is **off by default**:
 
 | Setting | Default | Where |
@@ -135,9 +139,10 @@ GET    /api/frame/photos/:id/file
 GET    /api/frame/invites
 POST   /api/frame/albums/:id/invites {label?}
 DELETE /api/frame/invites/:id
-GET    /api/frame/device?key=...&screen=1&name=...   (screen=1 registers the TV)
-GET    /api/frame/devices                              (every screen in the house)
-PUT    /api/frame/device {key, name, albumId, startOnPhotos, idleMinutes, slideshowSeconds}
+GET    /api/frame/device?key=...&screen=1&name=...   (screen=1 registers a TV running Kiosk Studio)
+GET    /api/frame/devices                              (only screens locked into Kiosk Studio)
+DELETE /api/frame/devices/:key                         (removes the screen and signs it out)
+PUT    /api/frame/device {key, name, albumId, startOnPhotos, idleMinutes, slideshowSeconds, kioskLocked}
 GET    /api/frame/slideshow?key=...      (or ?album=...)
 ```
 

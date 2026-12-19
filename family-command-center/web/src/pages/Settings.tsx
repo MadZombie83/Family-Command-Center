@@ -1,5 +1,7 @@
 import { DisplayVisualSettings } from '../components/DisplayVisualSettings.js';
 import { KioskStudioManager } from '../components/KioskStudioManager.js';
+import { ModuleManager } from '../components/ModuleManager.js';
+import { isModuleActive, type ModuleState, type ModuleVisibility } from '../../../shared/modules.js';
 import { normalizeKioskStudio, profileCanEditOwn, profilePageSet } from '../../../shared/kiosk-studio.js';
 import { EmojiAvatarPicker } from '../components/EmojiAvatarPicker.js';
 import { useEffect, useMemo, useState } from 'react';
@@ -9,15 +11,18 @@ import { ReelcipeSyncPanel } from '../components/ReelcipeSyncPanel.js';
 import { ReaderLinkSettings } from '../components/ReaderLinkSettings.js';
 import { FamilyFrameSettings } from '../components/FamilyFrameSettings.js';
 import { FrameScreenSetup } from '../components/FrameScreenSetup.js';
+import { KioskDeviceLock } from '../components/KioskDeviceLock.js';
 import type { CalendarConnection, CalendarFeed, PermissionKey, Profile, Role } from '../../../shared/types.js';
 import { PERMISSIONS, ROLE_LABELS } from '../../../shared/permissions.js';
 import { useApp, useResource } from '../lib/store.js';
-import { timeAgo } from '../lib/format.js';
+import { timeAgo, timeLabel } from '../lib/format.js';
+import { WEATHER_PROVIDER_LABELS, type WeatherProviderSetting } from '../../../shared/display-visuals.js';
 import { Avatar, EmptyState, Field, Modal, Page, Panel, Stat, Toggle } from '../components/ui.js';
 import { AppearanceEditor } from '../components/AppearanceEditor.js';
 import { BrandingPanel } from '../components/BrandingPanel.js';
 import { Icon } from '../components/Icon.js';
 import { api, ApiError } from '../lib/api.js';
+import { confirmTvDelete, tvDeletePlan } from '../lib/tv-delete.js';
 import { androidBridge } from '../lib/native.js';
 import { DeviceNotifications } from '../components/DeviceNotifications.js';
 
@@ -31,6 +36,7 @@ interface SettingsResponse {
     kioskStudio?: import('../../../shared/kiosk-studio.js').KioskStudio;
     kioskStudioRev?: number;
     displayAppearanceShared?: boolean;
+    displayAppearanceSharedAll?: boolean;
     kioskDisplayProtection: boolean;
     kioskRotationMinutes: 2 | 5 | 10;
     kioskTransition: 'slide' | 'fade' | 'none';
@@ -42,6 +48,8 @@ interface SettingsResponse {
     kioskScreenOffStart: string;
     kioskScreenOffEnd: string;
     rewardsEnabled: boolean;
+    modules?: ModuleState;
+    moduleVisibility?: ModuleVisibility;
     requireChoreApproval: boolean;
     weekStartsOn: 0 | 1;
     use24Hour: boolean;
@@ -71,6 +79,24 @@ interface ConnectionsResponse {
   callbackBase: string;
 }
 
+interface DiagnosticsResponse {
+  counts?: { assignments?: number; bills?: number; trips?: number };
+  weather?: {
+    enabled: boolean;
+    configuredProvider: WeatherProviderSetting;
+    activeProvider: 'nws' | 'metno' | 'open-meteo' | null;
+    activeProviderLabel: string | null;
+    lastProvider: 'nws' | 'metno' | 'open-meteo' | null;
+    lastProviderLabel: string | null;
+    fallback: boolean;
+    lastFallback: boolean;
+    available: boolean;
+    stale: boolean;
+    lastSuccessfulUpdate: string | null;
+    nextRefreshAt: string | null;
+  };
+}
+
 const DEFAULT_PROFILE_FORM = {
   displayName: '', role: 'child' as Role, avatar: '👧', color: '#22c55e',
   tvCalendarSources:[] as string[],
@@ -78,7 +104,7 @@ const DEFAULT_PROFILE_FORM = {
 };
 const COLORS = ['#3b82f6', '#ec4899', '#22c55e', '#8b5cf6', '#f5a524', '#22d3ee', '#ef4444', '#a3e635'];
 
-type Section = 'profiles' | 'household' | 'notifications' | 'connections' | 'data' | 'display' | 'devices' | 'studio' | 'frame';
+type Section = 'profiles' | 'modules' | 'household' | 'notifications' | 'connections' | 'data' | 'display' | 'devices' | 'studio' | 'frame';
 
 interface DeviceSession {
   id: string;
@@ -86,6 +112,7 @@ interface DeviceSession {
   profileName: string;
   avatar: string;
   device: string;
+  deviceKey: string | null;
   kind: string;
   createdAt: string;
   lastSeenAt: string;
@@ -103,12 +130,13 @@ const DEVICE_LABELS: Record<string, string> = {
 export function SettingsPage() {
   const { me, profiles, can, mutate, notify, refresh, logout, timezone, household, readOnly, brandingName, settings: householdSettings } = useApp();
   const isAdmin = can('manage_household');
+  const isParent = me?.role === 'parent';
   // Kiosk Studio is one section: a household manager changes the household pages
-  // and the display protection, and a profile a manager allowed to look after its
-  // own pages changes those here.
+  // and the display protection, a parent can lock this device into Kiosk Studio,
+  // and a profile a manager allowed to look after its own pages changes those here.
   const ownStudio = normalizeKioskStudio(householdSettings?.kioskStudio);
   const canEditOwnPages = Boolean(me && profileCanEditOwn(ownStudio, me.id));
-  const canOpenStudio = isAdmin || canEditOwnPages;
+  const canOpenStudio = isAdmin || isParent || canEditOwnPages;
   const canConnectCalendars = can('connect_calendars');
   const canManageProfiles = can('manage_profiles');
   const { data, refresh: refreshSettings } = useResource<SettingsResponse>(isAdmin ? '/api/settings' : null, [], {
@@ -120,7 +148,11 @@ export function SettingsPage() {
     { scopes: ['profiles', 'settings'] },
   );
 
-  const [section, setSection] = useState<Section>('profiles');
+  const [section, setSection] = useState<Section>(() => {
+    const requested = new URLSearchParams(window.location.search).get('section');
+    return requested === 'modules' && can('manage_household') ? 'modules' : 'profiles';
+  });
+  const [diagnostics, setDiagnostics] = useState<DiagnosticsResponse | null>(null);
   const [pairCode, setPairCode] = useState('');
   const [pairBusy, setPairBusy] = useState(false);
   const [pairResult, setPairResult] = useState<{ ok: boolean; message: string } | null>(null);
@@ -132,11 +164,14 @@ export function SettingsPage() {
   );
   const [feedDraft, setFeedDraft] = useState({ name: '', url: '' });
   const [feedBusy, setFeedBusy] = useState<string | null>(null);
-  const { data: feedData, refresh: refreshFeeds } = useResource<{ feeds: CalendarFeed[] }>('/api/calendar/feeds', [], {
-    scopes: ['calendar'],
-  });
+  const calendarActive = isModuleActive(householdSettings, 'calendar');
+  const { data: feedData, refresh: refreshFeeds } = useResource<{ feeds: CalendarFeed[] }>(
+    calendarActive ? '/api/calendar/feeds' : null,
+    [],
+    { scopes: ['calendar'] },
+  );
   const { data: connectionData, refresh: refreshConnections } = useResource<ConnectionsResponse>(
-    '/api/calendar/connections',
+    calendarActive ? '/api/calendar/connections' : null,
     [],
     { scopes: ['calendar'] },
   );
@@ -168,6 +203,30 @@ export function SettingsPage() {
   const [pinModal, setPinModal] = useState(false);
   const [pinForm, setPinForm] = useState({ current: '', next: '' });
   const [newProfile, setNewProfile] = useState({ ...DEFAULT_PROFILE_FORM });
+
+  useEffect(() => {
+    if (section !== 'data' || !isAdmin) return;
+    let current = true;
+    void api.get<DiagnosticsResponse>('/api/admin/diagnostics')
+      .then((result) => { if (current) setDiagnostics(result); })
+      .catch(() => undefined);
+    return () => { current = false; };
+  }, [section, isAdmin]);
+
+  const runDiagnostics = async () => {
+    try {
+      const result = await api.get<DiagnosticsResponse>('/api/admin/diagnostics');
+      setDiagnostics(result);
+      const weather = result.weather;
+      const lastUpdate = weather?.lastSuccessfulUpdate ? timeLabel(weather.lastSuccessfulUpdate, timezone) : 'none';
+      const state = !weather ? 'unavailable' : !weather.enabled ? 'off'
+        : weather.activeProviderLabel ?? `unavailable${weather.lastProviderLabel ? ` (last provider: ${weather.lastProviderLabel})` : ''}`;
+      const weatherText = `Weather: ${state}${weather?.enabled ? ` · Last update: ${lastUpdate}` : ''}`;
+      notify(`${weatherText} · Chores: ${result.counts?.assignments ?? 0} · Bills: ${result.counts?.bills ?? 0} · Trips: ${result.counts?.trips ?? 0}`, 'info');
+    } catch (failure) {
+      notify((failure as Error).message, 'error');
+    }
+  };
 
   const list = (profileData?.profiles ?? profiles).filter((profile) => profile.active);
   const settings = data?.settings;
@@ -248,7 +307,7 @@ export function SettingsPage() {
         </Panel>
         {/* Photos only change what this screen shows, so a parent can set them
             up here without turning the household editing lock off. */}
-        {me?.role === 'admin' || me?.role === 'parent' ? (
+        {(me?.role === 'admin' || me?.role === 'parent') && isModuleActive(householdSettings, 'frame') ? (
           <Panel
             title="Photos on this TV"
             subtitle="Family Frame is allowed while the editing lock is on"
@@ -525,11 +584,13 @@ export function SettingsPage() {
   };
 
   const revokeDevice = async (device: DeviceSession) => {
+    const plan = tvDeletePlan(me?.role, device);
+    if (plan.deleteTv && !confirmTvDelete('this TV', Boolean(plan.screenKey))) return;
     try {
-      await mutate('DELETE', `/api/devices/${device.id}`);
-      notify(`${DEVICE_LABELS[device.device] ?? 'Device'} signed out`, 'success');
+      await mutate('DELETE', plan.path);
+      notify(plan.deleteTv ? 'TV deleted' : `${DEVICE_LABELS[device.device] ?? 'Device'} signed out`, 'success');
     } catch {
-      notify('Could not sign that device out', 'error');
+      notify(plan.deleteTv ? 'Could not delete that TV' : 'Could not sign that device out', 'error');
     }
     await refreshDevices();
   };
@@ -599,10 +660,22 @@ export function SettingsPage() {
           <div className="settings-nav">
             {[
               { id: 'profiles' as Section, label: 'Profiles', desc: 'Members, roles and permissions', icon: 'users' as const },
+              ...(isAdmin
+                ? [{ id: 'modules' as Section, label: 'Modules', desc: 'Tiles, navigation order and visibility', icon: 'dashboard' as const }]
+                : []),
               { id: 'household' as Section, label: 'Family rules', desc: 'Approvals, visibility, invites', icon: 'shield' as const },
               { id: 'notifications' as Section, label: 'Notifications', desc: 'Alerts and reminders', icon: 'bell' as const },
               ...(canOpenStudio
-                ? [{ id: 'studio' as Section, label: 'Kiosk Studio', desc: isAdmin ? 'Pages, protection and what each screen opens to' : 'Your own pages on the household TV', icon: 'dashboard' as const }]
+                ? [{
+                    id: 'studio' as Section,
+                    label: 'Kiosk Studio',
+                    desc: isAdmin
+                      ? 'Pages, protection and what each screen opens to'
+                      : canEditOwnPages
+                        ? 'Your own pages on the household TV'
+                        : 'Lock this device into Kiosk Studio',
+                    icon: 'dashboard' as const,
+                  }]
                 : []),
               { id: 'display' as Section, label: 'Branding & Appearance', desc: 'Name, logo, colour scheme', icon: 'sun' as const },
               ...(me?.role === 'admin' || me?.role === 'parent'
@@ -638,6 +711,36 @@ export function SettingsPage() {
         </Panel>
 
         <div className="stack gap-12">
+          {section === 'modules' && isAdmin ? (
+            <Panel
+              title="Modules"
+              subtitle="Choose what FCC offers, its navigation order and what each profile or display sees"
+              icon="dashboard"
+              accent="teal"
+            >
+              {settings ? (
+                <ModuleManager
+                  modules={settings.modules}
+                  visibility={settings.moduleVisibility}
+                  profiles={list.map((profile) => ({
+                    id: profile.id,
+                    name: profile.displayName,
+                  }))}
+                  displays={normalizeKioskStudio(settings.kioskStudio).displays.map((display) => ({
+                    id: display.id,
+                    name: display.name,
+                  }))}
+                  onSave={async ({ modules, visibility }) => {
+                    await saveSetting({ modules, moduleVisibility: visibility });
+                  }}
+                  onNotify={(message, tone) => notify(message, tone)}
+                />
+              ) : (
+                <p className="muted">Loading modules…</p>
+              )}
+            </Panel>
+          ) : null}
+
           {section === 'profiles' ? (
             <>
               <Panel
@@ -856,10 +959,14 @@ export function SettingsPage() {
               icon="dashboard"
               accent="blue"
             >
+              <KioskDeviceLock />
+              <div className="section-title">Pages and screens</div>
               <KioskStudioManager
                 studio={normalizeKioskStudio(settings.kioskStudio)}
                 profiles={list.map((profile) => ({ id: profile.id, name: profile.displayName, role: profile.role }))}
                 currentProfileId={me?.id}
+                moduleSettings={settings}
+                moduleVisibility={settings.moduleVisibility}
                 onSave={async (next) => {
                   // Send the revision these pages started from. The server refuses
                   // the save if another screen saved first, so neither change is lost.
@@ -1030,35 +1137,47 @@ export function SettingsPage() {
             </Panel>
           ) : null}
 
-          {section === 'studio' && !isAdmin && canEditOwnPages && me ? (
+          {section === 'studio' && !isAdmin && me && (isParent || canEditOwnPages) ? (
             <Panel
               title="Kiosk Studio"
-              subtitle="Your own pages on the household TV"
+              subtitle={canEditOwnPages ? 'Your own pages and this device' : 'Lock this device into Kiosk Studio'}
               icon="dashboard"
               accent="teal"
             >
-              <p className="muted">
-                A parent or administrator allowed you to look after these pages. They show on every screen you sign in to.
-              </p>
-              <KioskStudioManager
-                studio={ownStudio}
-                scope="profile"
-                currentProfileId={me.id}
-                profiles={list.map((profile) => ({ id: profile.id, name: profile.displayName, role: profile.role }))}
-                onSave={async (next) => {
-                  const entry = profilePageSet(next, me.id);
-                  if (!entry) return;
-                  await api.patch('/api/kiosk/pages', {
-                    navigation: entry.navigation,
-                    idlePauseSeconds: entry.idlePauseSeconds,
-                    homePageId: entry.homePageId,
-                    pages: entry.pages,
-                  });
-                  await refresh();
-                  notify('Your kiosk pages are saved', 'success');
-                }}
-                onNotify={(message, tone) => notify(message, tone)}
-              />
+              <KioskDeviceLock />
+              {canEditOwnPages ? (
+                <>
+                  <div className="section-title">Your own pages</div>
+                  <p className="muted">
+                    A parent or administrator allowed you to look after these pages. They show on every screen you sign in to.
+                  </p>
+                  <KioskStudioManager
+                    studio={ownStudio}
+                    scope="profile"
+                    currentProfileId={me.id}
+                    moduleSettings={householdSettings}
+                    moduleVisibility={householdSettings?.moduleVisibility}
+                    profiles={list.map((profile) => ({ id: profile.id, name: profile.displayName, role: profile.role }))}
+                    onSave={async (next) => {
+                      const entry = profilePageSet(next, me.id);
+                      if (!entry) return;
+                      await api.patch('/api/kiosk/pages', {
+                        navigation: entry.navigation,
+                        idlePauseSeconds: entry.idlePauseSeconds,
+                        homePageId: entry.homePageId,
+                        pages: entry.pages,
+                      });
+                      await refresh();
+                      notify('Your kiosk pages are saved', 'success');
+                    }}
+                    onNotify={(message, tone) => notify(message, tone)}
+                  />
+                </>
+              ) : (
+                <p className="muted">
+                  Only an administrator can edit household pages, display protection and named displays. You can lock this tablet into Kiosk Studio with the switch above. Unlock it from another device in Settings → Family Frame → TV screens.
+                </p>
+              )}
             </Panel>
           ) : null}
 
@@ -1140,7 +1259,7 @@ export function SettingsPage() {
           ) : null}
 
           {section === 'display' ? (
-            <Panel title="Branding & Appearance" subtitle="Identity and appearance for this device, TVs and kiosks" icon="sun" accent="teal">
+            <Panel title="Branding & Appearance" subtitle="Identity and appearance for every screen" icon="sun" accent="teal">
               <div className="setting-row">
                 <div className="setting-row__text">
                   <div className="setting-row__title">24-hour clock</div>
@@ -1197,7 +1316,7 @@ export function SettingsPage() {
           ) : null}
 
           {section === 'devices' && !readOnly && (me?.role === 'admin' || me?.role === 'parent') ? <ConnectionPanel /> : null}
-          {section === 'devices' && !readOnly && can('edit_recipes') ? <ReelcipeSyncPanel /> : null}
+          {section === 'devices' && !readOnly && can('edit_recipes') && isModuleActive(settings, 'dishweaver') ? <ReelcipeSyncPanel /> : null}
           {section === 'devices' ? (
             <Panel title="Devices & pairing" subtitle="Every screen signed in to this household" icon="server" accent="blue">
               <div className="section-title">Pair a television</div>
@@ -1257,44 +1376,51 @@ export function SettingsPage() {
               {(deviceData?.devices ?? []).length === 0 ? (
                 <EmptyState icon="server" title="No devices yet" hint="Sign in on a phone, tablet or TV." />
               ) : null}
-              {(deviceData?.devices ?? []).map((device) => (
-                <div key={device.id} className="device-row">
-                  <Avatar name={device.profileName} avatar={device.avatar} size="sm" />
-                  <div className="device-row__main">
-                    <div className="device-row__title">
-                      {device.profileName}
-                      <span className="pill pill--muted" style={{ marginLeft: 8 }}>
-                        {DEVICE_LABELS[device.device] ?? device.device}
-                      </span>
-                      {device.device === 'tv' ? (
-                        <span className="pill pill--muted" style={{ marginLeft: 6 }}>
-                          {device.kind === 'tv-unlocked' ? 'finances unlocked' : 'finances hidden'}
+              {(deviceData?.devices ?? []).map((device) => {
+                const plan = tvDeletePlan(me?.role, device);
+                return (
+                  <div key={device.id} className="device-row">
+                    <Avatar name={device.profileName} avatar={device.avatar} size="sm" />
+                    <div className="device-row__main">
+                      <div className="device-row__title">
+                        {device.profileName}
+                        <span className="pill pill--muted" style={{ marginLeft: 8 }}>
+                          {DEVICE_LABELS[device.device] ?? device.device}
                         </span>
-                      ) : null}
-                      {device.current ? (
-                        <span className="pill pill--done" style={{ marginLeft: 6 }}>
-                          this screen
-                        </span>
-                      ) : null}
+                        {device.device === 'tv' ? (
+                          <span className="pill pill--muted" style={{ marginLeft: 6 }}>
+                            {device.kind === 'tv-unlocked' ? 'finances unlocked' : 'finances hidden'}
+                          </span>
+                        ) : null}
+                        {device.current ? (
+                          <span className="pill pill--done" style={{ marginLeft: 6 }}>
+                            this screen
+                          </span>
+                        ) : null}
+                      </div>
+                      <div className="device-row__meta">Last active {timeAgo(device.lastSeenAt)} · signed in {timeAgo(device.createdAt)}</div>
                     </div>
-                    <div className="device-row__meta">Last active {timeAgo(device.lastSeenAt)} · signed in {timeAgo(device.createdAt)}</div>
+                    {device.current ? null : (
+                      <button
+                        className={`btn btn--sm ${plan.deleteTv ? 'btn--danger' : 'btn--ghost'}`}
+                        onClick={() => void revokeDevice(device)}
+                        aria-label={plan.deleteTv
+                          ? `Delete TV signed in as ${device.profileName}`
+                          : device.device === 'tv' ? `Sign out TV signed in as ${device.profileName}` : undefined}
+                        data-focusable
+                      >
+                        <Icon name={plan.deleteTv ? 'trash' : 'logout'} size={14} />
+                        {plan.label}
+                      </button>
+                    )}
                   </div>
-                  {device.current ? null : (
-                    <button
-                      className="btn btn--sm btn--ghost"
-                      onClick={() => void revokeDevice(device)}
-                      data-focusable
-                    >
-                      <Icon name="logout" size={14} /> Sign out
-                    </button>
-                  )}
-                </div>
-              ))}
+                );
+              })}
               <div className="banner" style={{ marginTop: 10 }}>
                 <Icon name="shield" size={15} />
                 <span>
-                  A television session starts with household finances hidden; a parent unlocks them on the TV when needed. Signing a
-                  device out ends its session immediately.
+                  A television session starts with household finances hidden; a parent unlocks them on the TV when needed. Deleting
+                  a TV removes its screen settings and ends its session immediately. Signing a device out ends its session immediately.
                 </span>
               </div>
             </Panel>
@@ -1959,19 +2085,35 @@ export function SettingsPage() {
                   </div>
                 </div>
                 {isAdmin ? (
-                  <button
-                    className="btn btn--sm"
-                    onClick={() =>
-                      void api
-                        .get<Record<string, unknown>>('/api/admin/diagnostics')
-                        .then((diagnostics) => notify(`Chores: ${(diagnostics.counts as any)?.assignments ?? 0} · Bills: ${(diagnostics.counts as any)?.bills ?? 0} · Trips: ${(diagnostics.counts as any)?.trips ?? 0}`, 'info'))
-                    }
-                    data-focusable
-                  >
+                  <button className="btn btn--sm" onClick={() => void runDiagnostics()} data-focusable>
                     <Icon name="server" size={14} /> Run diagnostics
                   </button>
                 ) : null}
               </div>
+              {diagnostics?.weather ? (
+                <div className="setting-row" data-diagnostics="weather">
+                  <div className="setting-row__text">
+                    <div className="setting-row__title">Active weather provider</div>
+                    <div className="setting-row__desc">
+                      {diagnostics.weather.enabled
+                        ? diagnostics.weather.activeProviderLabel
+                          ? `${diagnostics.weather.activeProviderLabel}${diagnostics.weather.fallback ? ' (backup provider)' : ''}`
+                          : `Weather unavailable${diagnostics.weather.lastProviderLabel ? ` · Last provider: ${diagnostics.weather.lastProviderLabel}${diagnostics.weather.lastFallback ? ' (backup provider)' : ''}` : ''} · Using clear-sky fallback`
+                        : 'Weather updates are off'}
+                      {' · '}
+                      Setting: {WEATHER_PROVIDER_LABELS[diagnostics.weather.configuredProvider] ?? diagnostics.weather.configuredProvider}
+                    </div>
+                    <div className="setting-row__title" style={{ marginTop: 10 }}>Last successful update</div>
+                    <div className="setting-row__desc">
+                      {diagnostics.weather.lastSuccessfulUpdate
+                        ? `${timeLabel(diagnostics.weather.lastSuccessfulUpdate, timezone)} (${timeAgo(diagnostics.weather.lastSuccessfulUpdate)})`
+                        : 'No successful update yet'}
+                      {diagnostics.weather.stale && diagnostics.weather.available ? ' · Stale; keeping the last reading' : ''}
+                      {!diagnostics.weather.available && diagnostics.weather.lastSuccessfulUpdate ? ' · Too old to use; discarded' : ''}
+                    </div>
+                  </div>
+                </div>
+              ) : null}
               <div className="banner">
                 <Icon name="shield" size={15} />
                 <span>
@@ -1983,7 +2125,7 @@ export function SettingsPage() {
           ) : null}
         </div>
 
-        <div className="stack gap-12">
+        <div className="stack gap-12 settings-side">
           <Panel title="Server" subtitle="Self-hosted" icon="server" accent="green">
             <div className="connector">
               <span className="status-dot" />

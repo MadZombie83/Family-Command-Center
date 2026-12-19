@@ -24,6 +24,7 @@ const FAMILY_ROUTE_RULES: FamilyRouteRule[] = [
   { method: 'GET', path: '/api/sync/stream', access: 'read' },
   { method: 'GET', path: '/api/branding', access: 'read' },
   { method: 'GET', path: '/api/weather', access: 'read' },
+  { method: 'GET', path: '/api/scene-packs/:id/images/:condition/:phase', access: 'read' },
   { method: 'GET', path: '/api/display-effects', access: 'read' },
   { method: 'GET', path: '/api/alerts', access: 'read' },
 

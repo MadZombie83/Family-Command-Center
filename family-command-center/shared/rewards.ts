@@ -10,7 +10,8 @@ export interface ChoreReward {
 export interface RewardRequest {
   id: string;
   profileId: string;
-  rewardId: string;
+  /** Null after the reward itself is deleted; the snapshot below stays. */
+  rewardId: string | null;
   title: string;
   description: string;
   cost: number;

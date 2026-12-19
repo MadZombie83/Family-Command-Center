@@ -11,6 +11,7 @@ import { AvatarStack, EmptyState, Panel, Page } from '../components/ui.js';
 import { Icon } from '../components/Icon.js';
 import { EventModal } from '../components/forms.js';
 import { addDays, dateLabel, monthLabel, monthStart, relativeDay, timeLabel, todayIn, weekdayShort } from '../lib/format.js';
+import { useEventAccent } from '../lib/useThemeTokens.js';
 
 type View = 'month' | 'week' | 'day' | 'agenda';
 
@@ -76,7 +77,8 @@ export function CalendarPage() {
   );
 
   const categories = data?.categories ?? settings?.eventCategories ?? [];
-  const colorFor = (category: string) => categories.find((c) => c.id === category)?.color ?? '#38bdf8';
+  const accent = useEventAccent();
+  const colorFor = (category: string) => accent(categories.find((c) => c.id === category)?.color ?? '#38bdf8');
   const labelFor = (category: string) => categories.find((c) => c.id === category)?.label ?? category;
 
   const items = useMemo(() => {
@@ -87,7 +89,7 @@ export function CalendarPage() {
       endsAt: event.endsAt,
       allDay: event.allDay,
       occurrenceDate: event.occurrenceDate,
-      color: categories.find((c) => c.id === event.category)?.color ?? '#38bdf8',
+      color: colorFor(event.category),
       categoryLabel: labelFor(event.category),
       location: event.location,
       source: null,
@@ -102,7 +104,7 @@ export function CalendarPage() {
         endsAt: imported.endsAt,
         allDay: imported.allDay,
         occurrenceDate: imported.occurrenceDate,
-        color: imported.feedColor,
+        color: accent(imported.feedColor),
         location: imported.location,
         source: imported.feedName,
         recurring: false,
@@ -113,7 +115,7 @@ export function CalendarPage() {
     }
     list.sort((a, b) => (a.startsAt < b.startsAt ? -1 : a.startsAt > b.startsAt ? 1 : a.title < b.title ? -1 : 1));
     return list;
-  }, [data, categories]);
+  }, [data, categories, accent]);
 
   const byDate = useMemo(() => {
     const map = new Map<string, CalendarItem[]>();
@@ -277,34 +279,43 @@ export function CalendarPage() {
             </div>
           }
           foot={
-            <>
-              <div className="tabs" style={{ marginBottom: 8 }}>
-                {(['month', 'week', 'day', 'agenda'] as View[]).map((option) => (
-                  <button
-                    key={option}
-                    className={`tab ${view === option ? 'tab--active' : ''}`}
-                    onClick={() => setView(option)}
-                    data-focusable
-                  >
-                    {option[0].toUpperCase() + option.slice(1)}
-                  </button>
-                ))}
-              </div>
-              <div className="cal-legend">
-                {categories.map((category) => (
-                  <span key={category.id} className="cal-legend__item" style={{ color: category.color }}>
-                    <span className="cal-legend__dot" /> {category.label}
-                  </span>
-                ))}
-                {(data?.feeds ?? []).map((feed) => (
-                  <span key={feed.id} className="cal-legend__item" style={{ color: feed.color }}>
-                    <span className="cal-legend__dot cal-legend__dot--hollow" /> {feed.name}
-                  </span>
-                ))}
-              </div>
-            </>
+            <div className="cal-legend" role="list" aria-label="Event categories">
+              {categories.map((category) => (
+                <span key={category.id} className="cal-legend__item" role="listitem">
+                  <span
+                    className="cal-legend__dot"
+                    style={{ background: accent(category.color) }}
+                    aria-hidden="true"
+                  />
+                  {category.label}
+                </span>
+              ))}
+              {(data?.feeds ?? []).map((feed) => (
+                <span key={feed.id} className="cal-legend__item" role="listitem">
+                  <span
+                    className="cal-legend__dot cal-legend__dot--hollow"
+                    style={{ borderColor: accent(feed.color), color: accent(feed.color) }}
+                    aria-hidden="true"
+                  />
+                  {feed.name}
+                </span>
+              ))}
+            </div>
           }
         >
+          <div className="tabs cal-tabs" role="group" aria-label="Calendar view">
+            {(['month', 'week', 'day', 'agenda'] as View[]).map((option) => (
+              <button
+                key={option}
+                className={`tab ${view === option ? 'tab--active' : ''}`}
+                onClick={() => setView(option)}
+                aria-pressed={view === option}
+                data-focusable
+              >
+                {option[0].toUpperCase() + option.slice(1)}
+              </button>
+            ))}
+          </div>
           {syncedOutsideRange.length ? (
             <div className="banner" style={{ margin: '12px 12px 0' }}>
               <Icon name="alert" size={15} />
@@ -326,12 +337,20 @@ export function CalendarPage() {
               {monthGrid.map((date) => {
                 const dateItems = byDate.get(date) ?? [];
                 const outside = date.slice(0, 7) !== anchor.slice(0, 7);
+                const spoken = dateItems
+                  .map((item) => {
+                    const time = item.allDay ? 'All day' : timeLabel(item.startsAt, timezone, settings?.use24Hour);
+                    const kind = item.categoryLabel ?? (item.source ? `from ${item.source}` : '');
+                    return `${time} ${item.title}${kind ? `, ${kind}` : ''}`;
+                  })
+                  .join('; ');
                 return (
                   <button
                     key={date}
                     className={`cal-cell ${outside ? 'cal-cell--outside' : ''} ${
                       date === todayIn(timezone) ? 'cal-cell--today' : ''
                     } ${date === selected ? 'cal-cell--selected' : ''}`}
+                    aria-label={`${dateLabel(date, 'UTC', { weekday: 'long', month: 'long', day: 'numeric' })}${spoken ? `: ${spoken}` : ': no events'}`}
                     onClick={() => setSelected(date)}
                     onDoubleClick={() => (readOnly ? undefined : openNew(date))}
                     data-focusable
@@ -343,12 +362,13 @@ export function CalendarPage() {
                         className={`cal-event ${item.source ? 'cal-event--external' : ''}`}
                         style={{ ['--dot' as string]: item.color }}
                         title={`${item.title}${item.categoryLabel ? ` · ${item.categoryLabel}` : ''}${item.source ? ` · from ${item.source}` : item.recurring ? ' (repeats)' : ''}`}
+                        aria-hidden="true"
                       >
-                        {item.title}
+                        <span className="cal-event__title">{item.title}</span>
                       </span>
                     ))}
                     {dateItems.length > 3 ? (
-                      <span className="cal-event" style={{ borderLeftColor: 'transparent', color: 'var(--muted)' }}>
+                      <span className="cal-event cal-event--more" aria-hidden="true">
                         +{dateItems.length - 3} more
                       </span>
                     ) : null}
@@ -371,25 +391,30 @@ export function CalendarPage() {
                         key={item.key}
                         className="week-event"
                         style={{ ['--dot' as string]: item.color }}
+                        aria-label={`${item.title}, ${item.allDay ? 'All day' : timeLabel(item.startsAt, timezone, settings?.use24Hour)}${item.categoryLabel ? `, ${item.categoryLabel}` : ''}${item.location ? `, ${item.location}` : ''}`}
                         onClick={() => openEdit(item.event!)}
                         data-focusable
                       >
-                        <div style={{ fontWeight: 700 }}>
+                        <div className="week-event__time">
                           {item.allDay ? 'All day' : timeLabel(item.startsAt, timezone, settings?.use24Hour)}
                         </div>
-                        <div>{item.title}</div>
+                        <div className="week-event__title">{item.title}</div>
+                        <div className="week-event__meta">
+                          {item.categoryLabel ?? 'Event'}{item.location ? ` · ${item.location}` : ''}
+                        </div>
                       </button>
                     ) : (
                       <div
                         key={item.key}
                         className="week-event week-event--external"
                         style={{ ['--dot' as string]: item.color }}
-                        title={`${item.title} · from ${item.source}`}
+                        aria-label={`${item.title}, ${item.allDay ? 'All day' : timeLabel(item.startsAt, timezone, settings?.use24Hour)}, from ${item.source}`}
                       >
-                        <div style={{ fontWeight: 700 }}>
+                        <div className="week-event__time">
                           {item.allDay ? 'All day' : timeLabel(item.startsAt, timezone, settings?.use24Hour)}
                         </div>
-                        <div>{item.title}</div>
+                        <div className="week-event__title">{item.title}</div>
+                        <div className="week-event__meta">From {item.source}</div>
                       </div>
                     ),
                   )}
@@ -402,7 +427,7 @@ export function CalendarPage() {
           ) : null}
 
           {view === 'day' ? (
-            <div style={{ padding: 12 }}>
+            <div className="cal-day-list">
               {dayItems.length === 0 ? (
                 <EmptyState icon="calendar" title="Nothing scheduled" hint="Add an event for this day." />
               ) : (
@@ -422,7 +447,7 @@ export function CalendarPage() {
           ) : null}
 
           {view === 'agenda' ? (
-            <div style={{ padding: '4px 12px 12px' }}>
+            <div className="cal-agenda-list">
               {Array.from({ length: 30 }, (_, index) => addDays(anchor, index))
                 .filter((date) => (byDate.get(date) ?? []).length > 0)
                 .map((date) => (
@@ -485,33 +510,40 @@ export function CalendarPage() {
               item.event ? (
                 <button
                   key={item.key}
-                  className="row-item row-item--selectable"
+                  className="row-item row-item--event row-item--selectable"
                   onClick={() => openEdit(item.event!)}
+                  aria-label={`${item.title}, ${item.allDay ? 'All day' : timeLabel(item.startsAt, timezone, settings?.use24Hour)}${item.categoryLabel ? `, ${item.categoryLabel}` : ''}${item.location ? `, ${item.location}` : ''}${item.event.participantIds.length ? `, with ${memberNamesFor(item.event.participantIds, profiles).join(', ')}` : ''}`}
                   data-focusable
                 >
+                  <span className="row-item__bar" style={{ ['--bar' as string]: item.color }} />
                   <span className="cal-cell__num" style={{ background: 'rgba(var(--accent-rgb), 0.22)', width: 40 }}>
                     {weekdayShort(item.occurrenceDate)}
                     <small style={{ fontSize: 9 }}>{Number(item.occurrenceDate.slice(8, 10))}</small>
                   </span>
                   <div className="row-item__main">
-                    <div className="row-item__title">{item.title}</div>
+                    <div className="row-item__title" title={item.title}>{item.title}</div>
                     <div className="row-item__meta">
-                      {item.allDay ? 'All day' : timeLabel(item.startsAt, timezone, settings?.use24Hour)}
-                      {item.location ? ` · ${item.location}` : ''}
+                      <span className="row-item__category">{item.categoryLabel ?? 'Event'}</span>
+                      <span>
+                        {item.allDay ? 'All day' : timeLabel(item.startsAt, timezone, settings?.use24Hour)}
+                        {item.location ? ` · ${item.location}` : ''}
+                      </span>
                     </div>
                   </div>
                   <AvatarStack ids={item.event.participantIds.slice(0, 2)} profiles={profiles} />
                 </button>
               ) : (
-                <div key={item.key} className="row-item row-item--external">
+                <div key={item.key} className="row-item row-item--event row-item--external">
+                  <span className="row-item__bar" style={{ ['--bar' as string]: item.color }} />
                   <span className="cal-cell__num" style={{ background: 'rgba(var(--accent-rgb), 0.22)', width: 40 }}>
                     {weekdayShort(item.occurrenceDate)}
                     <small style={{ fontSize: 9 }}>{Number(item.occurrenceDate.slice(8, 10))}</small>
                   </span>
                   <div className="row-item__main">
-                    <div className="row-item__title">{item.title}</div>
+                    <div className="row-item__title" title={item.title}>{item.title}</div>
                     <div className="row-item__meta">
-                      {item.allDay ? 'All day' : timeLabel(item.startsAt, timezone, settings?.use24Hour)} · {item.source}
+                      <span>From {item.source}</span>
+                      <span>{item.allDay ? 'All day' : timeLabel(item.startsAt, timezone, settings?.use24Hour)}</span>
                     </div>
                   </div>
                 </div>
@@ -576,29 +608,31 @@ function CalendarRow({
   compact?: boolean;
   detailed?: boolean;
 }) {
+  const time = item.allDay ? 'All day' : timeLabel(item.startsAt, timezone, use24Hour);
+  const kind = item.source ? `From ${item.source}` : item.categoryLabel ?? item.event?.category ?? '';
   const main = (
     <>
       <span className="row-item__bar" style={{ ['--bar' as string]: item.color }} />
       <span className="row-item__time">
-        {item.allDay ? 'All day' : timeLabel(item.startsAt, timezone, use24Hour)}
+        {time}
       </span>
       <div className="row-item__main">
-        <div className="row-item__title">{item.title}</div>
+        <div className="row-item__title" title={item.title}>{item.title}</div>
         <div className="row-item__meta">
-          {item.source
-            ? `From ${item.source}`
-            : [item.categoryLabel, item.location].filter(Boolean).join(' · ')}
-          {!item.source && detailed && item.recurring ? <span> · Repeats</span> : null}
+          {kind ? <span className="row-item__category">{kind}</span> : null}
+          {item.location ? <span>{item.location}</span> : null}
+          {!item.source && detailed && item.recurring ? <span>Repeats</span> : null}
         </div>
         {detailed && !compact ? (
           <div className="row-item__meta">
             {item.source ? (
-              <span className="pill pill--muted" style={{ borderColor: item.color, color: item.color }}>
-                Read-only
+              <span className="pill pill--muted">
+                <span className="cal-legend__dot" style={{ background: item.color }} aria-hidden="true" /> Read-only
               </span>
             ) : null}
             {item.event && !item.source ? (
-              <span className="pill pill--muted" style={{ borderColor: item.color, color: item.color }}>
+              <span className="pill pill--muted">
+                <span className="cal-legend__dot" style={{ background: item.color }} aria-hidden="true" />
                 {item.categoryLabel ?? item.event.category}
               </span>
             ) : null}
@@ -609,10 +643,15 @@ function CalendarRow({
       {item.source ? null : item.event ? <AvatarStack ids={item.event.participantIds} profiles={profiles} /> : null}
     </>
   );
+  const rowClass = `row-item row-item--event ${detailed ? 'row-item--detailed' : ''} ${compact ? 'row-item--compact' : ''}`.trim();
+  const withNames = item.event ? memberNamesFor(item.event.participantIds, profiles) : [];
+  const spoken = `${item.title}, ${time}${kind ? `, ${kind}` : ''}${item.location ? `, ${item.location}` : ''}${
+    withNames.length ? `, with ${withNames.join(', ')}` : ''
+  }`;
 
   if (!item.event || !onOpen) {
     return (
-      <div className={item.event ? 'row-item' : 'row-item row-item--external'}>
+      <div className={item.event ? rowClass : `${rowClass} row-item--external`}>
         {main}
         {item.writable && onDeleteExternal ? (
           <button
@@ -629,10 +668,21 @@ function CalendarRow({
     );
   }
   return (
-    <button className="row-item row-item--selectable" onClick={() => onOpen(item.event!)} data-focusable>
+    <button
+      className={`${rowClass} row-item--selectable`}
+      onClick={() => onOpen(item.event!)}
+      aria-label={spoken}
+      data-focusable
+    >
       {main}
     </button>
   );
+}
+
+function memberNamesFor(ids: string[], profiles: Profile[]): string[] {
+  return ids
+    .map((id) => profiles.find((profile) => profile.id === id)?.displayName)
+    .filter((name): name is string => Boolean(name));
 }
 
 function RecurrenceBadge({ rule }: { rule: RecurrenceRule }) {

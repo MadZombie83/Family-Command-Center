@@ -12,9 +12,19 @@ import { EventModal, ChoreModal } from '../components/forms.js';
 import { completeChore } from '../lib/actions.js';
 import { cents, percent, relativeDay, timeLabel, todayIn } from '../lib/format.js';
 import type { EventOccurrence as EventOcc } from '../../../shared/types.js';
+import { useEventAccent } from '../lib/useThemeTokens.js';
+import { isModuleAvailable, type ModuleId } from '../../../shared/modules.js';
+import { viewerModuleTarget } from '../lib/modules.js';
 
 export function DashboardPage({ tv }: { tv: boolean }) {
-  const { me, profiles, permissions, settings, timezone, household, can, mutate, unlockFinances, notify, queued } = useApp();
+  const { me, profiles, permissions, settings, timezone, household, can, mutate, unlockFinances, notify, queued, bootstrap } = useApp();
+  const moduleTarget = viewerModuleTarget(bootstrap);
+  const moduleOn = (id: ModuleId) => isModuleAvailable(settings, id, moduleTarget);
+  const showCalendar = moduleOn('calendar');
+  const showChores = moduleOn('chores');
+  const showGroceries = moduleOn('groceries');
+  const showFinances = moduleOn('finances');
+  const showWeather = moduleOn('weather');
   const { branding } = useBranding();
   const [panelOrder] = useDashboardOrder();
   const greeting = renderGreeting(branding.dashboardGreeting, {
@@ -33,8 +43,11 @@ export function DashboardPage({ tv }: { tv: boolean }) {
   const [unlocking, setUnlocking] = useState(false);
 
   const today = data?.today ?? todayIn(timezone);
+  const accent = useEventAccent();
   const categoryColor = (id: string) =>
-    settings?.eventCategories.find((c) => c.id === id)?.color ?? '#38bdf8';
+    accent(settings?.eventCategories.find((c) => c.id === id)?.color ?? '#38bdf8');
+  const categoryLabel = (id: string) =>
+    settings?.eventCategories.find((c) => c.id === id)?.label ?? 'Uncategorised';
   const profileById = useMemo(() => new Map(profiles.map((p) => [p.id, p])), [profiles]);
   const nextEvent: EventOccurrence | null = data?.appointments[0] ?? data?.upcoming[0] ?? null;
 
@@ -72,48 +85,62 @@ export function DashboardPage({ tv }: { tv: boolean }) {
         <ContextHelp topic="dashboard" label="Dashboard" className="dashboard-help" />
       </div>
 
-      <WeatherBadge />
-      <div className="stat-row">
-        <Stat
-          icon="sun"
-          accent="blue"
-          label="Today"
-          value={relativeDay(today, today)}
-          sub={`${data?.appointments.length ?? 0} appointment${(data?.appointments.length ?? 0) === 1 ? '' : 's'} · ${
-            profiles.length
-          } in the household`}
-        />
-        <Stat
-          icon="clock"
-          accent="purple"
-          label="Next event"
-          value={nextEvent ? timeLabel(nextEvent.startsAt, timezone, settings?.use24Hour) : '—'}
-          sub={nextEvent ? `${nextEvent.title}` : 'Nothing on the calendar'}
-        />
-        <Stat
-          icon="checkSquare"
-          accent="green"
-          label="Chores due"
-          value={`${data?.choresDueToday ?? 0}`}
-          sub={`${data?.choresDoneToday ?? 0} of ${data?.choresDueToday ?? 0} done today`}
-          progress={percent(data?.choresDoneToday ?? 0, data?.choresDueToday ?? 0)}
-        />
-        <Stat
-          icon="wallet"
-          accent="amber"
-          label="Bills this month"
-          value={!canSeeBills || locked ? '•••' : cents(data?.bills.monthTotalCents ?? 0)}
-          sub={
-            !canSeeBills
-              ? 'Parents only'
-              : locked
-                ? 'Locked on this screen'
-                : `${data?.bills.count ?? 0} upcoming · ${data?.bills.overdueCount ?? 0} overdue`
-          }
-        />
-      </div>
+      {showWeather ? <WeatherBadge /> : null}
+      {showCalendar || showChores || showFinances ? (
+        <div className="stat-row">
+          {showCalendar ? (
+            <>
+              <Stat
+                icon="sun"
+                accent="blue"
+                label="Today's schedule"
+                value={
+                  <>
+                    {data?.appointments.length ?? 0}
+                    <small>appointment{(data?.appointments.length ?? 0) === 1 ? '' : 's'}</small>
+                  </>
+                }
+                sub={`${profiles.length} in the household`}
+              />
+              <Stat
+                icon="clock"
+                accent="purple"
+                label="Next event"
+                value={nextEvent ? timeLabel(nextEvent.startsAt, timezone, settings?.use24Hour) : '—'}
+                sub={nextEvent ? `${nextEvent.title}` : 'Nothing on the calendar'}
+              />
+            </>
+          ) : null}
+          {showChores ? (
+            <Stat
+              icon="checkSquare"
+              accent="green"
+              label="Chores due"
+              value={`${data?.choresDueToday ?? 0}`}
+              sub={`${data?.choresDoneToday ?? 0} of ${data?.choresDueToday ?? 0} done today`}
+              progress={percent(data?.choresDoneToday ?? 0, data?.choresDueToday ?? 0)}
+            />
+          ) : null}
+          {showFinances ? (
+            <Stat
+              icon="wallet"
+              accent="amber"
+              label="Bills this month"
+              value={!canSeeBills || locked ? '•••' : cents(data?.bills.monthTotalCents ?? 0)}
+              sub={
+                !canSeeBills
+                  ? 'Parents only'
+                  : locked
+                    ? 'Locked on this screen'
+                    : `${data?.bills.count ?? 0} upcoming · ${data?.bills.overdueCount ?? 0} overdue`
+              }
+            />
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="dashboard-grid">
+        {showCalendar ? (
         <Panel
           style={{ order: panelOrder.indexOf('appointments') }}
           title="Appointments"
@@ -131,42 +158,51 @@ export function DashboardPage({ tv }: { tv: boolean }) {
             <EmptyState icon="calendar" title="No appointments today" hint="Enjoy the quiet — or add something." />
           ) : null}
           {data?.appointments.map((event) => (
-            <div key={event.occurrenceId} className="row-item">
+            <div key={event.occurrenceId} className="row-item row-item--event">
               <span className="row-item__bar" style={{ ['--bar' as string]: categoryColor(event.category) }} />
               <span className="row-item__time">
                 {event.allDay ? 'All day' : timeLabel(event.startsAt, timezone, settings?.use24Hour)}
               </span>
               <AvatarStack ids={event.participantIds} profiles={profiles} />
               <div className="row-item__main">
-                <div className="row-item__title">{event.title}</div>
-                {event.location ? (
-                  <div className="row-item__meta">
-                    <Icon name="mapPin" size={11} /> <span>{event.location}</span>
-                  </div>
-                ) : null}
+                <div className="row-item__title" title={event.title}>{event.title}</div>
+                <div className="row-item__meta">
+                  <span className="row-item__category">{categoryLabel(event.category)}</span>
+                  {event.location ? (
+                    <span className="row-item__where">
+                      <Icon name="mapPin" size={11} /> {event.location}
+                    </span>
+                  ) : null}
+                </div>
               </div>
             </div>
           ))}
 
           <div className="section-title">Upcoming appointments</div>
           {(data?.upcoming ?? []).slice(0, 4).map((event) => (
-            <div key={event.occurrenceId} className="row-item">
+            <div key={event.occurrenceId} className="row-item row-item--event">
+              <span className="row-item__bar" style={{ ['--bar' as string]: categoryColor(event.category) }} />
               <span className="row-item__time" style={{ minWidth: 52 }}>
                 {relativeDay(event.occurrenceDate, today)}
               </span>
               <AvatarStack ids={event.participantIds} profiles={profiles} />
               <div className="row-item__main">
-                <div className="row-item__title">{event.title}</div>
+                <div className="row-item__title" title={event.title}>{event.title}</div>
                 <div className="row-item__meta">
-                  {event.allDay ? 'All day' : timeLabel(event.startsAt, timezone, settings?.use24Hour)}
-                  {event.location ? ` · ${event.location}` : ''}
+                  <span className="row-item__category">{categoryLabel(event.category)}</span>
+                  <span>
+                    {event.allDay ? 'All day' : timeLabel(event.startsAt, timezone, settings?.use24Hour)}
+                    {event.location ? ` · ${event.location}` : ''}
+                  </span>
                 </div>
               </div>
             </div>
           ))}
           {data && data.upcoming.length === 0 ? <EmptyState icon="calendar" title="Nothing coming up this week" /> : null}
         </Panel>
+        ) : null}
 
+        {showChores ? (
         <Panel
           style={{ order: panelOrder.indexOf('chores') }}
           title="Chores"
@@ -223,7 +259,9 @@ export function DashboardPage({ tv }: { tv: boolean }) {
             <EmptyState icon="checkSquare" title="No chores due today" hint="Assign one to get started." />
           ) : null}
         </Panel>
+        ) : null}
 
+        {showGroceries ? (
         <Panel
           style={{ order: panelOrder.indexOf('groceries') }}
           title="Groceries"
@@ -262,7 +300,9 @@ export function DashboardPage({ tv }: { tv: boolean }) {
             <EmptyState icon="cart" title="The list is empty" hint="Add milk from any device and it shows up here." />
           ) : null}
         </Panel>
+        ) : null}
 
+        {showFinances ? (
         <Panel
           style={{ order: panelOrder.indexOf('bills') }}
           title="Upcoming Bills"
@@ -334,31 +374,40 @@ export function DashboardPage({ tv }: { tv: boolean }) {
             </>
           )}
         </Panel>
+        ) : null}
       </div>
 
-      <div className="action-bar">
-        <button
-          className="action-bar__btn action-bar__btn--blue"
-          onClick={() => setEventOpen(true)}
-          disabled={!can('create_events')}
-          data-focusable
-        >
-          <Icon name="calendar" size={20} /> Add Event
-        </button>
-        <button
-          className="action-bar__btn action-bar__btn--green"
-          onClick={() => (can('assign_chores') ? setChoreOpen(true) : navigate('/chores'))}
-          data-focusable
-        >
-          <Icon name="checkSquare" size={20} /> {can('assign_chores') ? 'Assign Chore' : 'My Chores'}
-        </button>
-        <button className="action-bar__btn action-bar__btn--purple" onClick={() => navigate('/groceries')} data-focusable>
-          <Icon name="cart" size={20} /> Open Grocery List
-        </button>
-      </div>
+      {showCalendar || showChores || showGroceries ? (
+        <div className="action-bar">
+          {showCalendar ? (
+            <button
+              className="action-bar__btn action-bar__btn--blue"
+              onClick={() => setEventOpen(true)}
+              disabled={!can('create_events')}
+              data-focusable
+            >
+              <Icon name="calendar" size={20} /> Add Event
+            </button>
+          ) : null}
+          {showChores ? (
+            <button
+              className="action-bar__btn action-bar__btn--green"
+              onClick={() => (can('assign_chores') ? setChoreOpen(true) : navigate('/chores'))}
+              data-focusable
+            >
+              <Icon name="checkSquare" size={20} /> {can('assign_chores') ? 'Assign Chore' : 'My Chores'}
+            </button>
+          ) : null}
+          {showGroceries ? (
+            <button className="action-bar__btn action-bar__btn--purple" onClick={() => navigate('/groceries')} data-focusable>
+              <Icon name="cart" size={20} /> Open Grocery List
+            </button>
+          ) : null}
+        </div>
+      ) : null}
 
-      <EventModal open={eventOpen} onClose={() => setEventOpen(false)} onSaved={refresh} defaultDate={today} />
-      <ChoreModal open={choreOpen} onClose={() => setChoreOpen(false)} onSaved={refresh} />
+      {showCalendar ? <EventModal open={eventOpen} onClose={() => setEventOpen(false)} onSaved={refresh} defaultDate={today} /> : null}
+      {showChores ? <ChoreModal open={choreOpen} onClose={() => setChoreOpen(false)} onSaved={refresh} /> : null}
 
       <Modal
         open={unlockOpen}

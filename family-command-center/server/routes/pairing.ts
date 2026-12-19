@@ -182,16 +182,23 @@ export default async function pairingRoutes(app: FastifyInstance, config: AppCon
       id: string;
       profile_id: string;
       device: string;
+      device_key: string | null;
       kind: string;
       created_at: string;
       last_seen_at: string;
       expires_at: string;
       display_name: string;
       avatar: string;
+      has_screen: number;
     }>(
-      `SELECT s.id, s.profile_id, s.device, s.kind, s.created_at, s.last_seen_at, s.expires_at,
-              p.display_name, p.avatar
-         FROM sessions s JOIN profiles p ON p.id = s.profile_id
+      `SELECT s.id, s.profile_id, s.device, s.device_key, s.kind, s.created_at, s.last_seen_at, s.expires_at,
+              p.display_name, p.avatar,
+              CASE WHEN f.device_key IS NULL THEN 0 ELSE 1 END AS has_screen
+         FROM sessions s
+         JOIN profiles p ON p.id = s.profile_id
+         LEFT JOIN frame_tv_settings f
+           ON f.household_id = p.household_id AND f.device_key = s.device_key
+          AND s.device = 'tv' AND f.kiosk_locked = 1
         WHERE s.expires_at > ?
           ${isAdmin ? '' : 'AND s.profile_id = ?'}
         ORDER BY s.last_seen_at DESC`,
@@ -206,6 +213,7 @@ export default async function pairingRoutes(app: FastifyInstance, config: AppCon
         profileName: row.display_name,
         avatar: row.avatar,
         device: row.device,
+        deviceKey: row.has_screen ? row.device_key : null,
         kind: row.kind,
         createdAt: row.created_at,
         lastSeenAt: row.last_seen_at,

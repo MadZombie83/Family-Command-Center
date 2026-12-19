@@ -1,0 +1,11 @@
+.scene-packs { margin-block: 12px; }
+.scene-pack-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 12px; }
+.scene-pack-tile { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
+.scene-pack-tile img { width: 100%; aspect-ratio: 16 / 9; object-fit: contain; border-radius: 6px; }
+.scene-packs__file, .scene-pack-tile label.btn { position: relative; }
+.scene-pack-tile label.btn { width: 100%; }
+.scene-packs label.btn:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+.scene-packs .is-disabled { opacity: .55; cursor: not-allowed; }
+.scene-packs__copy { flex-wrap: wrap; align-items: end; }
+.scene-packs details > .stack { margin-block-start: 12px; }
+.scene-pack-tile small { color: var(--muted); }

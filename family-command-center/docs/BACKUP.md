@@ -106,9 +106,10 @@ Profiles, PINs, sessions and history all come along; nothing needs re-entering.
 ## If the database is lost
 
 Sessions are the only thing that cannot be recreated — household data is in the
-snapshot. If you have no snapshot, the JSON export covers everything except
-passwords, and a new administrator can be created by starting from an empty
-`data/` folder and running setup again.
+snapshot. If you have no snapshot, the JSON export carries the main household
+records except passwords and binary images such as uploaded scene packs. A new
+administrator can be created by starting from an empty `data/` folder and
+running setup again.
 
 ## What is in a snapshot
 
@@ -128,8 +129,11 @@ passwords, and a new administrator can be created by starting from an empty
 | `pairing_codes` | Waiting/used TV pairing codes (expired ones are pruned) |
 | `calendar_feeds`, `calendar_feed_events` | Subscribed read-only calendars and their imported events |
 | `event_invites` | Guest links and their answers (tokens stored hashed) |
+| `scene_packs`, `scene_pack_images` | Uploaded landscape packs: names, attribution, permission notes, revision and the sanitized scene photos |
 | `schema_migrations`, `meta` | Schema version history and small bookkeeping keys |
 
 Cookbook recipes/photos, reward catalogs, per-member goals and redemption history
-are included in database snapshots and portable JSON exports. Per-device dashboard
+are included in database snapshots and portable JSON exports. Uploaded landscape
+scene packs, including their photos, are included in database snapshots and
+restored with them; they are not in the portable JSON export. Per-device dashboard
 panel order remains a browser preference. Server-backed saved layouts are a later phase.

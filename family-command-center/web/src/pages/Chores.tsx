@@ -8,6 +8,8 @@ import '../styles/rewards.css';
 import { ChoreModal } from '../components/forms.js';
 import { approveChore, completeChore, rejectChore } from '../lib/actions.js';
 import { addDays, percent, relativeDay, timeLabel, todayIn } from '../lib/format.js';
+import { isModuleAvailable } from '../../../shared/modules.js';
+import { viewerModuleTarget } from '../lib/modules.js';
 
 interface ChoresResponse {
   from: string;
@@ -20,8 +22,9 @@ interface ChoresResponse {
 }
 
 export function ChoresPage() {
-  const { profiles, me, timezone, can, mutate, notify, readOnly } = useApp();
+  const { profiles, me, timezone, can, mutate, notify, readOnly, settings, bootstrap } = useApp();
   const today = todayIn(timezone);
+  const showRewards = isModuleAvailable(settings, 'rewards', viewerModuleTarget(bootstrap));
   const [range, setRange] = useState(0);
   const from = addDays(today, -7);
   const to = addDays(today, range === 0 ? 2 : 14);
@@ -112,7 +115,7 @@ export function ChoresPage() {
         help="chores"
         actions={
           <div className="chip-row">
-            <a className="btn btn--sm" href="#rewards"><Icon name="trophy" size={14} /> Goals & rewards</a>
+            {showRewards ? <a className="btn btn--sm" href="#rewards"><Icon name="trophy" size={14} /> Goals & rewards</a> : null}
             <button className="chip" onClick={() => setRange(range === 0 ? 1 : 0)} data-focusable>
               <Icon name="calendar" size={13} /> {range === 0 ? 'Show 2 weeks' : 'Show today'}
             </button>
@@ -148,13 +151,15 @@ export function ChoresPage() {
           value={awaiting.length}
           sub={awaiting.length ? 'Waiting for a parent' : 'Nothing to review'}
         />
-        <Stat
-          icon="trophy"
-          accent="amber"
-          label={dash?.streak ? `Streak` : 'Rewards'}
-          value={dash?.streak ? `${dash.streak.days} day${dash.streak.days === 1 ? '' : 's'}` : '—'}
-          sub={dash?.streak ? `${dash.streak.points} points earned` : 'Points are hidden'}
-        />
+        {showRewards ? (
+          <Stat
+            icon="trophy"
+            accent="amber"
+            label={dash?.streak ? `Streak` : 'Rewards'}
+            value={dash?.streak ? `${dash.streak.days} day${dash.streak.days === 1 ? '' : 's'}` : '—'}
+            sub={dash?.streak ? `${dash.streak.points} points earned` : 'Points are hidden'}
+          />
+        ) : null}
       </div>
 
       <div className="three-col">
@@ -257,7 +262,7 @@ export function ChoresPage() {
                         <span>Needs approval</span>
                       </>
                     ) : null}
-                    {assignment.points > 0 ? (
+                    {showRewards && assignment.points > 0 ? (
                       <>
                         <span>·</span>
                         <span>{assignment.points} pts</span>
@@ -392,7 +397,7 @@ export function ChoresPage() {
         </div>
       </div>
 
-      <ChoreRewards />
+      {showRewards ? <ChoreRewards /> : null}
 
       <div className="action-bar">
         <button

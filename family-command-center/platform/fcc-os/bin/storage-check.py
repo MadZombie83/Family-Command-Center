@@ -10,6 +10,7 @@ import tempfile
 import sqlite3
 import re
 import datetime
+import stat
 
 MODES = {'persistent', 'temporary', 'installed', 'recovery'}
 ROLES = {'standalone', 'server', 'display'}
@@ -60,14 +61,40 @@ def ensure_data_owner(data, uid, gid):
     owned by root, so tmpfiles cannot repair it and fcc-server cannot create
     the database. The storage check runs as root before the server starts.
     """
-    for directory in (data, data / 'backups'):
-        directory.mkdir(mode=0o700, exist_ok=True)
-        os.chown(directory, uid, gid)
-        directory.chmod(0o700)
-    database = data / 'family-command-center.db'
-    for candidate in (database, database.with_name(database.name + '-wal'), database.with_name(database.name + '-shm')):
-        if candidate.exists():
-            os.chown(candidate, uid, gid)
+    # Open and validate descriptors before changing any ownership. In particular,
+    # never let a symlink in household-controlled storage redirect this root task.
+    descriptors = []
+    try:
+        data.mkdir(mode=0o700, exist_ok=True)
+        root_fd = os.open(data, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        descriptors.append(root_fd)
+        try:
+            os.mkdir('backups', mode=0o700, dir_fd=root_fd)
+        except FileExistsError:
+            pass
+        backup_fd = os.open('backups', os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=root_fd)
+        descriptors.append(backup_fd)
+        files = []
+        for name in ['family-command-center.db', 'family-command-center.db-wal', 'family-command-center.db-shm']:
+            try:
+                fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=root_fd)
+            except FileNotFoundError:
+                continue
+            descriptors.append(fd)
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                raise ValueError('Household database files must be regular files without extra hard links. FCC has not started.')
+            files.append(fd)
+        for fd in [root_fd, backup_fd]:
+            os.fchown(fd, uid, gid)
+            os.fchmod(fd, 0o700)
+        for fd in files:
+            os.fchown(fd, uid, gid)
+    except OSError as error:
+        raise ValueError('Unsafe or inaccessible household storage path. Symlinks are not allowed for the data root, backups or database files. FCC has not started.') from error
+    finally:
+        for fd in reversed(descriptors):
+            os.close(fd)
 
 def database_preflight(data, application_root):
     """Refuse downgrades and take a consistent snapshot before forward migrations."""

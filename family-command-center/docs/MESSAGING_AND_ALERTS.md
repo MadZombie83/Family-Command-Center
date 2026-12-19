@@ -66,9 +66,12 @@ per place per refresh, at most every five minutes, cached in SQLite.
 1. An alert is created or updated from the feed and stays `active`.
 2. It becomes `expired` **only** after a fully successful fetch for every watched
    place that no longer lists it, or when its own expiry time has passed.
-3. A failed fetch never expires anything. The snapshot keeps the last alert and
-   is returned with `stale: true` and the error, so an outage cannot read as an
-   all-clear.
+3. A failed fetch never expires anything. That includes a failed zone lookup, a
+   network error, a non-OK status, a malformed response without a `features`
+   list and a feature entry without an object `properties.id`. The snapshot
+   keeps the last alert and is returned with `stale: true`
+   and the error, so an outage cannot read as an all-clear. A working MET Norway
+   weather forecast never changes this NWS alert state.
 4. NWS test messages (`status: "Test"`) are discarded.
 5. Alerts are quoted as published. Household messages can never appear on the
    Alerts page and are never styled as official warnings.
@@ -80,7 +83,8 @@ per place per refresh, at most every five minutes, cached in SQLite.
 - `AlertBanner` sits above every page (including a TV) and shows the most serious
   active alert. It can be dismissed for the current set; a new alert reappears.
 - `/alerts` lists every active alert with its official text and instructions,
-  shows a stale notice when appropriate, and lets a parent add or remove watched
+  shows a stale notice when appropriate, hides the “No active official alerts”
+  notice while the feed is stale or failed, and lets a parent add or remove watched
   places by city/ZIP when the operator configures a Nominatim-compatible search
   provider, or by coordinates. See `WEATHER_PROVIDERS.md` for search setup and
   public-service restrictions.
@@ -117,7 +121,10 @@ Automated (`tests/messaging.test.ts`, `tests/alerts.test.ts`,
 - a TV reads messages and alerts but every write is `403`;
 - alert locations are permission-gated, the NWS client is stubbed to prove the
   cache/notification/lifecycle behaviour, an outage keeps the alert and marks it
-  stale, and a successful empty fetch expires it;
+  stale, a malformed payload, malformed feature entry or unresolved zone also
+  marks the feed stale, the
+  Alerts page hides the no-alert notice during an outage even with a working
+  MET forecast, and a successful empty fetch expires the alert;
 - the shared client feed gives every reader the same snapshot, coalesces
   concurrent refreshes and polls once, keeps the last official copy when a poll
   fails, and reloads only for `alerts` or `all` scopes.

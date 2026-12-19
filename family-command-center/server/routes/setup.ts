@@ -18,6 +18,7 @@ import {
   noteFailedAttempt,
   serializeCookie,
   SESSION_COOKIE,
+  setSessionKioskFingerprint,
   verifySecret,
 } from '../auth/session.js';
 import {
@@ -28,7 +29,9 @@ import {
   sessionToken,
   type AuthContext,
 } from '../auth/guards.js';
-import { tvDeviceKeyFromRequest, tvDevicePreferences } from '../auth/tv-interaction.js';
+import { screenKeyFromRequest, tvDeviceKeyFromRequest, tvDevicePreferences } from '../auth/tv-interaction.js';
+import { kioskDeviceFingerprint } from '../auth/kiosk-lock.js';
+import { bindKioskFingerprint, isKioskLocked } from '../services/frame.js';
 import { requestBoundary, requireSetupAccess, setupScreenAllowed } from '../auth/request-boundary.js';
 import { browserAdmission, INVITATION_REQUIRED, transitionSignIn } from './household-access.js';
 import { isSecureRequest } from '../auth/guards.js';
@@ -37,6 +40,7 @@ import { ensureTemplates } from '../services/trips.js';
 import { ensureAssignments } from '../services/chores.js';
 import { seedDemoData } from '../services/demo.js';
 import { getSettings } from '../services/household.js';
+import { MODULE_IDS, moduleStateFromActive } from '../../shared/modules.js';
 import { brandingRev, getBranding } from '../services/branding.js';
 
 const VERSION = APP_VERSION;
@@ -89,6 +93,27 @@ export default async function setupRoutes(app: FastifyInstance, config: AppConfi
     const tvPreferences = ctx
       ? { interactionMode: ctx.tvInteractionMode, pinInput: ctx.tvPinInput }
       : { interactionMode: 'display' as const, pinInput: screenPin };
+    // The server holds the tablet kiosk lock. A signed-in tablet is locked when
+    // its screen key, saved session fingerprint or current device fingerprint
+    // matches a locked row; a signed-out device from the same browser also sees
+    // the locked state so its sign-in screen can say so. The header is never
+    // the only proof, so clearing browser data cannot unlock the tablet.
+    const householdId = configured ? requireHouseholdRow().id : '';
+    const clientScreenKey = screenKeyFromRequest(request);
+    const fingerprint = configured ? kioskDeviceFingerprint(request) : '';
+    if (configured && ctx && ctx.kioskLocked && ctx.device !== 'tv' && fingerprint && !ctx.kioskFingerprint) {
+      // Upgrade an older locked row that has no fingerprint yet, then remember
+      // the browser on this session so a changed address keeps the lock.
+      if (clientScreenKey) bindKioskFingerprint(householdId, clientScreenKey, fingerprint);
+      if (isKioskLocked(householdId, { fingerprint })) {
+        setSessionKioskFingerprint(ctx.sessionId, fingerprint);
+      }
+    }
+    const kioskLocked = configured
+      ? ctx
+        ? ctx.kioskLocked
+        : isKioskLocked(householdId, { fingerprint })
+      : false;
     return {
       version: VERSION,
       serverTime: nowIso(),
@@ -121,6 +146,7 @@ export default async function setupRoutes(app: FastifyInstance, config: AppConfi
       me: ctx?.profile ?? null,
       permissions: ctx?.permissions ?? null,
       device: ctx?.device ?? null,
+      kioskLocked,
       tvInteractionMode: tvPreferences.interactionMode,
       tvPinInput: tvPreferences.pinInput,
       readOnly: ctx != null && ctx.device === 'tv' && (getSettings().tvReadOnly || ctx.tvViewerMode || ctx.tvFamilyMode),
@@ -151,6 +177,8 @@ export default async function setupRoutes(app: FastifyInstance, config: AppConfi
       .or(z.literal('').transform(() => undefined)),
     loadSampleData: z.boolean().optional(),
     color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+    /** Initial active module order; omitted means every default module. */
+    modules: z.array(z.enum(MODULE_IDS)).max(MODULE_IDS.length).optional(),
   });
 
   app.post('/api/setup', async (request, reply) => {
@@ -166,13 +194,20 @@ export default async function setupRoutes(app: FastifyInstance, config: AppConfi
     const householdId = newId('hh');
     const adminId = newId('prf');
 
+    const initialSettings = defaultSettings();
+    if (input.modules) {
+      const modules = moduleStateFromActive(input.modules);
+      initialSettings.modules = modules;
+      initialSettings.rewardsEnabled = modules.active.includes('rewards');
+    }
+
     tx(() => {
       run(
         'INSERT INTO household (id, name, timezone, settings, created_at, rev) VALUES (?, ?, ?, ?, ?, 1)',
         householdId,
         input.householdName,
         input.timezone,
-        JSON.stringify(defaultSettings()),
+        JSON.stringify(initialSettings),
         now,
       );
       run(
@@ -242,7 +277,12 @@ export default async function setupRoutes(app: FastifyInstance, config: AppConfi
     const admission = remote ? browserAdmission(request) ?? existing?.householdInvitationId ?? null : null;
     if (remote && !admission && !existing && !transitionSignIn()) throw ApiError.forbidden(INVITATION_REQUIRED);
     const row = checkLogin(request, body.profileId, body.secret);
-    const device = body.device ?? (request.headers['x-fcc-device'] as string) ?? 'web';
+    const fingerprint = kioskDeviceFingerprint(request);
+    const lockedBrowser = isKioskLocked(row.household_id, { fingerprint });
+    let device = body.device ?? (request.headers['x-fcc-device'] as string) ?? 'web';
+    // A locked browser is a tablet even if it opens a TV address. Keeping it a
+    // web session stops it from creating a new TV row while it signs in again.
+    if (device === 'tv' && lockedBrowser) device = 'web';
     if (remote && device === 'tv') throw ApiError.forbidden('Connect this television by scanning its QR with a signed-in parent’s phone.');
     const token = createSession(
       row.id,
@@ -251,6 +291,7 @@ export default async function setupRoutes(app: FastifyInstance, config: AppConfi
       config.sessionDays,
       admission,
       device === 'tv' ? tvDeviceKeyFromRequest(request) : null,
+      device !== 'tv' && lockedBrowser ? fingerprint : '',
     );
     reply.header(
       'Set-Cookie',
@@ -363,7 +404,10 @@ export default async function setupRoutes(app: FastifyInstance, config: AppConfi
     const admission = remote ? browserAdmission(request) ?? ctx.householdInvitationId : null;
     const body = loginSchema.parse(request.body);
     const row = checkLogin(request, body.profileId, body.secret);
-    const device = body.device ?? ctx.device;
+    const fingerprint = kioskDeviceFingerprint(request);
+    const lockedBrowser = isKioskLocked(ctx.household.id, { fingerprint });
+    let device = body.device ?? ctx.device;
+    if (device === 'tv' && lockedBrowser) device = 'web';
     if (remote && device === 'tv') throw ApiError.forbidden('Pair televisions on the household network.');
     const previous = sessionToken(request);
     const token = tx(() => {
@@ -375,6 +419,7 @@ export default async function setupRoutes(app: FastifyInstance, config: AppConfi
         config.sessionDays,
         admission,
         device === 'tv' ? tvDeviceKeyFromRequest(request) : null,
+        device !== 'tv' && lockedBrowser ? fingerprint : '',
       );
     });
     reply.header(

@@ -4,18 +4,31 @@ Source handoff received November 23, 2026 (target 0.7.0+). Release packaging is
 left to the owner: this file records what exists, what was built, and what is
 next so an interrupted session can resume without re-inspecting everything.
 
-## Current status (0.9.8, December 11, 2026)
+## Current status (1.0.0, December 17, 2026)
 
-This is still the November 23 messaging and alerts handoff. FCC 0.9.8 adds the
-wall Cookbook page; 0.9.7 added reading covers and the durable personal
-appearance. The messaging and alert model below is unchanged. Windows, macOS, Linux, Raspberry Pi, Android, Google
-TV, Tizen, Roku and the FCC OS images now ship from this source. The open items
-in "Not in the codebase yet" are still open.
+This is still the November 23 messaging and alerts handoff. FCC 1.0.0 adds
+all-device household appearance, delete actions for household records and TV
+screens, and TV/narrow-column layout fixes; 0.9.9 added the module organizer,
+guided first-run setup with the module step, Carribrary and Dishweaver marks,
+Kiosk Studio refinements and visual readability work; 0.9.8 added the wall
+Cookbook page and 0.9.7 added reading covers and the durable personal
+appearance. The messaging and alert model below is unchanged. Windows, macOS,
+Linux, Raspberry Pi, Android, Google TV, Tizen, Roku and the FCC OS images ship
+from this source. The open items in "Not in the codebase yet" are still open.
 
 Last updated **December 3, 2026** for the content below; current status checked
-**December 11, 2026** for 0.9.8.
+**December 17, 2026** for 1.0.0.
 See [MESSAGING_AND_ALERTS.md](MESSAGING_AND_ALERTS.md) for the data model,
-permission rules, lifecycle guarantees and verification.
+permission rules, lifecycle guarantees and verification. Visual refinement (verified before the 0.9.9 version bump; V-00 to V-04 partial,
+with screenshots and checks) is recorded in
+[VISUAL-REFINEMENT-STATUS.md](VISUAL-REFINEMENT-STATUS.md) and
+[VISUAL-BASELINE.md](VISUAL-BASELINE.md). The recovered source documents now sit
+at the repository root: [COMMERCIAL-RELEASE-READINESS.md](../COMMERCIAL-RELEASE-READINESS.md)
+(release gates), [IMPLEMENTATION.md](../IMPLEMENTATION.md) (original Kiosk Studio
+specification), [KIOSK_STUDIO_RECONCILIATION.md](KIOSK_STUDIO_RECONCILIATION.md)
+(reconciliation and reported conflicts) and
+[COMMERCIAL_READINESS_STATUS.md](COMMERCIAL_READINESS_STATUS.md) (gate snapshot;
+no gate marked PASS).
 
 ## Inspected inventory (what FCC already has)
 
@@ -28,7 +41,7 @@ permission rules, lifecycle guarantees and verification.
 | Notifications | `notifications` table, `server/services/notifications.ts` generates chore/bill/event reminders (quiet hours respected), `GET /api/notifications`, read/read-all, an `admin/test-notification` endpoint. 0.8.0 adds real device delivery (see below) |
 | Calendars | Google and Microsoft OAuth connections, subscribed ICS feeds, guest invitations for one event, all-day support, per-profile visibility |
 | Routine modules | Chores and rewards, groceries, cookbook and meal planner, bills with a finance unlock, trips |
-| Weather | Automatic NWS (US) / MET Norway (worldwide), provider-specific shared SQLite cache with random refresh, NWS-to-MET fallback, optional Open-Meteo commercial key, local solar phase, 16 local countryside images, ten WMO conditions, wind/precipitation/daylight, an icon badge and an animated sky from the supplied weather pack |
+| Weather | Automatic NWS (US) / MET Norway (worldwide), provider-specific shared SQLite cache with random refresh, NWS-to-MET fallback, optional Open-Meteo commercial key, local solar phase, 16 local countryside images, ten WMO conditions, wind/precipitation/daylight, an icon badge and an animated sky from the supplied weather pack; protected original and household landscape scene packs stored in SQLite, with template download, ZIP import, editable copies and per-scene replacement |
 | Display | Canvas renderer for 16 seasonal scenes, kiosk panels and rotation, display protection, TV read-only mode and Exit confirmation |
 | Offline | Device-scoped change queue with safe replay, cached resources, service worker shell (no background push handler) |
 | Ops | One-command backup/restore/export, diagnostics, installers for Linux, Windows and macOS, Raspberry Pi archive and card image, Android and Google TV apps, Tizen widget, Roku sideload package and FCC OS images |
@@ -53,7 +66,7 @@ permission rules, lifecycle guarantees and verification.
 | 5 | Emergency coordination (broadcasts, acknowledgements, check-ins, plans) | Partial: announcements and emergency broadcasts with per-person confirmations ship; check-ins and preparedness plans do not |
 | 6 | Visual integration of weather/alerts | Done: routine weather art, icons, ambient scenes, and alert-driven tornado, flood and wildfire warnings that pause seasonal showings |
 | 7 | Broader alert sources (IPAWS access, state/local feeds) | Not started; access requirements unverified |
-| 8 | Hardening and regression testing | Ongoing. The 241 of 242 count is the November 23 baseline, not the 0.9.8 result; run `npm test` for the current count. Typecheck passes for 0.9.8. |
+| 8 | Hardening and regression testing | Ongoing. The 241 of 242 count is the November 23 baseline, not the 1.0.0 result; run `npm test` for the current count. Typecheck passes for 1.0.0. |
 
 ## Alert-driven sky (December 2, 2026)
 

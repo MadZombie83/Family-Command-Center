@@ -253,6 +253,22 @@ try {
   assert.equal(apiWeather.fallback, true);
   assert.equal(apiWeather.attributionUrl, 'https://www.met.no/');
   assert.equal(apiWeather.attributionLicense, 'CC BY 4.0');
+
+  // Reloading the TV reuses the valid cached forecast instead of asking
+  // MET Norway (or the failed NWS fallback path) again.
+  const metBeforeReload = metCalls;
+  const nwsPointsBeforeReload = nwsPointCalls;
+  await evaluate(`window.__beforeWeatherReload = true`);
+  await call('Page.reload', { ignoreCache: true });
+  await waitFor(`document.readyState === 'complete' && window.__beforeWeatherReload !== true`);
+  await waitFor(`document.querySelector('.kiosk-root')!==null || document.querySelector('[data-focus-key="viewer-household"]')!==null`);
+  if (await evaluate(`document.querySelector('.kiosk-root')===null`)) {
+    await waitFor(`document.querySelector('[data-focus-key="viewer-household"]')?.matches(':disabled')===false`);
+    await evaluate(`document.querySelector('[data-focus-key="viewer-household"]').click()`);
+    await waitFor(`document.querySelector('.kiosk-root')!==null`);
+  }
+  assert.equal(metCalls, metBeforeReload, 'reloading the TV reuses the cached MET forecast');
+  assert.equal(nwsPointCalls, nwsPointsBeforeReload, 'reloading the TV does not retry NWS while the cache is valid');
   assert.deepEqual(exceptions, [], 'no runtime exceptions');
   console.log(JSON.stringify({
     result: 'passed',
@@ -261,6 +277,7 @@ try {
       'family display weather page links MET Norway and CC BY 4.0',
       'family display weather page labels the backup provider',
       'the API reading is MET with fallback=true',
+      'reloading the TV reuses the valid cached forecast without another provider request',
     ],
     nwsPointCalls,
     metCalls,

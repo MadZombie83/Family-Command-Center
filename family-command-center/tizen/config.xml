@@ -12,7 +12,7 @@
   fail"). Replace the IDs before publishing if your certificate requires it.
 -->
 <widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"
-        id="http://family-command-center.local/tv" version="0.9.8"
+        id="http://family-command-center.local/tv" version="1.0.0"
         viewmodes="maximized" required_version="6.0">
   <tizen:application id="FamCmdCtr1.FamilyCommandCenter" package="FamCmdCtr1"
                      required_version="6.0" />
@@ -30,6 +30,8 @@
   <!-- Number keys on a Samsung remote are not delivered to the page until the
        TV app registers them with the TVInputDevice API. -->
   <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice" />
+  <!-- Stable TV identity for Family Frame screen settings across widget updates. -->
+  <tizen:privilege name="http://developer.samsung.com/privilege/productinfo" />
 
   <!-- The household server runs on the home LAN over plain HTTP. -->
   <access origin="*" subdomains="true" />

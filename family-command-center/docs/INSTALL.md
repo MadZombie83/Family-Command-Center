@@ -9,11 +9,13 @@ way.
 
 ## Release packages
 
-Current release: **0.9.8**.
+Current release: **1.0.0**.
 
 `npm run package` produces ready-to-install artifacts in `release/<version>/`
-(for example `release/0.9.1/`). Each version writes its own folder, so an older
-release and its `SHA256SUMS` stay available when a newer one is built:
+(for example `release/1.0.0/`). Each version writes its own folder, so an older
+release and its `SHA256SUMS` stay available when a newer one is built. The table
+also lists the Raspberry Pi card image and FCC OS images, which are built
+separately as noted below:
 
 | Artifact | For |
 | --- | --- |
@@ -30,13 +32,16 @@ release and its `SHA256SUMS` stay available when a newer one is built:
 | `*-android.apk` | Android phone/tablet: thin app that connects to your server |
 | `*-google-tv.apk` | Google TV / Android TV: native TV app with remote setup and QR pairing |
 | `*-roku.zip` | Roku: sideload source ZIP; Roku signs it on the TV |
-| `*-tizen.wgt` | Samsung TV; signed for the configured Samsung TV certificate |
+| `*-tizen.wgt` | Samsung TV; unsigned generic widget, sign it with a Samsung certificate before installing |
 | `FCC-OS-Live-amd64.iso` | FCC OS live ISO: the same appliance image for a virtual machine or a disc |
 | `SHA256SUMS` | Checksums for the downloads |
 
-The Android and Google TV APKs are only included when an Android SDK is
-available, and the Windows `.exe` needs NSIS (`--nsis /path/to/makensis` or
-`MAKENSIS`). Amazon Fire APKs are store-specific and are built separately with
+The Android and Google TV APKs are included when an Android SDK and JDK 17+
+are available, and the Windows `.exe` needs NSIS. The scripts find local tools
+in `.tools/android-sdk`, `.tools/jdk17` and `.tools/nsis`, or accept `--sdk`,
+`--jdk`, `ANDROID_SDK_ROOT`, `ANDROID_HOME`, `JAVA_HOME`, `--nsis` and
+`MAKENSIS`.
+Amazon Fire APKs are store-specific and are built separately with
 `npm run amazon:build`; see [`FIRE_OS.md`](FIRE_OS.md). Without them the build skips that artifact; it never reuses an APK
 from an older version. The Raspberry Pi card image is built separately with
 `npm run raspberry-pi:image`, and the FCC OS ISO/PC image with
@@ -84,18 +89,22 @@ Family Command Center listening on http://localhost:8123 (LAN: http://192.168.1.
 ```
 
 Open the LAN address on any device in the house, or open the Android app and
-choose the server the app finds on your Wi-Fi. The setup wizard asks for:
+choose the server the app finds on your Wi-Fi. The guided setup asks one easy
+question at a time, with a progress bar and plain hints. You can review and edit
+every answer before you finish:
 
-| Field | Notes |
+| Step | Notes |
 | --- | --- |
-| Household name | Shown in the header, e.g. "The Miller Family" |
-| Time zone | Pre-filled from the browser; used for all scheduling |
-| Your name | Becomes the administrator profile |
-| Password | Used for full sign-in, 8+ characters |
-| PIN | 4–8 digits, for quick sign-in on the TV and shared tablets |
-| Sample data | Optional; off by default. Safe to skip, and can be deleted later |
+| Family name | Shown in the header and on TV screens, e.g. "The Miller Family" |
+| Your name | Becomes the administrator profile; the first person in the home |
+| Password | Used for full sign-in, 8+ characters, with a Show/Hide control |
+| Quick PIN | Optional 4–8 digits, for fast sign-in on the TV and shared tablets |
+| Time zone | Pre-filled from the device; change it only if it is wrong |
+| Example data | Optional; off by default. Safe to skip, and can be deleted later |
+| Modules | Choose which modules are active and their order; the same organizer as **Settings → Modules** |
 
-After setup you can add the rest of the family in **Settings → Profiles**.
+After the review step, a short ready screen opens the new home. You can add the
+rest of the family in **Settings → Profiles**.
 
 Setup from a phone is open for the first hour after the server starts, and it
 closes for good as soon as the household exists. If that hour passes before you
@@ -190,8 +199,9 @@ Nothing is compiled on the Pi and no packages have to be installed first.
 Use a Pi 3, 4, 5 or Zero 2 W running the **64-bit** Raspberry Pi OS. 32-bit
 Raspberry Pi OS will not run it — Node.js 22 has no official `armv7` build.
 
-The release also has a ready SD-card image, `family-command-center-<version>-
-raspberry-pi-arm64.img`. It is the official Raspberry Pi OS Lite 64-bit image
+The Raspberry Pi card image (`family-command-center-<version>-
+raspberry-pi-arm64.img`) is built separately with `npm run raspberry-pi:image`.
+It is the official Raspberry Pi OS Lite 64-bit image
 with the archive already on the card. Write it with Raspberry Pi Imager or `dd`
 (it needs a 16 GB card or larger), boot the Pi, finish the first-run setup, then
 run `fcc-install`. That command unpacks the app into your home folder and runs
@@ -356,8 +366,10 @@ support for branding images.
 To build the APK yourself you need a JDK 17+ and an Android SDK with any
 Build-Tools and Platform from 34 up — install both from Android Studio's **SDK
 Manager**. The build finds an SDK configured through `ANDROID_SDK_ROOT`,
-`ANDROID_HOME`, `android/local.properties`, or the usual Android Studio
-location; pick a different one with `--sdk`:
+`ANDROID_HOME`, `android/local.properties`, the local `.tools/android-sdk`
+folder, or the usual Android Studio location; it also finds a JDK in
+`JAVA_HOME` or `.tools/jdk17`. Pick a different SDK with `--sdk`, or a
+different JDK with `--jdk`:
 
 ```bash
 npm run android:build -- --sdk "$HOME/Android/Sdk"

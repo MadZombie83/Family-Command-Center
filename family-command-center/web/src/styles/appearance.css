@@ -79,6 +79,21 @@
   align-items: start;
 }
 
+/* The settings column can be narrow: keep slider labels readable above
+   the controls instead of squeezing the text to one word per line. */
+.appearance__layout .setting-row {
+  flex-wrap: wrap;
+}
+
+.appearance__layout .setting-row__text {
+  flex: 1 1 180px;
+}
+
+.appearance__layout .slider-control {
+  width: 100%;
+  min-width: 0;
+}
+
 @media (max-width: 900px) {
   .appearance__layout {
     grid-template-columns: minmax(0, 1fr);
@@ -261,8 +276,22 @@
 
 /* TV: larger controls, generous hit areas, no hover-only affordances. */
 html[data-mode='tv'] .appearance__layout {
-  grid-template-columns: minmax(0, 1fr) 320px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
   gap: 22px;
+}
+
+/* A narrow TV cannot hold the 420px sliders plus row padding beside the
+   preview, so the preview moves below the controls instead of overlapping them. */
+html[data-mode='tv'] .appearance__controls {
+  flex: 1 1 424px;
+  min-width: 0;
+}
+
+html[data-mode='tv'] .appearance__side {
+  flex: 0 1 320px;
+  min-width: 0;
 }
 
 html[data-mode='tv'] .appearance__preview {

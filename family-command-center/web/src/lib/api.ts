@@ -37,6 +37,15 @@ function tvDeviceHeader(): Record<string, string> {
   }
 }
 
+/** Every browser sends its screen key so bootstrap can report this tablet's kiosk lock. */
+function screenDeviceHeader(): Record<string, string> {
+  try {
+    return { 'x-fcc-screen-key': frameDeviceKey() };
+  } catch {
+    return {};
+  }
+}
+
 interface RequestOptions {
   idempotencyKey?: string;
   signal?: AbortSignal;
@@ -53,6 +62,7 @@ async function request<T>(method: Method, path: string, body?: unknown, options:
         ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
         ...(options.idempotencyKey ? { 'idempotency-key': options.idempotencyKey } : {}),
         ...(options.device === 'tv' ? { 'x-fcc-device': 'tv' } : {}),
+        ...screenDeviceHeader(),
         ...tvDeviceHeader(),
       },
       body: body === undefined ? undefined : JSON.stringify(body),

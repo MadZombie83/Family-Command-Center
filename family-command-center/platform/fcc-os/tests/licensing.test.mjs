@@ -16,6 +16,14 @@ test('notice staging includes current licenses, source guidance and audited noti
  const result=await validateStagedLicenses(destination);assert.equal(result.sourceFiles,1);assert.equal(result.sourceArchivesIncludedInIso,false);
  assert.match(await readFile(path.join(destination,'FCC-LICENSE.txt'),'utf8'),/Source-Available Proprietary/);
  assert.match(await readFile(path.join(destination,'ARTWORK_PROVENANCE.md'),'utf8'),/ChatGPT/);
+ const readme=await readFile(path.join(destination,'README.md'),'utf8');
+ assert.match(readme,/not a\s+certification of this image/);
+ assert.match(readme,new RegExp('a'.repeat(64)));
+ assert.match(readme,/Application version: fixture-version/);
+ assert.match(await readFile(path.join(destination,'FCC-OS-NOTICES.md'),'utf8'),/final-image audit is a separate record/);
+ await assert.rejects(stat(path.join(destination,'inventory/audit-summary.json')));
+ const build=JSON.parse(await readFile(path.join(destination,'BUILD-LICENSING.json'),'utf8'));
+ assert.equal(build.applicationVersion,'fixture-version');assert.equal(build.finalImageReauditRequired,true);
  await assert.rejects(stat(path.join(destination,'sources')));
  await writeFile(path.join(destination,'unexpected-source.zip'),'must not be mapped into ISO');
  await assert.rejects(validateStagedLicenses(destination),/Unlisted file/);
@@ -31,6 +39,8 @@ test('missing or corrupt notice/source material and changed runtimes fail before
   await assert.rejects(inspectLicenseBundle(bundle,payload),/differs from the audited/);
   await writeFile(path.join(payload,file),original);
  }
+ await writeFile(path.join(bundle,'sources/example/source.txt'),'corrupt but still present');
+ await assert.rejects(inspectLicenseBundle(bundle,payload),/source checksum mismatch/);
  await rm(path.join(bundle,'sources/example/source.txt'));
  await assert.rejects(stageLicenseMaterials(path.join(work,'output'),{bundle,payload}));
  await assert.rejects(stat(path.join(work,'output')));

@@ -1,0 +1,552 @@
+/* ------------------------------------------------------------------------- */
+/* FCC Module Manager — tile organizer (registry-driven, theme-token colours) */
+/* ------------------------------------------------------------------------- */
+
+.module-manager {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  color: var(--text);
+}
+
+.module-manager__heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.module-manager__title {
+  margin: 0;
+  color: var(--text);
+  font-size: clamp(22px, 3vw, 29px);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+}
+
+.module-manager__subtitle {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.module-manager__heading-side {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 0 auto;
+}
+
+.module-manager__mark {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  flex: 0 0 auto;
+  border: 1px solid rgba(var(--accent-rgb), 0.28);
+  border-radius: 13px;
+  background: rgba(var(--accent-rgb), 0.08);
+  color: var(--accent-bright);
+}
+
+.module-manager__anim {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.module-manager__anim input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.module-manager__scope {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius);
+  background: rgba(var(--panel-2-rgb), 0.34);
+}
+
+.module-manager__scope .field {
+  margin: 0;
+}
+
+.module-manager__scope-note,
+.module-manager__help {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.module-manager__setup-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.module-manager__setup-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.module-manager__setup-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.module-manager__dependent-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid rgba(var(--amber-rgb), 0.35);
+  border-radius: var(--radius-sm);
+  background: rgba(var(--amber-rgb), 0.1);
+  color: var(--amber-bright);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.module-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-radius: 18px;
+  transition: background-color 160ms ease;
+}
+
+.module-section.is-drop-target {
+  background: rgba(var(--accent-rgb), 0.06);
+  box-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.28);
+}
+
+.module-section__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.module-section__head h4 {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.module-section__head span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.module-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-height: 54px;
+}
+
+.module-grid > li {
+  display: flex;
+  min-width: 0;
+}
+
+.module-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 106px;
+  margin: 0;
+  /* The top band is reserved for the grip and move controls, so they never
+     overlap the centred icon on narrow two-column phone tiles. */
+  padding: 32px 12px 11px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(var(--panel-2-rgb), 0.58);
+  color: var(--text);
+  box-shadow: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    box-shadow 160ms ease,
+    opacity 160ms ease,
+    transform 160ms ease;
+}
+
+.module-tile:focus {
+  outline: none;
+}
+
+.module-tile:focus-visible,
+.module-tile:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.module-tile--active {
+  border-color: rgba(var(--accent-rgb), 0.48);
+  background: linear-gradient(165deg, rgba(var(--panel-2-rgb), 0.96), rgba(var(--panel-rgb), 0.9));
+  color: var(--text);
+  box-shadow: none;
+}
+
+.module-tile--active .module-tile__icon {
+  color: var(--accent-bright);
+}
+
+.module-tile--inactive {
+  border-color: var(--line-soft);
+  background: var(--panel-3);
+  color: var(--muted);
+  box-shadow: none;
+}
+
+.module-tile--inactive .module-tile__icon {
+  color: var(--muted-2);
+}
+
+.module-tile--inactive .module-tile__name {
+  color: var(--muted);
+}
+
+.module-tile:hover {
+  border-color: rgba(var(--accent-rgb), 0.72);
+}
+
+.module-tile--inactive:hover {
+  border-color: var(--line);
+}
+
+.module-tile.is-dragging {
+  opacity: 0.42;
+}
+
+.module-tile.is-drop-target {
+  border-color: var(--accent-bright);
+  background: rgba(var(--accent-rgb), 0.18);
+  box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.28);
+}
+
+.module-tile__grip {
+  position: absolute;
+  top: 8px;
+  left: 9px;
+  color: var(--muted-2);
+  font-size: 13px;
+  line-height: 1;
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.module-tile__body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+}
+
+.module-tile__icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  color: inherit;
+}
+
+.module-tile__logo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 26%;
+  object-fit: contain;
+}
+
+.module-tile--inactive .module-tile__logo {
+  opacity: 0.55;
+  filter: saturate(0.55);
+}
+
+.module-tile__name {
+  max-width: 100%;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.module-tile__controls {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.module-tile__btn {
+  display: grid;
+  width: 25px;
+  height: 25px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0.78;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    opacity 140ms ease;
+}
+
+.module-tile__btn:hover,
+.module-tile__btn:focus-visible {
+  border-color: var(--line);
+  background: var(--surface-2);
+  color: var(--text);
+  opacity: 1;
+}
+
+.module-tile__btn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.module-tile__btn--toggle {
+  color: var(--accent-bright);
+}
+
+.module-tile--inactive .module-tile__btn--toggle {
+  color: var(--muted);
+}
+
+.module-tile__btn:disabled {
+  cursor: default;
+  opacity: 0.22;
+}
+
+.module-tile--tilebutton {
+  cursor: pointer;
+  font: inherit;
+  padding: 16px 12px 12px;
+  gap: 6px;
+}
+
+.module-tile--tilebutton .module-tile__body {
+  gap: 7px;
+}
+
+.module-tile__state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.module-tile--active .module-tile__state {
+  color: var(--accent-bright);
+}
+
+.module-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 2px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 550;
+  text-align: center;
+}
+
+.module-divider > span {
+  font-size: 15px;
+  line-height: 1;
+}
+
+.module-empty {
+  margin: 0;
+  padding: 14px 12px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  background: rgba(var(--panel-rgb), 0.25);
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.module-manager__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.module-dependency-dialog {
+  display: grid;
+  gap: 10px;
+}
+
+.module-dependency-dialog p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.module-dependency-dialog p.muted {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.module-visibility {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Rearrangement motion is opt-in through the Animate moves control. */
+.module-manager:not(.module-manager--animate) .module-tile,
+.module-manager:not(.module-manager--animate) .module-tile__btn,
+.module-manager:not(.module-manager--animate) .module-section {
+  transition: none;
+}
+
+@media (max-width: 760px) {
+  .module-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .module-tile {
+    min-height: 100px;
+    padding: 30px 10px 10px;
+    border-radius: 15px;
+  }
+
+  .module-manager__heading {
+    align-items: center;
+  }
+
+  .module-manager__heading-side {
+    flex-direction: column-reverse;
+    align-items: flex-end;
+    gap: 6px;
+  }
+
+  .module-manager__title {
+    font-size: 23px;
+  }
+}
+
+@media (max-width: 440px) {
+  .module-grid {
+    gap: 9px;
+  }
+
+  .module-tile {
+    min-height: 96px;
+    padding: 29px 8px 9px;
+    border-radius: 14px;
+    gap: 6px;
+  }
+
+  .module-tile__icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .module-tile__name {
+    font-size: 12.5px;
+  }
+
+  .module-tile__grip {
+    top: 6px;
+    left: 6px;
+    font-size: 11px;
+  }
+
+  .module-tile__controls {
+    top: 4px;
+    right: 4px;
+    gap: 0;
+  }
+
+  .module-tile__btn {
+    width: 23px;
+    height: 23px;
+    border-radius: 7px;
+  }
+
+  .module-divider {
+    padding-top: 12px;
+    font-size: 12px;
+  }
+
+  .module-manager__actions {
+    gap: 6px;
+  }
+
+  .module-manager__actions .spacer {
+    display: none;
+  }
+
+  .module-manager__actions .btn {
+    flex: 1 1 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .module-tile,
+  .module-tile__btn,
+  .module-section {
+    transition: none;
+  }
+}

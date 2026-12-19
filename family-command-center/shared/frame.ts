@@ -30,6 +30,18 @@ export interface FramePhoto {
   height: number;
   /** Cache-busted URL; the file never changes after upload. */
   fileUrl: string;
+  /** Small grid/thumbnail copy. Falls back to the original when none exists. */
+  thumbnailUrl: string;
+  /** Optimised full-screen copy for the TV. Falls back to the original. */
+  displayUrl: string;
+  /** True when this upload matched a photo already in the album. */
+  duplicate?: boolean;
+}
+
+export interface FrameStorageSettings {
+  maxPhotoBytes: number;
+  maxTotalBytes: number;
+  usedBytes: number;
 }
 
 export interface FrameInvite {
@@ -62,8 +74,9 @@ export function normalizeTvPinInputMode(value: unknown): TvPinInputMode {
 }
 
 /**
- * One television's own settings. A TV keeps a random key in local storage, so
- * two TVs in one house can start on different screens.
+ * One screen's own settings. A tablet or computer keeps a key in local storage;
+ * a Tizen TV derives a stable key from its hardware ID. Only a screen locked
+ * into Kiosk Studio (a tablet kiosk or a TV running the TV app) counts as a TV.
  */
 export interface FrameDeviceSettings {
   key: string;
@@ -79,6 +92,8 @@ export interface FrameDeviceSettings {
   interactionMode: TvInteractionMode;
   /** Physical number keys, the on-screen keypad, or both. */
   pinInput: TvPinInputMode;
+  /** True when this screen is locked into Kiosk Studio and counted as a TV. */
+  kioskLocked: boolean;
   /** Last time the TV asked for its photos; null until the TV opens FCC. */
   lastSeenAt: string | null;
 }
@@ -113,6 +128,12 @@ export interface FrameGuestView {
 }
 
 export const FRAME_MAX_BYTES = 12 * 1024 * 1024;
+export const FRAME_MAX_PHOTO_BYTES_CAP = 50 * 1024 * 1024;
+export const FRAME_DEFAULT_MAX_PHOTO_BYTES = FRAME_MAX_BYTES;
+export const FRAME_DEFAULT_MAX_TOTAL_BYTES = 2 * 1024 * 1024 * 1024;
+export const FRAME_MAX_TOTAL_BYTES_CAP = 100 * 1024 * 1024 * 1024;
+export const FRAME_PHOTO_BUNDLE_TYPE = 'application/vnd.fcc.frame-photo';
+export const FRAME_PHOTO_BUNDLE_MAGIC = 'FCCPHOTO1';
 export const FRAME_DEFAULT_SLIDESHOW_SECONDS = 12;
 export const FRAME_MAX_PHOTOS_PER_ALBUM = 500;
 
@@ -125,8 +146,68 @@ export function frameDefaultScreenName(count: number): string {
   return `TV ${Math.max(1, count)}`;
 }
 
-export function framePhotoFileUrl(id: string, uploadedAt: string): string {
-  return `/api/frame/photos/${encodeURIComponent(id)}/file?v=${encodeURIComponent(uploadedAt)}`;
+export type FramePhotoVariant = 'original' | 'display' | 'thumbnail';
+
+export function framePhotoFileUrl(
+  id: string,
+  uploadedAt: string,
+  variant: FramePhotoVariant = 'original',
+): string {
+  const suffix = variant === 'original' ? '' : `&variant=${variant}`;
+  return `/api/frame/photos/${encodeURIComponent(id)}/file?v=${encodeURIComponent(uploadedAt)}${suffix}`;
+}
+
+/**
+ * One upload may carry the original plus browser-optimised display and
+ * thumbnail copies. The small binary envelope avoids a multipart parser and
+ * keeps the raw JPEG/PNG route working for older clients and tests.
+ */
+export interface FramePhotoBundle {
+  original: Uint8Array;
+  display: Uint8Array | null;
+  thumbnail: Uint8Array | null;
+}
+
+export function parseFramePhotoBundle(bytes: Uint8Array): FramePhotoBundle {
+  const encoder = new TextEncoder();
+  const magic = encoder.encode(FRAME_PHOTO_BUNDLE_MAGIC);
+  if (bytes.length < magic.length + 4) throw new Error('The photo upload is incomplete.');
+  for (let index = 0; index < magic.length; index += 1) {
+    if (bytes[index] !== magic[index]) throw new Error('The photo upload is not valid.');
+  }
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const headerLength = view.getUint32(magic.length, false);
+  const headerStart = magic.length + 4;
+  if (headerLength < 2 || headerLength > 4096 || headerStart + headerLength > bytes.length) {
+    throw new Error('The photo upload is not valid.');
+  }
+  const headerText = new TextDecoder().decode(bytes.subarray(headerStart, headerStart + headerLength));
+  let header: { originalLength?: unknown; displayLength?: unknown; thumbnailLength?: unknown };
+  try {
+    header = JSON.parse(headerText) as typeof header;
+  } catch {
+    throw new Error('The photo upload is not valid.');
+  }
+  const lengthOf = (value: unknown): number => {
+    if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
+      throw new Error('The photo upload is not valid.');
+    }
+    return value;
+  };
+  const originalLength = lengthOf(header.originalLength);
+  const displayLength = lengthOf(header.displayLength);
+  const thumbnailLength = lengthOf(header.thumbnailLength);
+  if (originalLength === 0) throw new Error('The photo did not arrive. Try again.');
+  let offset = headerStart + headerLength;
+  if (offset + originalLength + displayLength + thumbnailLength !== bytes.length) {
+    throw new Error('The photo upload is incomplete. Try again.');
+  }
+  const original = bytes.subarray(offset, offset + originalLength);
+  offset += originalLength;
+  const display = displayLength > 0 ? bytes.subarray(offset, offset + displayLength) : null;
+  offset += displayLength;
+  const thumbnail = thumbnailLength > 0 ? bytes.subarray(offset, offset + thumbnailLength) : null;
+  return { original, display, thumbnail };
 }
 
 /** Clamp what a client sends so a bad request cannot blank a TV. */
@@ -148,6 +229,7 @@ export function normalizeFrameDeviceSettings(
       : FRAME_DEFAULT_SLIDESHOW_SECONDS,
     interactionMode: normalizeTvInteractionMode(input.interactionMode),
     pinInput: normalizeTvPinInputMode(input.pinInput),
+    kioskLocked: input.kioskLocked === true,
   };
 }
 

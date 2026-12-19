@@ -271,8 +271,62 @@
   text-align: right;
 }
 
-.frame-upload--done small { color: var(--green); }
+.frame-upload--done small,
+.frame-upload--duplicate small { color: var(--green); }
 .frame-upload--failed small { color: var(--red-bright); }
+
+.frame-upload__bar {
+  display: block;
+  width: 72px;
+  height: 5px;
+  flex: 0 0 72px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+
+.frame-upload__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 140ms ease;
+}
+
+.frame-upload-hint {
+  margin-top: 2px;
+}
+
+.frame-dropzone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 18px 14px;
+  border: 2px dashed var(--accent);
+  border-radius: var(--radius);
+  background: rgba(var(--accent-rgb), 0.1);
+  color: var(--text);
+  text-align: center;
+}
+
+.frame-settings--drop {
+  outline: 2px dashed var(--accent);
+  outline-offset: 4px;
+  border-radius: var(--radius);
+}
+
+.frame-storage__controls {
+  margin-top: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.frame-upload-card--drop {
+  outline: 2px dashed var(--accent);
+  outline-offset: 4px;
+}
 
 .frame-invites {
   margin-top: 16px;
@@ -368,6 +422,11 @@
   font-size: 12px;
 }
 
+.frame-screen__delete {
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
 .frame-check {
   display: flex;
   align-items: center;
@@ -457,5 +516,10 @@
   text-align: right;
 }
 
-.frame-sent__row--sent small { color: var(--green); }
+.frame-sent__row--sent small,
+.frame-sent__row--duplicate small { color: var(--green); }
 .frame-sent__row--failed small { color: var(--red-bright); }
+
+.frame-sent__row .btn {
+  flex: 0 0 auto;
+}

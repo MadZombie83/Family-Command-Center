@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { startServer, setupHousehold, login, client, restartableServer, type TestServer } from './helpers.js';
+import { get } from '../server/db.js';
 
 const TZ = 'America/Denver';
 const today = () =>
@@ -257,6 +258,16 @@ test('bills: recurring occurrence, paid vs autopay, budgets', async (t) => {
   const budgeted = await admin.json<any>(await admin.get('/api/bills'));
   assert.equal(budgeted.summary.totalBudgetCents, 40000);
   assert.equal(budgeted.summary.budgetLines[0].spentCents, 7999);
+
+  assert.equal((await admin.del(`/api/bills/${bill.id}/payments/${occurrence.periodKey}`)).status, 200);
+  const unpaidAgain = await admin.json<any>(await admin.get('/api/bills'));
+  assert.equal(unpaidAgain.monthOccurrences.find((o: any) => o.bill.id === bill.id).payment, null);
+  await admin.post(`/api/bills/${bill.id}/payments`, { periodKey: occurrence.periodKey, status: 'confirmed' });
+  assert.equal((await admin.del(`/api/bills/${bill.id}`)).status, 200);
+  const removedBill = await admin.json<any>(await admin.get('/api/bills'));
+  assert.equal(removedBill.bills.length, 0);
+  assert.equal(removedBill.monthOccurrences.filter((o: any) => o.bill.id === bill.id).length, 0);
+  assert.equal(get<{ count: number }>('SELECT COUNT(*) AS count FROM bill_payments WHERE bill_id = ?', bill.id)!.count, 0);
 });
 
 test('trips connect to the calendar, shopping list and chore list', async (t) => {
@@ -304,6 +315,19 @@ test('trips connect to the calendar, shopping list and chore list', async (t) =>
   const groceriesAgain = await admin.json<any>(await admin.get('/api/groceries'));
   assert.equal(groceriesAgain.items.filter((i: any) => i.name === 'Batteries').length, 1);
 
+  // Deleting the shopping item clears the trip's back-reference.
+  assert.equal((await admin.del(`/api/groceries/items/${toShopping.groceryItemId}`)).status, 200);
+  const unlinked = await admin.json<any>(await admin.get(`/api/trips/${tripId}`));
+  assert.equal(unlinked.packing.find((p: any) => p.id === batteries.id).groceryItemId, null);
+  assert.equal(unlinked.packing.find((p: any) => p.id === batteries.id).needToBuy, true);
+  // Clearing completed shopping items also clears the back-reference.
+  const reAdded = await admin.json<any>(await admin.post(`/api/trips/packing/${batteries.id}/to-shopping`));
+  assert.equal(reAdded.alreadyAdded, false);
+  await admin.post(`/api/groceries/items/${reAdded.groceryItemId}/toggle`, { done: true });
+  await admin.post('/api/groceries/clear-completed', {});
+  const cleared = await admin.json<any>(await admin.get(`/api/trips/${tripId}`));
+  assert.equal(cleared.packing.find((p: any) => p.id === batteries.id).groceryItemId, null);
+
   // Packing responsibility → assignee's chore list.
   await admin.patch(`/api/trips/packing/${batteries.id}`, { assignedTo: childId });
   const childChores = await admin.json<any>(
@@ -313,6 +337,12 @@ test('trips connect to the calendar, shopping list and chore list', async (t) =>
     childChores.assignments.some((a: any) => a.tripTaskId === batteries.id),
     'assigned packing should appear as a chore',
   );
+  assert.equal((await admin.del(`/api/trips/packing/${batteries.id}`)).status, 200);
+  const afterPackingDelete = await admin.json<any>(
+    await admin.get(`/api/chores?from=${today()}&to=${addDays(today(), 14)}&profileId=${childId}`),
+  );
+  assert.ok(!afterPackingDelete.assignments.some((a: any) => a.tripTaskId === batteries.id));
+  assert.equal(get<{ count: number }>("SELECT COUNT(*) AS count FROM chores WHERE title = 'Pack: Batteries'")!.count, 0);
 
   // Budget lines come from itinerary costs and trip expenses.
   await admin.post(`/api/trips/${tripId}/itinerary`, {
@@ -324,6 +354,45 @@ test('trips connect to the calendar, shopping list and chore list', async (t) =>
   });
   const budgeted = await admin.json<any>(await admin.get(`/api/trips/${tripId}`));
   assert.equal(budgeted.budget.lines.find((l: any) => l.category === 'Lodging').amountCents, 28000);
+
+  const itinerary = await admin.json<any>(await admin.post(`/api/trips/${tripId}/itinerary`, {
+    date: addDays(today(), 11), title: 'Temporary stop',
+  }));
+  assert.equal((await admin.del(`/api/trips/itinerary/${itinerary.id}`)).status, 200);
+  const extraPacking = await admin.json<any>(await admin.post(`/api/trips/${tripId}/packing`, { name: 'Delete me' }));
+  assert.equal((await admin.del(`/api/trips/packing/${extraPacking.id}`)).status, 200);
+  const task = await admin.json<any>(await admin.post(`/api/trips/${tripId}/tasks`, { title: 'Delete task' }));
+  assert.equal((await admin.del(`/api/trips/tasks/${task.id}`)).status, 200);
+  const meal = await admin.json<any>(await admin.post(`/api/trips/${tripId}/meals`, {
+    date: addDays(today(), 10), mealType: 'dinner', title: 'Delete meal',
+  }));
+  assert.equal((await admin.del(`/api/trips/meals/${meal.id}`)).status, 200);
+  const trimmed = await admin.json<any>(await admin.get(`/api/trips/${tripId}`));
+  assert.ok(!trimmed.itinerary.some((item: any) => item.title === 'Temporary stop'));
+  assert.ok(!trimmed.packing.some((item: any) => item.name === 'Delete me'));
+  assert.ok(!trimmed.tasks.some((item: any) => item.title === 'Delete task'));
+  assert.ok(!trimmed.meals.some((item: any) => item.title === 'Delete meal'));
+
+  const tent = trimmed.packing.find((item: any) => item.name === 'Tent') ?? trimmed.packing[0];
+  assert.ok(tent);
+  await admin.patch(`/api/trips/packing/${tent.id}`, { assignedTo: childId });
+  const beforeTripDelete = await admin.json<any>(
+    await admin.get(`/api/chores?from=${today()}&to=${addDays(today(), 14)}&profileId=${childId}`),
+  );
+  assert.ok(beforeTripDelete.assignments.some((a: any) => a.tripTaskId === tent.id));
+
+  assert.equal((await admin.del(`/api/trips/${tripId}`)).status, 200);
+  assert.equal((await admin.get(`/api/trips/${tripId}`)).status, 404);
+  const afterTripDelete = await admin.json<any>(
+    await admin.get(`/api/chores?from=${today()}&to=${addDays(today(), 14)}&profileId=${childId}`),
+  );
+  assert.ok(!afterTripDelete.assignments.some((a: any) => a.tripTaskId === tent.id));
+  const tripChore = get<{ count: number }>(
+    'SELECT COUNT(*) AS count FROM chores WHERE title = ?', `Pack: ${tent.name}`,
+  )!.count;
+  assert.equal(tripChore, 0, 'deleting a trip removes packing-generated chores');
+  const eventsAfterDelete = await admin.json<any>(await admin.get(`/api/events?from=${addDays(today(), 9)}&to=${addDays(today(), 15)}`));
+  assert.ok(!eventsAfterDelete.occurrences.some((o: any) => o.tripId === tripId));
 });
 
 test('calendar events expand series and survive a single-occurrence edit', async (t) => {

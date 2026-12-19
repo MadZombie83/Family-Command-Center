@@ -25,7 +25,8 @@
  * The server archives include production node_modules, so a household only needs
  * Node.js 22.5+ for the server tarball. The .deb, .exe and macOS app include the
  * runtime as well — no npm registry access at install time. Android needs an
- * Android SDK + JDK; see scripts/build-android.mjs. The Tizen .wgt is unsigned.
+ * Android SDK + JDK (the checkout's .tools copies are found automatically);
+ * see scripts/build-android.mjs. The Tizen .wgt is unsigned.
  */
 import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -33,6 +34,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { projectRoot } from './lib/config.mjs';
 import { findAndroidSdk } from './lib/android-sdk.mjs';
+import { findJdk } from './lib/jdk.mjs';
 import { ensureCaddy } from './lib/caddy.mjs';
 import { assertGenericTizenConfig } from './lib/distribution.mjs';
 import { stageReleaseApp } from './lib/stage-app.mjs';
@@ -49,10 +51,10 @@ const skipWindowsExe = has('skip-windows-exe');
 const skipMacos = has('skip-macos');
 const skipDeb = has('skip-deb');
 const skipRaspberryPi = has('skip-raspberry-pi');
-// Forward an explicit NSIS location so `npm run package -- --nsis /path` works
-// the same way it does for the Windows builder on its own.
+// Forward an explicit NSIS path; the Windows builder finds local, MAKENSIS or
+// PATH copies itself.
 const nsisFlag = args.indexOf('--nsis');
-const nsisPath = nsisFlag >= 0 ? args[nsisFlag + 1] : process.env.MAKENSIS;
+const nsisArg = nsisFlag >= 0 ? args[nsisFlag + 1] : undefined;
 
 const pkg = JSON.parse(readFileSync(path.join(projectRoot, 'package.json'), 'utf8'));
 const version = pkg.version ?? '0.4.0';
@@ -99,7 +101,8 @@ let googleTvPackage = null;
 if (!skipAndroid) {
   const sdk = findAndroidSdk(undefined, projectRoot);
   if (sdk) {
-    console.log(`==> Building the Android app (SDK: ${sdk})`);
+    const jdk = findJdk(undefined, projectRoot);
+    console.log(`==> Building the Android app (SDK: ${sdk}${jdk ? `, JDK: ${jdk}` : ''})`);
     run(process.execPath, ['scripts/build-android.mjs', '--sdk', sdk]);
     androidPackage = androidApk;
     if (!skipGoogleTv) {
@@ -113,7 +116,7 @@ if (!skipAndroid) {
     if (androidPackage || googleTvPackage) {
       console.log('==> Using the existing Android packages (no Android SDK found)');
     } else {
-      console.log(`==> Skipping Android and Google TV: install an Android SDK (Platform + Build-Tools 34+) or pass ANDROID_SDK_ROOT`);
+      console.log('==> Skipping Android and Google TV: install an Android SDK (Platform + Build-Tools 34+) or pass ANDROID_SDK_ROOT');
     }
   }
 }
@@ -284,7 +287,7 @@ if (!skipWindowsExe) {
     'scripts/build-windows-exe.mjs',
     '--app-dir', windowsStage,
     '--release', releaseDir,
-    ...(nsisPath ? ['--nsis', nsisPath] : []),
+    ...(nsisArg ? ['--nsis', nsisArg] : []),
   ], { stdio: 'inherit' });
   artifacts.push(path.join(releaseDir, `family-command-center-${version}-windows-setup.exe`));
 }

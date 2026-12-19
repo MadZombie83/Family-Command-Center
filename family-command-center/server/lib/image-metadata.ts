@@ -24,6 +24,17 @@ function isJpegMetadata(marker: number): boolean {
   return (marker >= 0xe1 && marker <= 0xef) || marker === 0xfe;
 }
 
+/** APPn and COM markers can also appear between JPEG scans. */
+function hasJpegMetadataAfterScan(scan: Buffer): boolean {
+  for (let offset = 0; offset + 1 < scan.length; offset += 1) {
+    if (scan[offset] !== 0xff) continue;
+    const marker = scan[offset + 1] ?? 0;
+    if (marker === 0x00 || marker === 0xff || (marker >= 0xd0 && marker <= 0xd7)) continue;
+    if ((marker >= 0xe0 && marker <= 0xef) || marker === 0xfe) return true;
+  }
+  return false;
+}
+
 function jpegSize(bytes: Buffer): { width: number; height: number } {
   // Walk the frame headers for a start-of-frame segment, which carries the size.
   let offset = 2;
@@ -51,8 +62,9 @@ function sanitizeJpeg(bytes: Buffer): SanitizedImage {
     const marker = bytes[offset + 1] ?? 0;
     if (marker === 0xff) { offset += 1; continue; }
     if (marker === JPEG_SOS) {
-      // Everything from the scan on is picture data.
-      parts.push(bytes.subarray(offset));
+      const scan = bytes.subarray(offset);
+      if (hasJpegMetadataAfterScan(scan)) throw new Error('JPEG metadata after the image scan is not supported.');
+      parts.push(scan);
       offset = bytes.length;
       break;
     }
@@ -75,8 +87,8 @@ function sanitizeJpeg(bytes: Buffer): SanitizedImage {
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
-/** Chunks that can carry text, time or an Exif block. Pixels stay in IDAT. */
-const PNG_METADATA = new Set(['eXIf', 'tEXt', 'iTXt', 'zTXt', 'tIME', 'iCCP', 'gAMA', 'cHRM', 'sRGB', 'pHYs', 'bKGD']);
+/** Only chunks needed to render the image. Unknown or ancillary chunks are dropped. */
+const PNG_RENDERING = new Set(['IHDR', 'PLTE', 'IDAT', 'IEND', 'tRNS', 'gAMA', 'cHRM', 'sRGB', 'sBIT', 'bKGD', 'pHYs']);
 
 function sanitizePng(bytes: Buffer): SanitizedImage {
   let offset = PNG_SIGNATURE.length;
@@ -92,7 +104,8 @@ function sanitizePng(bytes: Buffer): SanitizedImage {
       width = bytes.readUInt32BE(offset + 8);
       height = bytes.readUInt32BE(offset + 12);
     }
-    if (!PNG_METADATA.has(type)) parts.push(bytes.subarray(offset, end));
+    if (PNG_RENDERING.has(type)) parts.push(bytes.subarray(offset, end));
+    else if (type[0] === type[0]?.toUpperCase()) throw new Error('Unsupported PNG chunk.');
     offset = end;
     if (type === 'IEND') break;
   }
@@ -125,7 +138,8 @@ export function hasImageMetadata(bytes: Buffer): boolean {
       if (bytes[offset] !== 0xff) return false;
       const marker = bytes[offset + 1] ?? 0;
       if (marker === 0xff) { offset += 1; continue; }
-      if (marker === JPEG_SOS || marker === 0xd9) return false;
+      if (marker === JPEG_SOS) return hasJpegMetadataAfterScan(bytes.subarray(offset));
+      if (marker === 0xd9) return false;
       const length = bytes.readUInt16BE(offset + 2);
       if (length < 2) return false;
       if (isJpegMetadata(marker)) return true;
@@ -138,7 +152,7 @@ export function hasImageMetadata(bytes: Buffer): boolean {
     while (offset + 12 <= bytes.length) {
       const length = bytes.readUInt32BE(offset);
       const type = bytes.toString('ascii', offset + 4, offset + 8);
-      if (PNG_METADATA.has(type)) return true;
+      if (!PNG_RENDERING.has(type)) return true;
       offset += 12 + length;
       if (type === 'IEND') return false;
     }

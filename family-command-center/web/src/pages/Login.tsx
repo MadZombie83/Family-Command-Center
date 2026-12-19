@@ -114,6 +114,16 @@ export function LoginPage({ tv }: { tv: boolean }) {
           </span>
         </div>
 
+        {bootstrap?.kioskLocked ? (
+          <div className="banner" role="status">
+            <Icon name="lock" size={15} />
+            <span>
+              This tablet is locked into Kiosk Studio. Sign in to open it. A parent unlocks it
+              from another device under Settings → Family Frame → TV screens.
+            </span>
+          </div>
+        ) : null}
+
         {branding.welcomeMessage && !selected ? (
           <p className="auth-welcome">{branding.welcomeMessage}</p>
         ) : null}

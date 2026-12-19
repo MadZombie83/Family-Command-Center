@@ -72,6 +72,7 @@
 .kiosk-brand__text strong {
   display: block;
   font-size: 25px;
+  font-size: calc(25px * var(--kiosk-text-scale, 1));
   letter-spacing: -0.03em;
   line-height: 1.1;
 }
@@ -81,7 +82,9 @@
   margin-top: 4px;
   color: var(--muted);
   font-size: 15px;
+  font-size: calc(15px * var(--kiosk-text-scale, 1));
   font-weight: 700;
+  font-weight: calc(700 + var(--kiosk-font-weight-boost, 0));
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
@@ -94,7 +97,9 @@
 .kiosk-clock strong {
   display: block;
   font-size: 46px;
+  font-size: calc(46px * var(--kiosk-text-scale, 1));
   font-weight: 800;
+  font-weight: calc(800 + var(--kiosk-font-weight-boost, 0));
   letter-spacing: -0.04em;
   line-height: 1;
 }
@@ -104,11 +109,14 @@
   margin-top: 5px;
   color: var(--muted);
   font-size: 17px;
+  font-size: calc(17px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 10px;
   margin-left: 12px;
   transition: opacity 1.2s ease;
@@ -118,15 +126,19 @@
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  height: 56px;
-  padding: 0 20px;
+  height: auto;
+  min-height: 56px;
+  padding: 8px 20px;
+  line-height: 1.15;
   border: 1px solid rgba(var(--red-rgb), 0.55);
   border-radius: 13px;
   background: rgba(var(--red-rgb), 0.14);
   color: var(--text);
   font: inherit;
   font-size: 18px;
+  font-size: calc(18px * var(--kiosk-text-scale, 1));
   font-weight: 750;
+  font-weight: calc(750 + var(--kiosk-font-weight-boost, 0));
   cursor: pointer;
 }
 
@@ -236,6 +248,7 @@
 .kiosk-panel__head h2 {
   margin: 0;
   font-size: 29px;
+  font-size: calc(29px * var(--kiosk-text-scale, 1));
   letter-spacing: -0.03em;
   line-height: 1.1;
 }
@@ -244,13 +257,16 @@
   margin: 4px 0 0;
   color: var(--muted);
   font-size: 17px;
+  font-size: calc(17px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-count {
   margin-left: auto;
   color: var(--text-2);
   font-size: 16px;
+  font-size: calc(16px * var(--kiosk-text-scale, 1));
   font-weight: 700;
+  font-weight: calc(700 + var(--kiosk-font-weight-boost, 0));
   white-space: nowrap;
 }
 
@@ -304,7 +320,9 @@ html[data-mode='tv'] .kiosk-panel__body--scroll:focus-visible {
   display: block;
   color: var(--text);
   font-size: 21px;
+  font-size: calc(21px * var(--kiosk-text-scale, 1));
   font-weight: 800;
+  font-weight: calc(800 + var(--kiosk-font-weight-boost, 0));
   line-height: 1.15;
 }
 
@@ -313,7 +331,9 @@ html[data-mode='tv'] .kiosk-panel__body--scroll:focus-visible {
   margin-top: 4px;
   color: var(--muted);
   font-size: 15px;
+  font-size: calc(15px * var(--kiosk-text-scale, 1));
   font-weight: 600;
+  font-weight: calc(600 + var(--kiosk-font-weight-boost, 0));
 }
 
 .kiosk-day__events {
@@ -330,13 +350,16 @@ html[data-mode='tv'] .kiosk-panel__body--scroll:focus-visible {
   gap: 10px;
   min-width: 0;
   font-size: 19px;
+  font-size: calc(19px * var(--kiosk-text-scale, 1));
   line-height: 1.3;
 }
 
 .kiosk-event__time {
   color: var(--accent-bright);
   font-size: 16px;
+  font-size: calc(16px * var(--kiosk-text-scale, 1));
   font-weight: 800;
+  font-weight: calc(800 + var(--kiosk-font-weight-boost, 0));
   white-space: nowrap;
 }
 
@@ -345,6 +368,7 @@ html[data-mode='tv'] .kiosk-panel__body--scroll:focus-visible {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 700;
+  font-weight: calc(700 + var(--kiosk-font-weight-boost, 0));
 }
 
 .kiosk-event__where {
@@ -354,6 +378,7 @@ html[data-mode='tv'] .kiosk-panel__body--scroll:focus-visible {
   white-space: nowrap;
   color: var(--muted);
   font-size: 15px;
+  font-size: calc(15px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-person {
@@ -380,18 +405,22 @@ html[data-mode='tv'] .kiosk-panel__body--scroll:focus-visible {
   border: 2px solid var(--line);
   border-radius: 50%;
   font-size: 21px;
+  font-size: calc(21px * var(--kiosk-text-scale, 1));
   background: var(--surface-2);
 }
 
 .kiosk-person__head strong {
   font-size: 21px;
+  font-size: calc(21px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-person__count {
   margin-left: auto;
   color: var(--muted);
   font-size: 16px;
+  font-size: calc(16px * var(--kiosk-text-scale, 1));
   font-weight: 700;
+  font-weight: calc(700 + var(--kiosk-font-weight-boost, 0));
 }
 
 .kiosk-person__items {
@@ -407,6 +436,7 @@ html[data-mode='tv'] .kiosk-panel__body--scroll:focus-visible {
   gap: 8px;
   min-width: 0;
   font-size: 17px;
+  font-size: calc(17px * var(--kiosk-text-scale, 1));
   line-height: 1.3;
 }
 
@@ -420,6 +450,7 @@ html[data-mode='tv'] .kiosk-panel__body--scroll:focus-visible {
   margin-left: auto;
   color: var(--muted);
   font-size: 14px;
+  font-size: calc(14px * var(--kiosk-text-scale, 1));
   white-space: nowrap;
 }
 
@@ -482,7 +513,9 @@ button.kiosk-chore--action:disabled {
   margin: 0 0 4px;
   color: var(--accent);
   font-size: 12px;
+  font-size: calc(12px * var(--kiosk-text-scale, 1));
   font-weight: 700;
+  font-weight: calc(700 + var(--kiosk-font-weight-boost, 0));
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -502,7 +535,9 @@ button.kiosk-chore--approval:focus-visible,
   margin-left: 6px;
   color: var(--accent);
   font-size: 11px;
+  font-size: calc(11px * var(--kiosk-text-scale, 1));
   font-weight: 700;
+  font-weight: calc(700 + var(--kiosk-font-weight-boost, 0));
   letter-spacing: 0.04em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -512,6 +547,7 @@ button.kiosk-chore--approval:focus-visible,
   padding: 2px 0 0 27px;
   color: var(--muted);
   font-size: 15px;
+  font-size: calc(15px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-message {
@@ -528,21 +564,25 @@ button.kiosk-chore--approval:focus-visible,
 .kiosk-message strong {
   color: var(--text);
   font-size: 23px;
+  font-size: calc(23px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-message span {
   font-size: 17px;
+  font-size: calc(17px * var(--kiosk-text-scale, 1));
 }
 
 .kiosk-footer {
   display: flex;
   align-items: center;
   gap: 18px;
+  row-gap: 8px;
   flex-wrap: wrap;
   flex: 0 0 auto;
   padding: 0 4px;
   color: var(--muted);
   font-size: 15px;
+  font-size: calc(15px * var(--kiosk-text-scale, 1));
   transition: opacity 1.2s ease;
 }
 
@@ -616,6 +656,7 @@ button.kiosk-chore--approval:focus-visible,
   color: #fff;
   opacity: 0.28;
   font-size: 16px;
+  font-size: calc(16px * var(--kiosk-text-scale, 1));
   text-align: center;
   animation: kiosk-hint-fade 9s ease forwards;
 }
@@ -653,10 +694,12 @@ button.kiosk-chore--approval:focus-visible,
 
   .kiosk-clock strong {
     font-size: 38px;
+    font-size: calc(38px * var(--kiosk-text-scale, 1));
   }
 
   .kiosk-brand__text strong {
     font-size: 22px;
+    font-size: calc(22px * var(--kiosk-text-scale, 1));
   }
 
   .kiosk-day {
@@ -730,6 +773,30 @@ button.kiosk-chore--approval:focus-visible,
   }
 }
 
+/* Living-room readability for the wall display. The 1920 × 1080 canvas is
+   scaled as a whole, so these sizes stay consistent on every television. */
+.kiosk-root--scaled .kiosk-brand__text span { font-size: calc(17px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-clock span { font-size: calc(19px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-panel__head h1,
+.kiosk-root--scaled .kiosk-panel__head h2 { font-size: calc(32px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-panel__head p { font-size: calc(19px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-count { font-size: calc(19px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-day__label span { font-size: calc(24px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-day__label small { font-size: calc(17.5px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-event { font-size: calc(22px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-event__time { font-size: calc(18px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-event__where { font-size: calc(17px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-person__head strong { font-size: calc(24px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-person__count { font-size: calc(18px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-chore { font-size: calc(20px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-chore small { font-size: calc(16px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-approvals h3 { font-size: calc(15px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-chore__action { font-size: calc(14px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-more { font-size: calc(17.5px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-message strong { font-size: calc(27px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-message span { font-size: calc(20px * var(--kiosk-text-scale, 1)); }
+.kiosk-root--scaled .kiosk-footer { font-size: calc(17px * var(--kiosk-text-scale, 1)); }
+
 /* Selected panels fill the display, including a full-width single panel. */
 .kiosk-stage--selectable {
   display: grid;
@@ -739,4 +806,141 @@ button.kiosk-chore--approval:focus-visible,
 .kiosk-stage--selectable > .kiosk-panel { width: 100%; }
 @media (max-width: 700px) {
   .kiosk-stage--selectable { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ------------------------------------------------------------------------- */
+/* User-adjustable text scaling                                              */
+/* ------------------------------------------------------------------------- */
+
+/* One shared typography token cascades from the page to each panel. A panel
+   override replaces --kiosk-text-scale for its own subtree only; nothing uses
+   browser zoom or a layout transform. */
+.kiosk-page {
+  --kiosk-text-scale: var(--kiosk-page-text-scale, 1);
+  --kiosk-font-weight-boost: 0;
+}
+
+.kiosk-page--strong-text {
+  --kiosk-font-weight-boost: 150;
+}
+
+.kiosk-slot {
+  --kiosk-text-scale: var(--kiosk-slot-text-scale, var(--kiosk-page-text-scale, 1));
+}
+
+.kiosk-panel__body {
+  font-weight: 400;
+  font-weight: calc(400 + var(--kiosk-font-weight-boost, 0));
+}
+
+.kiosk-page--strong-text :where(strong, b) {
+  font-weight: 700;
+  font-weight: calc(700 + var(--kiosk-font-weight-boost, 0));
+}
+
+.kiosk-header {
+  flex-wrap: wrap;
+  row-gap: 10px;
+}
+
+.kiosk-brand__text,
+.kiosk-panel__title {
+  min-width: 0;
+}
+
+.kiosk-brand__text strong,
+.kiosk-brand__text span,
+.kiosk-panel__title h2,
+.kiosk-panel__title p {
+  overflow-wrap: break-word;
+}
+
+.kiosk-panel__head {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  row-gap: 6px;
+}
+
+.kiosk-panel__title {
+  flex: 1 1 180px;
+}
+
+.kiosk-count {
+  flex: 0 1 auto;
+  white-space: normal;
+  overflow-wrap: break-word;
+  text-align: right;
+}
+
+/* At larger scales panels scroll instead of cropping fixed-height grids and
+   card rows. Every word stays reachable with the TV remote or a swipe. */
+.kiosk-slot--large-text .kiosk-calendar-layout,
+.kiosk-slot--large-text .kiosk-calendar-week-board,
+.kiosk-slot--large-text .kiosk-calendar-week,
+.kiosk-slot--large-text .kiosk-week,
+.kiosk-slot--large-text .kiosk-kitchen,
+.kiosk-slot--large-text .kiosk-agenda,
+.kiosk-slot--large-text .kiosk-mydays,
+.kiosk-slot--large-text .kiosk-person-card {
+  height: auto;
+  min-height: 0;
+}
+
+.kiosk-slot--large-text .kiosk-calendar-layout {
+  min-height: 100%;
+  align-content: start;
+}
+
+.kiosk-slot--large-text .kiosk-calendar-week__events {
+  min-height: 0;
+  overflow: visible;
+}
+
+.kiosk-slot--large-text .kiosk-week__day,
+.kiosk-slot--large-text .kiosk-calendar-week__day {
+  min-height: 0;
+}
+
+.kiosk-slot--large-text .kiosk-list__name,
+.kiosk-slot--large-text .kiosk-chore > span:nth-child(2),
+.kiosk-slot--large-text .kiosk-event__title,
+.kiosk-slot--large-text .kiosk-event__where,
+.kiosk-slot--large-text .kiosk-goal span {
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+  overflow-wrap: break-word;
+}
+
+.kiosk-slot--large-text .kiosk-event {
+  grid-template-columns: minmax(72px, auto) minmax(0, 1fr);
+}
+
+.kiosk-slot--large-text .kiosk-event__where {
+  grid-column: 2;
+  max-width: none;
+}
+
+.kiosk-slot--large-text.kiosk-slot--full .kiosk-person-card {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.kiosk-slot--large-text.kiosk-slot--full .kiosk-person-card__reward {
+  grid-column: auto;
+  padding-left: 0;
+  border-left: 0;
+}
+
+.kiosk-slot--large-text .kiosk-photo-page footer {
+  flex-wrap: wrap;
+}
+
+.kiosk-slot--large-text .kiosk-list__row small,
+.kiosk-slot--large-text .kiosk-list__row strong {
+  white-space: normal;
+}
+
+.kiosk-slot--large-text .kiosk-panel__head {
+  padding-top: 14px;
+  padding-bottom: 14px;
 }

@@ -12,6 +12,7 @@ import type {
 } from './types.js';
 import type { WeatherData } from './display-visuals.js';
 import type { RewardMember } from './rewards.js';
+import type { MealRecipe } from './meal-planning.js';
 
 /**
  * FCC Kiosk Studio — versioned multi-page display model.
@@ -116,6 +117,17 @@ export const KIOSK_MODULE_IDS = [
 ] as const;
 export type KioskModuleId = typeof KIOSK_MODULE_IDS[number];
 
+export const KIOSK_PAGE_ACCESS = [
+  'any',
+  'manage_household',
+  'view_finances',
+  'manage_rewards',
+  'view_recipes',
+] as const;
+export type KioskPageAccess = typeof KIOSK_PAGE_ACCESS[number];
+
+export type KioskModuleInteraction = 'read-only' | 'actions';
+
 export interface KioskModuleDefinition {
   id: KioskModuleId;
   label: string;
@@ -123,6 +135,10 @@ export interface KioskModuleDefinition {
   icon: string;
   /** Slot sizes this module renders well in. */
   sizes: KioskSlotSize[];
+  /** Minimum signed-in permission for the module content. Server routes still enforce it. */
+  access: KioskPageAccess;
+  /** Whether an interactive authorized screen may take actions from this module. */
+  interaction: KioskModuleInteraction;
   /** Financial modules respect the server's finance permission and TV lock. */
   financial?: boolean;
   /** Hidden (with an explanatory state) when rewards are switched off. */
@@ -136,6 +152,8 @@ export const KIOSK_MODULES: KioskModuleDefinition[] = [
     description: 'The signed-in profile’s own chores, points and important dates.',
     icon: 'user',
     sizes: ['full', 'column', 'wide', 'box'],
+    access: 'any',
+    interaction: 'actions',
     rewards: true,
   },
   {
@@ -144,13 +162,17 @@ export const KIOSK_MODULES: KioskModuleDefinition[] = [
     description: 'Today and the week ahead, grouped by day.',
     icon: 'calendar',
     sizes: ['full', 'column', 'wide', 'box'],
+    access: 'any',
+    interaction: 'read-only',
   },
   {
     id: 'calendar',
     label: 'Full calendar',
-    description: 'A month grid with the next events beside it.',
+    description: 'A month grid, week planner or today view with coming events.',
     icon: 'calendar',
     sizes: ['full', 'column', 'wide', 'box'],
+    access: 'any',
+    interaction: 'read-only',
   },
   {
     id: 'chores',
@@ -158,6 +180,8 @@ export const KIOSK_MODULES: KioskModuleDefinition[] = [
     description: 'Per-person cards, progress, points and reward goals.',
     icon: 'checkSquare',
     sizes: ['full', 'column', 'wide', 'box'],
+    access: 'any',
+    interaction: 'actions',
     rewards: true,
   },
   {
@@ -166,6 +190,8 @@ export const KIOSK_MODULES: KioskModuleDefinition[] = [
     description: 'Points, reward progress and pending requests.',
     icon: 'trophy',
     sizes: ['full', 'column', 'wide', 'box'],
+    access: 'any',
+    interaction: 'read-only',
     rewards: true,
   },
   {
@@ -174,6 +200,8 @@ export const KIOSK_MODULES: KioskModuleDefinition[] = [
     description: 'The current shopping list and what is left.',
     icon: 'cart',
     sizes: ['full', 'column', 'wide', 'box'],
+    access: 'any',
+    interaction: 'actions',
   },
   {
     id: 'inventory',
@@ -181,20 +209,27 @@ export const KIOSK_MODULES: KioskModuleDefinition[] = [
     description: 'Pantry and household items marked low.',
     icon: 'package',
     sizes: ['full', 'column', 'wide', 'box'],
+    access: 'any',
+    interaction: 'read-only',
   },
   {
     id: 'meals',
     label: 'Meal plan',
-    description: "The week's meals, tonight's dinner, cook and servings.",
+    description: "The week's meals, tonight's recipe, cook and servings.",
     icon: 'utensils',
     sizes: ['full', 'column', 'wide'],
+    // Meal names stay visible to any profile; recipe details need view_recipes.
+    access: 'view_recipes',
+    interaction: 'actions',
   },
   {
     id: 'recipe',
     label: 'Tonight’s dinner',
-    description: 'The next planned dinner with cook and servings.',
+    description: 'The next planned dinner with recipe details, cook and servings.',
     icon: 'utensils',
     sizes: ['full', 'column', 'wide', 'box'],
+    access: 'view_recipes',
+    interaction: 'actions',
   },
   {
     id: 'cookbook',
@@ -203,6 +238,8 @@ export const KIOSK_MODULES: KioskModuleDefinition[] = [
     icon: 'book',
     // A box is too small to choose from and to read a method, so it stays off.
     sizes: ['full', 'column', 'wide'],
+    access: 'view_recipes',
+    interaction: 'actions',
   },
   {
     id: 'bills',
@@ -210,6 +247,8 @@ export const KIOSK_MODULES: KioskModuleDefinition[] = [
     description: 'Due dates and amounts. Withheld when finances are locked.',
     icon: 'receipt',
     sizes: ['full', 'column', 'wide', 'box'],
+    access: 'view_finances',
+    interaction: 'read-only',
     financial: true,
   },
   {
@@ -218,6 +257,8 @@ export const KIOSK_MODULES: KioskModuleDefinition[] = [
     description: 'Paid this month, remaining budget and category progress.',
     icon: 'wallet',
     sizes: ['full', 'column', 'wide', 'box'],
+    access: 'view_finances',
+    interaction: 'read-only',
     financial: true,
   },
   {
@@ -229,6 +270,8 @@ export const KIOSK_MODULES: KioskModuleDefinition[] = [
     // and camp meals stay on the full trips page. This keeps a legacy
     // four-panel Home (calendar, chores, groceries, trips) valid after opt-in.
     sizes: ['full', 'column', 'wide', 'box'],
+    access: 'any',
+    interaction: 'read-only',
   },
   {
     id: 'packing',
@@ -236,6 +279,8 @@ export const KIOSK_MODULES: KioskModuleDefinition[] = [
     description: 'Packing progress by category for the next trip.',
     icon: 'shirt',
     sizes: ['full', 'column', 'wide', 'box'],
+    access: 'any',
+    interaction: 'read-only',
   },
   {
     id: 'weather',
@@ -243,6 +288,8 @@ export const KIOSK_MODULES: KioskModuleDefinition[] = [
     description: 'Clock, conditions and forecast over the approved scenery.',
     icon: 'sun',
     sizes: ['full', 'wide', 'column'],
+    access: 'any',
+    interaction: 'read-only',
   },
   {
     id: 'clock',
@@ -250,6 +297,8 @@ export const KIOSK_MODULES: KioskModuleDefinition[] = [
     description: 'A large clock and date.',
     icon: 'clock',
     sizes: ['full', 'wide', 'column', 'box'],
+    access: 'any',
+    interaction: 'read-only',
   },
   {
     id: 'photos',
@@ -257,11 +306,21 @@ export const KIOSK_MODULES: KioskModuleDefinition[] = [
     description: 'The family photo album, one picture at a time.',
     icon: 'image',
     sizes: ['full', 'wide', 'column', 'box'],
+    access: 'any',
+    interaction: 'read-only',
   },
 ];
 
 export function moduleDefinition(id: KioskModuleId): KioskModuleDefinition {
   return KIOSK_MODULES.find((module) => module.id === id) ?? KIOSK_MODULES[0];
+}
+
+export function moduleAccessAllowed(
+  id: KioskModuleId,
+  permissions?: Record<string, boolean | undefined>,
+): boolean {
+  const access = moduleDefinition(id).access;
+  return access === 'any' || Boolean(permissions?.[access]);
 }
 
 export function moduleFits(id: KioskModuleId, slot: KioskSlotSize): boolean {
@@ -277,6 +336,73 @@ export function modulesForSlot(slot: KioskSlotSize): KioskModuleDefinition[] {
 
 export const KIOSK_DWELL_OPTIONS = [15, 20, 30, 45, 60, 90, 120, 180, 300] as const;
 export type KioskDwell = typeof KIOSK_DWELL_OPTIONS[number];
+
+/* ------------------------------ text scaling ----------------------------- */
+
+export const KIOSK_TEXT_SCALE_MIN = 75;
+export const KIOSK_TEXT_SCALE_MAX = 200;
+export const KIOSK_TEXT_SCALE_STEP = 5;
+export const KIOSK_TEXT_SCALE_OPTIONS: readonly number[] = Array.from(
+  { length: (KIOSK_TEXT_SCALE_MAX - KIOSK_TEXT_SCALE_MIN) / KIOSK_TEXT_SCALE_STEP + 1 },
+  (_, index) => KIOSK_TEXT_SCALE_MIN + index * KIOSK_TEXT_SCALE_STEP,
+);
+
+export const KIOSK_TEXT_PRESETS = [
+  { id: 'standard', name: 'Standard', scale: 100 },
+  { id: 'comfortable', name: 'Comfortable', scale: 110 },
+  { id: 'across-the-room', name: 'Across the Room', scale: 130 },
+  { id: 'extra-large', name: 'Extra Large', scale: 150 },
+] as const;
+export type KioskTextPresetId = typeof KIOSK_TEXT_PRESETS[number]['id'];
+
+export const kioskTextScaleSchema = z
+  .number()
+  .int()
+  .min(KIOSK_TEXT_SCALE_MIN)
+  .max(KIOSK_TEXT_SCALE_MAX)
+  .multipleOf(KIOSK_TEXT_SCALE_STEP);
+
+export function isKioskTextScale(value: unknown): value is number {
+  return typeof value === 'number'
+    && Number.isInteger(value)
+    && value >= KIOSK_TEXT_SCALE_MIN
+    && value <= KIOSK_TEXT_SCALE_MAX
+    && value % KIOSK_TEXT_SCALE_STEP === 0;
+}
+
+/** Snap any stored value to the nearest allowed 5% step and clamp 75–200. */
+export function normalizeKioskTextScale(value: unknown, fallback = 100): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  const snapped = Math.round(value / KIOSK_TEXT_SCALE_STEP) * KIOSK_TEXT_SCALE_STEP;
+  return Math.min(KIOSK_TEXT_SCALE_MAX, Math.max(KIOSK_TEXT_SCALE_MIN, snapped));
+}
+
+export function kioskTextPresetName(scale: number): string | null {
+  return KIOSK_TEXT_PRESETS.find((preset) => preset.scale === scale)?.name ?? null;
+}
+
+export function kioskTextScaleLabel(scale: number): string {
+  const name = kioskTextPresetName(scale);
+  return name ? `${name} · ${scale}%` : `${scale}%`;
+}
+
+/** Effective typography for a page after display, slide and widget inheritance. */
+export interface KioskPageTextStyle {
+  pageScale: number;
+  strongText: boolean;
+  widgetScales: number[];
+}
+
+export function kioskPageTextStyle(
+  studio: { textScale?: number; strongText?: boolean },
+  page: Pick<KioskPage, 'textScale' | 'strongText' | 'moduleTextScales' | 'modules'>,
+): KioskPageTextStyle {
+  const pageScale = normalizeKioskTextScale(page.textScale ?? studio.textScale ?? 100);
+  const strongText = page.strongText ?? studio.strongText ?? false;
+  const widgetScales = page.modules.map((_, index) =>
+    normalizeKioskTextScale(page.moduleTextScales?.[index] ?? pageScale));
+  return { pageScale, strongText, widgetScales };
+}
 
 export const KIOSK_PRESET_IDS = [
   'overview',
@@ -306,14 +432,13 @@ export const kioskScheduleSchema = z
   });
 export type KioskSchedule = z.infer<typeof kioskScheduleSchema>;
 
-export const KIOSK_PAGE_ACCESS = [
-  'any',
-  'manage_household',
-  'view_finances',
-  'manage_rewards',
-  'view_recipes',
-] as const;
-export type KioskPageAccess = typeof KIOSK_PAGE_ACCESS[number];
+export const KIOSK_CALENDAR_VIEWS = ['month', 'week', 'day'] as const;
+export type KioskCalendarView = typeof KIOSK_CALENDAR_VIEWS[number];
+
+export const kioskPageOptionsSchema = z.object({
+  calendar: z.object({ view: z.enum(KIOSK_CALENDAR_VIEWS) }).strict().optional(),
+}).strict();
+export type KioskPageOptions = z.infer<typeof kioskPageOptionsSchema>;
 
 export const kioskPageSchema = z.object({
   id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/),
@@ -323,6 +448,10 @@ export const kioskPageSchema = z.object({
   layout: z.enum(KIOSK_LAYOUT_IDS),
   /** One entry per slot; null leaves the slot empty. */
   modules: z.array(z.enum(KIOSK_MODULE_IDS).nullable()).min(1).max(6),
+  /** Per-module options, such as the calendar view. */
+  options: kioskPageOptionsSchema.default({}),
+  /** Named display ids this page may appear on; empty means every display. */
+  visibleOnDisplays: z.array(z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/)).max(9).default([]),
   dwellSeconds: z.number().int().min(10).max(600),
   transition: z.enum(['slide', 'fade', 'none']).nullable().default(null),
   /** Financial page: excluded from unattended rotation while finances are locked. */
@@ -334,6 +463,12 @@ export const kioskPageSchema = z.object({
   /** Skip the page while its modules have nothing to show. */
   skipWhenEmpty: z.boolean().default(false),
   schedule: kioskScheduleSchema.nullable().default(null),
+  /** Slide text scale; null inherits the display default. */
+  textScale: kioskTextScaleSchema.nullable().default(null),
+  /** Heavier text on this slide; null inherits the display default. */
+  strongText: z.boolean().nullable().default(null),
+  /** Optional per-panel text scale, in slot order; null inherits the slide. */
+  moduleTextScales: z.array(kioskTextScaleSchema.nullable()).max(6).default([]),
 });
 export type KioskPage = z.infer<typeof kioskPageSchema>;
 
@@ -348,6 +483,10 @@ export const kioskDisplaySchema = z
     idlePauseSeconds: z.number().int().min(10).max(600),
     homePageId: z.string().min(1),
     pages: z.array(kioskPageSchema).min(1).max(12),
+    /** Default text scale for this display, independent of other displays. */
+    textScale: kioskTextScaleSchema.default(100),
+    /** Heavier default font weight for this display. */
+    strongText: z.boolean().default(false),
   })
   .superRefine((display, ctx) => validatePageSet(display.pages, display.homePageId, ctx));
 export type KioskDisplay = z.infer<typeof kioskDisplaySchema>;
@@ -384,6 +523,9 @@ export const kioskStudioSchema = z
     idlePauseSeconds: z.number().int().min(10).max(600),
     homePageId: z.string().min(1),
     pages: z.array(kioskPageSchema).min(1).max(12),
+    /** Household default text scale; named displays keep their own defaults. */
+    textScale: kioskTextScaleSchema.default(100),
+    strongText: z.boolean().default(false),
     /** Optional independent page sets for named displays/rooms. */
     displays: z.array(kioskDisplaySchema).max(8).default([]),
     /** Optional page sets per household profile. */
@@ -427,6 +569,8 @@ function validatePageSet(pages: KioskPage[], homePageId: string, ctx: z.Refineme
     ctx.addIssue({ code: 'custom', path: ['homePageId'], message: 'The Home page cannot require a finance unlock.' });
   } else if (home.requiredAccess !== 'any') {
     ctx.addIssue({ code: 'custom', path: ['homePageId'], message: 'The Home page cannot require a restricted access level.' });
+  } else if (home.visibleOnDisplays.length) {
+    ctx.addIssue({ code: 'custom', path: ['homePageId'], message: 'The Home page must stay visible on every display.' });
   }
 }
 
@@ -463,10 +607,17 @@ function validatePageSlots(page: KioskPage, ctx: z.RefinementCtx): void {
 
 export type KioskStudio = z.infer<typeof kioskStudioSchema>;
 
+export interface KioskMealEntry extends MealPlanEntry {
+  /** Saved recipe snapshot, sent only when the viewer may see recipes. */
+  recipe?: MealRecipe;
+}
+
 export interface KioskDisplayData {
   dashboard: DashboardData;
   month: { month: string; first: string; last: string; events: EventOccurrence[] };
-  meals: { weekStart: string; entries: MealPlanEntry[] } | null;
+  /** Six-week grid window (inclusive dates) so month, week and day views share events. */
+  calendar?: { from: string; to: string; events: EventOccurrence[] };
+  meals: { weekStart: string; entries: KioskMealEntry[] } | null;
   inventory: InventoryItem[];
   trip: KioskTrip | null;
   rewards: RewardMember[];
@@ -530,8 +681,9 @@ export interface KioskPreset {
 }
 
 /**
- * The seven page presets from the design handoff. Overview is migrated from the
- * household's existing panel choices instead of being hardcoded.
+ * The design-handoff presets plus the later Cookbook preset. Overview is the
+ * newer Family overview (chores and calendar); an untouched pre-0.9.8 Studio
+ * overview page is upgraded to it by normalizeKioskStudio().
  */
 export const KIOSK_PRESETS: KioskPreset[] = [
   {
@@ -554,7 +706,7 @@ export const KIOSK_PRESETS: KioskPreset[] = [
     enabled: true,
     requiresUnlock: false,
     skipWhenEmpty: false,
-    description: 'Month grid with family colours and the next events.',
+    description: 'Month, week or day calendar with category colours and the next events.',
   },
   {
     id: 'chores',
@@ -576,7 +728,7 @@ export const KIOSK_PRESETS: KioskPreset[] = [
     enabled: true,
     requiresUnlock: false,
     skipWhenEmpty: false,
-    description: "This week's meals, the shopping list and low stock.",
+    description: "This week's meals, tonight's recipe, the shopping list and low stock.",
   },
   {
     id: 'cookbook',
@@ -639,6 +791,8 @@ export function personalPage(id = 'my-day'): KioskPage {
     enabled: true,
     layout: 'full',
     modules: ['personal'],
+    options: {},
+    visibleOnDisplays: [],
     dwellSeconds: 45,
     transition: null,
     requiresUnlock: false,
@@ -646,6 +800,9 @@ export function personalPage(id = 'my-day'): KioskPage {
     requiredAccess: 'any',
     skipWhenEmpty: false,
     schedule: null,
+    textScale: null,
+    strongText: null,
+    moduleTextScales: [],
   };
 }
 
@@ -666,6 +823,8 @@ export function presetPage(
     enabled: definition.enabled,
     layout: definition.layout,
     modules: [...definition.modules],
+    options: {},
+    visibleOnDisplays: [],
     dwellSeconds: definition.dwellSeconds,
     transition: null,
     requiresUnlock: definition.requiresUnlock,
@@ -673,6 +832,9 @@ export function presetPage(
     requiredAccess: 'any',
     skipWhenEmpty: definition.skipWhenEmpty,
     schedule: null,
+    textScale: null,
+    strongText: null,
+    moduleTextScales: [],
   };
 }
 
@@ -690,6 +852,8 @@ export function defaultKioskStudio(): KioskStudio {
     idlePauseSeconds: 45,
     homePageId: 'overview',
     pages,
+    textScale: 100,
+    strongText: false,
     displays: [],
     profiles: [],
   };
@@ -705,6 +869,8 @@ export function kioskStudioForDisplay(studio: KioskStudio, displayId: string | n
     idlePauseSeconds: display.idlePauseSeconds,
     homePageId: display.homePageId,
     pages: display.pages,
+    textScale: normalizeKioskTextScale(display.textScale, normalizeKioskTextScale(studio.textScale)),
+    strongText: display.strongText ?? studio.strongText ?? false,
   };
 }
 
@@ -759,7 +925,91 @@ export function profileCanEditOwn(studio: KioskStudio, profileId: string | null 
 }
 
 function clonePages(pages: KioskPage[]): KioskPage[] {
-  return pages.map((page) => ({ ...page, modules: [...page.modules], schedule: page.schedule ? { ...page.schedule, days: [...page.schedule.days] } : null }));
+  return pages.map((page) => ({
+    ...page,
+    modules: [...page.modules],
+    options: page.options?.calendar ? { calendar: { ...page.options.calendar } } : {},
+    visibleOnDisplays: [...(page.visibleOnDisplays ?? [])],
+    schedule: page.schedule ? { ...page.schedule, days: [...page.schedule.days] } : null,
+    moduleTextScales: [...(page.moduleTextScales ?? [])],
+  }));
+}
+
+export function calendarViewForPage(page?: Pick<KioskPage, 'options'> | null): KioskCalendarView {
+  const view = page?.options?.calendar?.view;
+  return (KIOSK_CALENDAR_VIEWS as readonly string[]).includes(String(view))
+    ? (view as KioskCalendarView)
+    : 'month';
+}
+
+/**
+ * Internal key for the household default screens (no display key). A page may
+ * be visible there and on selected named displays at the same time.
+ */
+export const HOUSEHOLD_DEFAULT_DISPLAY = 'default';
+
+/**
+ * Keep only real display keys (plus the household default marker) and fold
+ * "every screen" back to the empty list. Stale or duplicate ids are dropped;
+ * a stale-only list falls back to every screen instead of hiding the page.
+ */
+export function canonicalDisplayVisibility(
+  visible: readonly string[],
+  displayIds: readonly string[],
+): string[] {
+  const allowed = new Set<string>([HOUSEHOLD_DEFAULT_DISPLAY, ...displayIds]);
+  const next = [...new Set(visible.filter((id) => allowed.has(id)))];
+  if (!next.length) return [];
+  if (next.includes(HOUSEHOLD_DEFAULT_DISPLAY) && displayIds.every((id) => next.includes(id))) return [];
+  return next;
+}
+
+/** Effective selected screens for the Page Manager checkboxes. */
+export function pageDisplaySelection(
+  visible: readonly string[],
+  displayIds: readonly string[],
+): string[] {
+  const canonical = canonicalDisplayVisibility(visible, displayIds);
+  return canonical.length ? canonical : [HOUSEHOLD_DEFAULT_DISPLAY, ...displayIds];
+}
+
+/** Toggle one screen, keeping at least one screen visible. */
+export function togglePageDisplayVisibility(
+  visible: readonly string[],
+  displayIds: readonly string[],
+  target: string,
+  checked: boolean,
+): string[] {
+  const selected = pageDisplaySelection(visible, displayIds);
+  if (checked) {
+    if (selected.includes(target)) return canonicalDisplayVisibility(visible, displayIds);
+    return canonicalDisplayVisibility([...selected, target], displayIds);
+  }
+  if (selected.length <= 1) return canonicalDisplayVisibility(visible, displayIds);
+  return canonicalDisplayVisibility(selected.filter((id) => id !== target), displayIds);
+}
+
+/** Prune display visibility after a display is removed or a studio is repaired. */
+export function pruneDisplayVisibility(studio: KioskStudio): void {
+  const displayIds = studio.displays.map((display) => display.id);
+  const prunePages = (pages: KioskPage[], homePageId: string) => {
+    for (const page of pages) {
+      page.visibleOnDisplays = page.id === homePageId
+        ? []
+        : canonicalDisplayVisibility(page.visibleOnDisplays, displayIds);
+    }
+  };
+  prunePages(studio.pages, studio.homePageId);
+  for (const display of studio.displays) prunePages(display.pages, display.homePageId);
+  for (const profile of studio.profiles) prunePages(profile.pages, profile.homePageId);
+}
+
+export function pageVisibleOnDisplay(
+  page: Pick<KioskPage, 'visibleOnDisplays'>,
+  displayId: string | null | undefined,
+): boolean {
+  if (page.visibleOnDisplays.length === 0) return true;
+  return page.visibleOnDisplays.includes(displayId ?? HOUSEHOLD_DEFAULT_DISPLAY);
 }
 
 /**
@@ -865,6 +1115,22 @@ function normalizePage(raw: unknown, fallback: KioskPage): KioskPage {
   const transition = item.transition === 'slide' || item.transition === 'fade' || item.transition === 'none'
     ? item.transition
     : null;
+  const rawOptions = item.options && typeof item.options === 'object'
+    ? item.options as Record<string, unknown>
+    : {};
+  const rawCalendar = rawOptions.calendar && typeof rawOptions.calendar === 'object'
+    ? rawOptions.calendar as Record<string, unknown>
+    : null;
+  const options: KioskPageOptions = rawCalendar && (KIOSK_CALENDAR_VIEWS as readonly string[]).includes(String(rawCalendar.view))
+    ? { calendar: { view: rawCalendar.view as KioskCalendarView } }
+    : {};
+  const visibleOnDisplays = Array.isArray(item.visibleOnDisplays)
+    ? [...new Set(item.visibleOnDisplays.filter((id): id is string =>
+      typeof id === 'string' && /^[a-z0-9][a-z0-9-]{0,39}$/.test(id)))].slice(0, 9)
+    : [];
+  const rawModuleScales = Array.isArray(item.moduleTextScales) ? item.moduleTextScales : [];
+  const moduleTextScales = slots.map((_, index) =>
+    isKioskTextScale(rawModuleScales[index]) ? rawModuleScales[index] as number : null);
   return migrateLegacyOverview({
     id: typeof item.id === 'string' && /^[a-z0-9][a-z0-9-]{0,39}$/.test(item.id) ? item.id : fallback.id,
     name: typeof item.name === 'string' && item.name.trim() ? item.name.trim().slice(0, 40) : fallback.name,
@@ -874,6 +1140,8 @@ function normalizePage(raw: unknown, fallback: KioskPage): KioskPage {
     enabled: typeof item.enabled === 'boolean' ? item.enabled : fallback.enabled,
     layout,
     modules: normalizedModules,
+    options,
+    visibleOnDisplays,
     dwellSeconds: clampDwell(item.dwellSeconds),
     transition,
     requiresUnlock: typeof item.requiresUnlock === 'boolean' ? item.requiresUnlock : fallback.requiresUnlock,
@@ -883,6 +1151,9 @@ function normalizePage(raw: unknown, fallback: KioskPage): KioskPage {
       : 'any',
     skipWhenEmpty: typeof item.skipWhenEmpty === 'boolean' ? item.skipWhenEmpty : fallback.skipWhenEmpty,
     schedule,
+    textScale: isKioskTextScale(item.textScale) ? item.textScale : null,
+    strongText: typeof item.strongText === 'boolean' ? item.strongText : null,
+    moduleTextScales,
   });
 }
 
@@ -919,9 +1190,12 @@ export function normalizeKioskStudio(raw: unknown): KioskStudio {
   home.requiresUnlock = false;
   home.requiredAccess = 'any';
   home.manualOnly = false;
+  home.visibleOnDisplays = [];
   const navigation = item.navigation === 'manual' || item.navigation === 'automatic' || item.navigation === 'hybrid'
     ? item.navigation
     : 'hybrid';
+  const textScale = normalizeKioskTextScale(item.textScale, 100);
+  const strongText = typeof item.strongText === 'boolean' ? item.strongText : false;
   const displays: KioskDisplay[] = [];
   if (Array.isArray(item.displays)) {
     for (const rawDisplay of item.displays.slice(0, 8)) {
@@ -941,12 +1215,13 @@ export function normalizeKioskStudio(raw: unknown): KioskStudio {
         }
         displayPages.push(page);
       }
-      if (!displayPages.length) displayPages.push(...pages.map((page) => ({ ...page })));
+      if (!displayPages.length) displayPages.push(...clonePages(pages));
       let displayHome = typeof candidate.homePageId === 'string' ? candidate.homePageId : 'overview';
       if (!displayPages.some((page) => page.id === displayHome)) displayHome = displayPages[0].id;
       const displayHomePage = displayPages.find((page) => page.id === displayHome)!;
       displayHomePage.enabled = true;
       displayHomePage.manualOnly = false;
+      displayHomePage.visibleOnDisplays = [];
       displays.push({
         id,
         name: typeof candidate.name === 'string' && candidate.name.trim()
@@ -960,6 +1235,8 @@ export function normalizeKioskStudio(raw: unknown): KioskStudio {
           : 45,
         homePageId: displayHome,
         pages: displayPages,
+        textScale: normalizeKioskTextScale(candidate.textScale, textScale),
+        strongText: typeof candidate.strongText === 'boolean' ? candidate.strongText : strongText,
       });
     }
   }
@@ -983,7 +1260,7 @@ export function normalizeKioskStudio(raw: unknown): KioskStudio {
         }
         profilePages.push(page);
       }
-      if (!profilePages.length) profilePages.push(...pages.map((page) => ({ ...page, modules: [...page.modules] })));
+      if (!profilePages.length) profilePages.push(...clonePages(pages));
       let profileHome = typeof candidate.homePageId === 'string' ? candidate.homePageId : homePageId;
       if (!profilePages.some((page) => page.id === profileHome)) profileHome = profilePages[0].id;
       const profileHomePage = profilePages.find((page) => page.id === profileHome)!;
@@ -991,6 +1268,7 @@ export function normalizeKioskStudio(raw: unknown): KioskStudio {
       profileHomePage.manualOnly = false;
       profileHomePage.requiresUnlock = false;
       profileHomePage.requiredAccess = 'any';
+      profileHomePage.visibleOnDisplays = [];
       profiles.push({
         profileId,
         selfEditable: candidate.selfEditable === true,
@@ -1005,7 +1283,7 @@ export function normalizeKioskStudio(raw: unknown): KioskStudio {
       });
     }
   }
-  return {
+  const studio: KioskStudio = {
     version: KIOSK_STUDIO_VERSION,
     // Studio is the kiosk, so a studio saved while the old switch was off still
     // runs its pages. The stored flag is ignored.
@@ -1016,9 +1294,13 @@ export function normalizeKioskStudio(raw: unknown): KioskStudio {
       : 45,
     homePageId,
     pages,
+    textScale,
+    strongText,
     displays,
     profiles,
   };
+  pruneDisplayVisibility(studio);
+  return studio;
 }
 
 export function uniquePageId(base: string, existing: string[]): string {
@@ -1076,6 +1358,8 @@ export interface KioskPageContext {
   isEmpty?: (page: KioskPage) => boolean;
   /** Page-level permission check. */
   allowed?: (page: KioskPage) => boolean;
+  /** Explicit named display key; pages limited to other displays stay out. */
+  displayId?: string | null;
 }
 
 /** The one page-level permission rule used by browsing, rotation and preview. */
@@ -1115,6 +1399,7 @@ export function previewPageFor(
 export function eligiblePages(studio: KioskStudio, context: KioskPageContext): KioskPage[] {
   const pages = studio.pages.filter((page) => {
     if (!page.enabled) return false;
+    if (!pageVisibleOnDisplay(page, context.displayId)) return false;
     if (!scheduleAllows(page.schedule, context.date, context.timezone)) return false;
     if (page.requiresUnlock && context.financeLocked) return false;
     if (context.allowed && !context.allowed(page)) return false;
@@ -1127,6 +1412,7 @@ export function eligiblePages(studio: KioskStudio, context: KioskPageContext): K
   // Home is the safe fallback, but policy still wins: a schedule that turns
   // the wall off, or a profile that cannot see Home, gets no page rather than
   // a bypass.
+  if (!pageVisibleOnDisplay(home, context.displayId)) return [];
   if (!scheduleAllows(home.schedule, context.date, context.timezone)) return [];
   if (context.allowed && !context.allowed(home)) return [];
   if (home.requiresUnlock && context.financeLocked) return [];

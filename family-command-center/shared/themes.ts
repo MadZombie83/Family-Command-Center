@@ -343,6 +343,46 @@ export function statusTextColor(hex: string, mode: 'dark' | 'light'): string {
   return mode === 'light' ? shade(hex, 0.34) : tint(hex, 0.45);
 }
 
+/**
+ * The neutral event row surface blended over a panel, matching the CSS
+ * `--event-surface` overlay. Used to test marker contrast on the colour the
+ * marker is actually drawn against.
+ */
+export function eventSurfaceHex(tokens: ThemeTokens, base: 'panel' | 'panel2' = 'panel2'): string {
+  return tokens.mode === 'light'
+    ? blend('#55483f', tokens[base], 0.055)
+    : blend('#ffffff', tokens[base], 0.06);
+}
+
+/**
+ * A display-safe marker colour for a user-defined category or feed.
+ *
+ * The stored colour is never rewritten. Dark themes lighten a marker toward
+ * white and light themes darken it toward black until the marker clears 3:1
+ * against every supplied backdrop (or, by default, the active mode's default
+ * theme panels and blended event surface), so event bars stay distinguishable
+ * in every supported theme. Neutral text carries the title, so the marker is
+ * never the only cue.
+ */
+export function eventAccentColor(
+  hex: string,
+  mode: 'dark' | 'light',
+  backdrops?: string | readonly string[],
+): string {
+  let out = isHexColor(hex) ? hex.trim() : '#38bdf8';
+  const fallback = themeById(mode === 'light' ? DEFAULT_LIGHT_THEME : DEFAULT_DARK_THEME).tokens;
+  const surfaces =
+    backdrops === undefined
+      ? [fallback.panel, fallback.panel2, eventSurfaceHex(fallback, 'panel2')]
+      : (typeof backdrops === 'string' ? [backdrops] : backdrops).filter((item) => isHexColor(item));
+  if (surfaces.length === 0) surfaces.push(eventSurfaceHex(fallback, 'panel2'));
+  const weakest = () => Math.min(...surfaces.map((surface) => contrastRatio(out, surface)));
+  for (let step = 0; step < 24 && weakest() < 3; step++) {
+    out = mode === 'light' ? shade(out, 0.07) : tint(out, 0.09);
+  }
+  return out;
+}
+
 /** The black or white that reads best on a colour, used for button text. */
 export function bestTextOn(background: string): string {
   return contrastRatio('#000000', background) >= contrastRatio('#ffffff', background) ? '#000000' : '#ffffff';
@@ -484,6 +524,10 @@ export function tokensToCss(tokens: ThemeTokens): Record<string, string> {
         ? '0 26px 50px -26px rgba(85, 72, 63, 0.45)'
         : '0 30px 60px -30px rgba(0, 0, 0, 0.85)',
     '--overlay-veil': tokens.mode === 'light' ? 'rgba(255, 252, 246, 0.72)' : 'rgba(6, 10, 18, 0.72)',
+    // Neutral event surfaces: the category or member colour stays on the
+    // leading bar and dots, never as a full-block fill.
+    '--event-surface': tokens.mode === 'light' ? 'rgba(85, 72, 63, 0.055)' : 'rgba(255, 255, 255, 0.06)',
+    '--event-surface-hover': tokens.mode === 'light' ? 'rgba(85, 72, 63, 0.1)' : 'rgba(255, 255, 255, 0.1)',
   };
 }
 

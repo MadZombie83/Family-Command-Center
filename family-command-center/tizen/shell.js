@@ -161,6 +161,45 @@
     });
   }
 
+  /*
+   * A widget update can clear local storage. A television's hardware ID does
+   * not change, so the hosted app gets a stable screen key derived from it and
+   * keeps the same TV row after an update. If no ID is available, the hosted
+   * app falls back to its own random key.
+   */
+  function stableScreenKey() {
+    var raw = '';
+    try {
+      if (window.webapis && window.webapis.productinfo && typeof window.webapis.productinfo.getDuid === 'function') {
+        raw = String(window.webapis.productinfo.getDuid() || '');
+      }
+    } catch (err) {
+      raw = '';
+    }
+    if (!raw) {
+      try {
+        if (window.tizen && window.tizen.systeminfo && typeof window.tizen.systeminfo.getCapability === 'function') {
+          raw = String(window.tizen.systeminfo.getCapability('http://tizen.org/system/tizenid') || '');
+        }
+      } catch (err) {
+        raw = '';
+      }
+    }
+    raw = raw.replace(/[^A-Za-z0-9._:-]/g, '');
+    if (raw.length < 4) return '';
+    var a = 0x811c9dc5;
+    var b = 0x9e3779b9;
+    for (var i = 0; i < raw.length; i += 1) {
+      var code = raw.charCodeAt(i);
+      a = Math.imul(a ^ code, 0x01000193) >>> 0;
+      b = Math.imul(b ^ code, 0x85ebca6b) >>> 0;
+    }
+    var hex = function (value) {
+      return ('00000000' + value.toString(16)).slice(-8);
+    };
+    return 'tvd-' + hex(a) + hex(b);
+  }
+
   function open(server) {
     remember(server);
     if (elements.serverLabel) elements.serverLabel.textContent = server;
@@ -186,9 +225,10 @@
         /* private mode: the hash alone still identifies the return */
       }
       window.history.replaceState(null, '', '#app');
-      window.location.assign(
-        server + '/?tv=1&shell=tizen&shellUrl=' + encodeURIComponent(location.href.split('#')[0])
-      );
+      var target = server + '/?tv=1&shell=tizen&shellUrl=' + encodeURIComponent(location.href.split('#')[0]);
+      var screenKey = stableScreenKey();
+      if (screenKey) target += '&screenKey=' + encodeURIComponent(screenKey);
+      window.location.assign(target);
     });
   }
 

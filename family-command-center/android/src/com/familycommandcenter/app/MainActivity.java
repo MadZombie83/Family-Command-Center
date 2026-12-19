@@ -8,15 +8,19 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.graphics.Color;
 import android.net.http.SslError;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.ext.SdkExtensions;
+import android.provider.MediaStore;
 import android.provider.Settings;
 import android.util.Log;
 import android.view.View;
@@ -33,8 +37,12 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.SslErrorHandler;
 import android.widget.Toast;
+import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import org.json.JSONObject;
 
 /**
@@ -171,6 +179,12 @@ public class MainActivity extends Activity {
                 if (uploads != null) uploads.onReceiveValue(null);
                 uploads = callback;
                 try {
+                    if (isImageRequest(params) && !isCaptureRequest(params)) {
+                        if (openNativePhotoPicker(params)) return true;
+                        uploads = null;
+                        Toast.makeText(MainActivity.this, "No photo picker is available", Toast.LENGTH_SHORT).show();
+                        return false;
+                    }
                     startActivityForResult(params.createIntent(), FILE_CHOOSER);
                     return true;
                 } catch (ActivityNotFoundException missing) {
@@ -185,6 +199,163 @@ public class MainActivity extends Activity {
         String saved = ServerAddress.normalize(prefs.getString(SERVER, ""));
         if (saved == null || saved.isEmpty()) showSetup();
         else openServerWhenReachable(saved);
+    }
+
+    /**
+     * True when a web file input accepts only images (Family Frame photos).
+     * Accept types can arrive as one comma-separated string or several values.
+     */
+    private boolean isImageRequest(WebChromeClient.FileChooserParams params) {
+        String[] accepts = params == null ? null : params.getAcceptTypes();
+        if (accepts == null || accepts.length == 0) return false;
+        boolean foundImage = false;
+        for (String raw : accepts) {
+            if (raw == null) continue;
+            for (String part : raw.split(",")) {
+                String type = part.trim().toLowerCase(Locale.US);
+                if (type.isEmpty()) continue;
+                if (!type.startsWith("image/")) return false;
+                foundImage = true;
+            }
+        }
+        return foundImage;
+    }
+
+    /** A camera capture input must keep opening the camera, not the photo picker. */
+    private boolean isCaptureRequest(WebChromeClient.FileChooserParams params) {
+        return params != null && params.isCaptureEnabled();
+    }
+
+    /**
+     * Android's system Photo Picker (PickVisualMedia / PickMultipleVisualMedia)
+     * gives access to local photos and Android cloud media providers such as
+     * Google Photos without storage permission or an OAuth flow. Older devices,
+     * Fire OS and devices without the picker fall back to ACTION_OPEN_DOCUMENT,
+     * then ACTION_GET_CONTENT; selected photos are always read through their URI.
+     */
+    private boolean openNativePhotoPicker(WebChromeClient.FileChooserParams params) {
+        boolean multiple = params.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE;
+        if (isSystemPhotoPickerAvailable()) {
+            try {
+                Intent picker = new Intent(MediaStore.ACTION_PICK_IMAGES);
+                picker.setType("image/*");
+                picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                if (multiple) {
+                    picker.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                    int max = Build.VERSION.SDK_INT >= 33 ? MediaStore.getPickImagesMaxLimit() : 100;
+                    picker.putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, max);
+                }
+                startActivityForResult(picker, FILE_CHOOSER);
+                return true;
+            } catch (RuntimeException unavailable) {
+                Log.i("FCC", "System photo picker unavailable; trying fallback picker");
+            }
+        }
+        if (openFallbackPhotoPicker(multiple)) return true;
+        Intent document = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        document.addCategory(Intent.CATEGORY_OPENABLE);
+        document.setType("image/*");
+        document.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multiple);
+        document.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            startActivityForResult(document, FILE_CHOOSER);
+            return true;
+        } catch (ActivityNotFoundException unavailable) {
+            Log.i("FCC", "Document picker unavailable; using content picker");
+        }
+        Intent content = new Intent(Intent.ACTION_GET_CONTENT);
+        content.addCategory(Intent.CATEGORY_OPENABLE);
+        content.setType("image/*");
+        content.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multiple);
+        content.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            startActivityForResult(content, FILE_CHOOSER);
+            return true;
+        } catch (ActivityNotFoundException unavailable) {
+            return false;
+        }
+    }
+
+    /** Android 13+, or Android 11/12 with the modular Photo Picker extension. */
+    private boolean isSystemPhotoPickerAvailable() {
+        if (Build.VERSION.SDK_INT >= 33) return true;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                return SdkExtensions.getExtensionVersion(Build.VERSION_CODES.R) >= 2;
+            } catch (RuntimeException | LinkageError unavailable) {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * OEMs and system apps, including the Play services photo picker backport,
+     * may implement the public system fallback action. It is used only when the
+     * framework picker is not present, before the ACTION_OPEN_DOCUMENT fallback.
+     */
+    private boolean openFallbackPhotoPicker(boolean multiple) {
+        Intent probe = new Intent("androidx.activity.result.contract.action.PICK_IMAGES");
+        ResolveInfo resolved;
+        try {
+            resolved = getPackageManager().resolveActivity(
+                    probe, PackageManager.MATCH_DEFAULT_ONLY | PackageManager.MATCH_SYSTEM_ONLY);
+        } catch (RuntimeException unavailable) {
+            return false;
+        }
+        if (resolved == null || resolved.activityInfo == null || resolved.activityInfo.applicationInfo == null) return false;
+        try {
+            Intent picker = new Intent("androidx.activity.result.contract.action.PICK_IMAGES");
+            picker.setClassName(
+                    resolved.activityInfo.applicationInfo.packageName,
+                    resolved.activityInfo.name);
+            picker.setType("image/*");
+            picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            if (multiple) picker.putExtra("androidx.activity.result.contract.extra.PICK_IMAGES_MAX", 100);
+            startActivityForResult(picker, FILE_CHOOSER);
+            return true;
+        } catch (RuntimeException unavailable) {
+            Log.i("FCC", "Fallback photo picker unavailable; using document picker");
+            return false;
+        }
+    }
+
+    /**
+     * Keep only URIs this process can actually open. A cloud-backed photo that
+     * was not downloaded or whose provider is offline is reported clearly
+     * instead of failing silently in the WebView upload.
+     */
+    private Uri[] readableSelection(Intent data) {
+        List<Uri> selected = new ArrayList<>();
+        if (data != null) {
+            ClipData clip = data.getClipData();
+            if (clip != null) {
+                for (int index = 0; index < clip.getItemCount(); index += 1) {
+                    Uri uri = clip.getItemAt(index).getUri();
+                    if (uri != null) selected.add(uri);
+                }
+            }
+            if (selected.isEmpty() && data.getData() != null) selected.add(data.getData());
+        }
+        if (selected.isEmpty()) return null;
+        List<Uri> readable = new ArrayList<>();
+        int failed = 0;
+        for (Uri uri : selected) {
+            try (InputStream stream = getContentResolver().openInputStream(uri)) {
+                if (stream != null) readable.add(uri);
+                else failed += 1;
+            } catch (Exception error) {
+                failed += 1;
+                Log.w("FCC", "Could not read selected URI: " + error.getClass().getSimpleName());
+            }
+        }
+        if (failed > 0) {
+            String message = readable.isEmpty()
+                    ? "The selected photo could not be opened. If it is in the cloud, download it to this device or choose another photo."
+                    : "Some selected photos could not be opened. Download cloud photos to this device or try again.";
+            Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show();
+        }
+        return readable.isEmpty() ? null : readable.toArray(new Uri[0]);
     }
 
     private void showSetup() {
@@ -564,18 +735,7 @@ public class MainActivity extends Activity {
             return;
         }
         if (uploads == null) return;
-        Uri[] result = null;
-        if (resultCode == RESULT_OK && data != null) {
-            if (data.getClipData() != null) {
-                int count = data.getClipData().getItemCount();
-                result = new Uri[count];
-                for (int index = 0; index < count; index += 1) {
-                    result[index] = data.getClipData().getItemAt(index).getUri();
-                }
-            } else if (data.getData() != null) {
-                result = new Uri[] { data.getData() };
-            }
-        }
+        Uri[] result = resultCode == RESULT_OK ? readableSelection(data) : null;
         uploads.onReceiveValue(result);
         uploads = null;
     }

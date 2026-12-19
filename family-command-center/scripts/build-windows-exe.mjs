@@ -18,6 +18,7 @@ import { spawnSync } from 'node:child_process';
 import { projectRoot } from './lib/config.mjs';
 import { copyNodeLicense } from './lib/licenses.mjs';
 import { ensureCaddy } from './lib/caddy.mjs';
+import { resolveNsis } from './lib/nsis.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name, fallback) => {
@@ -97,34 +98,24 @@ async function ensureNodeExe() {
   return found;
 }
 
-function findMakensis() {
-  const candidates = [
-    flag('nsis', ''),
-    process.env.MAKENSIS,
-    '/usr/bin/makensis',
-    '/usr/local/bin/makensis',
-  ].filter(Boolean);
-  for (const candidate of candidates) {
-    const resolved = path.resolve(candidate);
-    if (existsSync(resolved)) return resolved;
-  }
-  const probe = spawnSync('makensis', ['-VERSION'], { encoding: 'utf8' });
-  if (!probe.error) return 'makensis';
-  console.error('NSIS makensis was not found. Pass --nsis /path/to/makensis or set MAKENSIS.');
-  process.exit(1);
-}
-
 const nodeExe = await ensureNodeExe();
 copyNodeLicense(nodeExe, path.join(appDir, 'docs', 'licenses'));
 const bundledCaddy = path.join(appDir, 'caddy', 'caddy.exe');
 const caddyExe = existsSync(bundledCaddy) ? null : await ensureCaddy('win32', 'x64');
-const makensis = findMakensis();
-const nsisDir = process.env.NSISDIR
-  ?? (makensis === 'makensis' ? '/usr/share/nsis' : path.resolve(path.dirname(makensis), '..', 'share', 'nsis'));
-if (!existsSync(nsisDir)) {
-  console.error(`NSIS support files were not found at ${nsisDir}; set NSISDIR.`);
+const requestedNsis = flag('nsis', '') || process.env.MAKENSIS || '';
+const nsis = resolveNsis(requestedNsis, projectRoot);
+if (!nsis) {
+  console.error(requestedNsis
+    ? `NSIS makensis was not found at ${path.resolve(requestedNsis)}.`
+    : 'NSIS makensis was not found. Pass --nsis /path/to/makensis, set MAKENSIS, or keep NSIS in .tools/nsis.');
   process.exit(1);
 }
+const { makensis, nsisDir } = nsis;
+if (!nsisDir || !existsSync(nsisDir)) {
+  console.error(`NSIS support files were not found at ${nsisDir || 'the expected location'}; set NSISDIR.`);
+  process.exit(1);
+}
+console.log(`==> Using NSIS at ${makensis}`);
 if (!existsSync(path.join(appDir, 'node_modules'))) {
   console.error('The release staging tree has no production node_modules; cannot build a self-contained installer.');
   process.exit(1);

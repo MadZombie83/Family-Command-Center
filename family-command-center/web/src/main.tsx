@@ -14,10 +14,13 @@ import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
 import './styles/base.css';
 import './styles/components.css';
 import './styles/pages.css';
+import './styles/setup.css';
 import './styles/appearance.css';
 import './styles/tv.css';
 import './styles/kiosk.css';
 import './styles/family-frame.css';
+import './styles/community.css';
+import './styles/modules.css';
 
 const params = new URLSearchParams(window.location.search);
 const explicitTv = params.get('tv') === '1' || params.get('mode') === 'tv';

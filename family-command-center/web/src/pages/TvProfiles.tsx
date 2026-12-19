@@ -7,13 +7,16 @@ import { clearCaches } from '../lib/offline.js';
 import { hasNativeTvConnectionSettings, openNativeTvConnectionSettings, isTvModeLocked, requestExitTvApp } from '../lib/tv-mode.js';
 import { useApp, useResource } from '../lib/store.js';
 import { useBranding } from '../lib/branding.js';
+import { useTvPinInput } from '../lib/tv-pin.js';
 import '../styles/tv-profiles.css';
 
 export function TvProfilePicker({ onSelected, onCancel }: { onSelected: (familyDisplay?: boolean) => void; onCancel?: () => void }) {
-  const { household, refresh } = useApp();
+  const { bootstrap, household, refresh } = useApp();
   const { branding } = useBranding();
-  // TV profile PINs always use the arrow-key keypad. Some remotes do not send
-  // usable number-key events, and the keypad keeps the entered digits masked.
+  // Profile PINs accept the remote's number keys in physical and hybrid modes.
+  // The arrow-key keypad stays visible for remotes without usable number keys,
+  // and the entered digits stay masked.
+  const pinMode = bootstrap?.tvPinInput ?? 'hybrid';
   const [ready,setReady]=useState(false);
   const [lockAttempt,setLockAttempt]=useState(0);
   const [preferred,setPreferred]=useState<string|null>(null);
@@ -25,12 +28,18 @@ export function TvProfilePicker({ onSelected, onCancel }: { onSelected: (familyD
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [showKeyboard, setShowKeyboard] = useState(false);
-  // Enter the PIN with the arrow-key keypad. Physical number keys are not
-  // accepted, so a remote that sends no usable digit events cannot trap the
-  // family at an empty PIN field. The entered digits stay masked.
+  const pinHint = pinMode === 'keypad'
+    ? 'Choose a number with the arrow keys, then press OK. The digits stay hidden.'
+    : 'Use the remote’s number keys or the arrow-key keypad. The digits stay hidden.';
   useEffect(() => {
     setShowKeyboard(false);
   }, [target]);
+  useTvPinInput({
+    enabled: target !== null && !busy,
+    mode: pinMode,
+    onDigit: (digit) => setSecret((old) => (old + digit).slice(0, 200)),
+    onBackspace: () => setSecret((old) => old.slice(0, -1)),
+  });
   // This is the television's entry screen, so the first control a remote meets
   // must be a profile — not the Exit button in the footer, which is all that is
   // focusable until the profile fetch finishes. Move focus onto the chosen tile
@@ -82,7 +91,7 @@ export function TvProfilePicker({ onSelected, onCancel }: { onSelected: (familyD
         <div className="tv-viewer-pin__display" role="status" aria-live="polite" aria-label={secret ? `${secret.length} characters entered` : 'No PIN entered yet'}>
           {secret
             ? Array.from({ length: secret.length }, (_, index) => <span key={index} className="tv-viewer-pin__dot" aria-hidden="true" />)
-            : <span className="tv-viewer-pin__empty">Choose a number with the arrow keys, then press OK. The digits stay hidden.</span>}
+            : <span className="tv-viewer-pin__empty">{pinHint}</span>}
         </div>
         {showKeyboard ? <label className="field"><span className="field__label">Type your PIN or password</span><input className="input" type="password" autoComplete="off" maxLength={200} autoFocus value={secret} onChange={(event) => setSecret(event.target.value)} /></label> : null}
         <div className="tv-viewer-pin" role="group" aria-label="PIN keypad">

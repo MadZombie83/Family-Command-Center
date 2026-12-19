@@ -1,6 +1,18 @@
+import {packExists} from '../services/scene-packs.js';
 import { weatherSettingsSchema, effectSettingsSchema } from '../../shared/display-visuals.js';
 import { displayAppearanceSchema } from '../../shared/display.js';
 import { kioskStudioSchema } from '../../shared/kiosk-studio.js';
+import {
+  disableWithDependents,
+  enableWithDependencies,
+  isModuleActive,
+  moduleFeatureFlags,
+  moduleStateSchema,
+  moduleVisibilitySchema,
+  normalizeModuleState,
+  normalizeModuleVisibility,
+  resolveModuleState,
+} from '../../shared/modules.js';
 import { sessionStillActive } from '../auth/session.js';
 import type { FastifyInstance } from 'fastify';
 import { createReadStream, statSync } from 'node:fs';
@@ -16,6 +28,7 @@ import { commit, isReplayablePath } from '../http/helpers.js';
 import { addClient, clientCount, removeClient } from '../realtime/hub.js';
 import { currentRev, getHouseholdRow, getSettings, updateSettings } from '../services/household.js';
 import { openMeteoConfigured } from '../services/weather-providers.js';
+import { weatherDiagnostics } from '../services/weather.js';
 import { listProfiles } from '../services/profiles.js';
 import {
   listNotifications,
@@ -42,8 +55,11 @@ const settingsSchema = z.object({
       kioskStudio: kioskStudioSchema.optional(),
       // The revision the editor started from. The server owns the stored value.
       kioskStudioRev: z.number().int().min(0).optional(),
+      modules: moduleStateSchema.optional(),
+      moduleVisibility: moduleVisibilitySchema.optional(),
       displayAppearance: displayAppearanceSchema.optional(),
       displayAppearanceShared: z.boolean().optional(),
+      displayAppearanceSharedAll: z.boolean().optional(),
       kioskDisplayProtection: z.boolean().optional(),
       kioskRotationMinutes: z.union([z.literal(2), z.literal(5), z.literal(10)]).optional(),
       kioskTransition: z.enum(['slide', 'fade', 'none']).optional(),
@@ -253,6 +269,8 @@ export default async function systemRoutes(app: FastifyInstance, config: AppConf
     if (body.timezone && !isValidTimezone(body.timezone)) throw ApiError.badRequest('Unknown timezone');
     // Check the page revision before touching anything else, so a refused save
     // leaves the household exactly as it was.
+    const background=body.settings?.displayAppearance?.background;
+    if(background?.kind==='weather'&&!packExists(ctx.household.id,background.value))throw ApiError.badRequest('Choose an installed scene pack.');
     const currentStudioRev = getSettings().kioskStudioRev ?? 0;
     if (body.settings?.kioskStudio) {
       const expected = body.settings.kioskStudioRev;
@@ -270,14 +288,31 @@ export default async function systemRoutes(app: FastifyInstance, config: AppConf
     if (body.timezone) {
       run('UPDATE household SET timezone = ? WHERE id = ?', body.timezone, ctx.household.id);
     }
+    let settingsPatch: Record<string, unknown> = body.settings ? { ...body.settings } : {};
+    if (body.settings?.modules) {
+      const modules = normalizeModuleState(body.settings.modules);
+      settingsPatch.modules = modules;
+      // Keep the existing rewards feature flag equal to the Rewards module.
+      settingsPatch.rewardsEnabled = moduleFeatureFlags(modules).rewardsEnabled;
+    } else if (body.settings?.rewardsEnabled !== undefined) {
+      // The legacy rewards switch still works and moves the Rewards tile too.
+      const current = resolveModuleState(getSettings());
+      const modules = body.settings.rewardsEnabled
+        ? enableWithDependencies(current, 'rewards').state
+        : disableWithDependents(current, 'rewards').state;
+      settingsPatch.modules = modules;
+      settingsPatch.rewardsEnabled = modules.active.includes('rewards');
+    }
+    if (body.settings?.moduleVisibility) {
+      settingsPatch.moduleVisibility = normalizeModuleVisibility(body.settings.moduleVisibility);
+    }
     if (body.settings?.kioskStudio) {
       // The server owns the revision: every saved page set moves it on, so the
       // next save from an older screen is refused instead of dropping a change.
-      updateSettings({ ...body.settings, kioskStudioRev: currentStudioRev + 1 });
+      updateSettings({ ...(settingsPatch as typeof body.settings), kioskStudioRev: currentStudioRev + 1 });
     } else if (body.settings) {
-      const rest = { ...body.settings };
-      delete rest.kioskStudioRev;
-      updateSettings(rest);
+      delete settingsPatch.kioskStudioRev;
+      updateSettings(settingsPatch as Partial<import('../../shared/types.js').HouseholdSettings>);
     }
     commit(['settings', 'dashboard', 'profiles', 'calendar'], ctx.profile.id);
     return { ok: true, settings: getSettings() };
@@ -374,6 +409,7 @@ export default async function systemRoutes(app: FastifyInstance, config: AppConf
     } catch {
       /* missing file */
     }
+    const settings = getSettings();
     return {
       serverTime: nowIso(),
       today: localDate(nowIso(), ctx.household.timezone),
@@ -397,6 +433,7 @@ export default async function systemRoutes(app: FastifyInstance, config: AppConf
         trips: count('trips'),
         notifications: count('notifications'),
       },
+      weather: weatherDiagnostics(settings.weather, ctx.household.timezone),
       liveConnections: clientCount(),
       sessions: count('sessions'),
     };
@@ -424,7 +461,9 @@ export default async function systemRoutes(app: FastifyInstance, config: AppConf
   app.get('/api/feed/:token/calendar.ics', async (request, reply) => {
     const { token } = z.object({ token: z.string() }).parse(request.params);
     const expected = feedToken(false);
-    if (!expected || token !== expected) throw ApiError.notFound('That calendar feed is not available');
+    if (!expected || token !== expected || !isModuleActive(getSettings(), 'calendar')) {
+      throw ApiError.notFound('That calendar feed is not available');
+    }
     const household = getHouseholdRow();
     if (!household) throw ApiError.notFound();
     reply.header('Content-Type', 'text/calendar; charset=utf-8');

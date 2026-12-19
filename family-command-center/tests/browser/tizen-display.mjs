@@ -49,7 +49,7 @@ globalThis.fetch=async(input,options)=>{
     return new Response(JSON.stringify([{place_id:1,display_name:'Springfield, Virginia, United States',lat:'38.789',lon:'-77.187'}]));
   }
   if(url.hostname==='api.open-meteo.com'){
-    weatherCalls++;assert.ok(!url.search.includes('Household'));return new Response(JSON.stringify({current:{temperature_2m:72,weather_code:weatherCode},daily:{time:['2026-11-22'],temperature_2m_min:[60],temperature_2m_max:[80],weather_code:[weatherCode]}}));
+    weatherCalls++;assert.ok(!url.search.includes('Household'));return new Response(JSON.stringify({current:{temperature_2m:72,weather_code:weatherCode,wind_speed_10m:5,precipitation:0,is_day:1},hourly:{time:[Math.floor(Date.now()/1000)],temperature_2m:[72],weather_code:[weatherCode]}}));
   }
   if(url.hostname==='api.weather.gov'){
     if(url.pathname.startsWith('/points/'))return new Response(JSON.stringify({properties:{forecastZone:'https://api.weather.gov/zones/forecast/COZ039',timeZone:'America/Denver',relativeLocation:{properties:{state:'CO'}}}}),{headers:{'content-type':'application/geo+json'}});
@@ -199,8 +199,7 @@ try {
     await delay(120);
   };
   const remoteNumber=async(digit)=>{
-    // Some TV shells report a number key as Unidentified plus a keyCode. It must
-    // also stay out of the PIN while the arrow keypad owns entry.
+    // Some TV shells report a number key as Unidentified plus a keyCode.
     await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Unidentified',keyCode:${48+Number(digit)},which:${48+Number(digit)},bubbles:true,cancelable:true}))`);
     await delay(120);
   };
@@ -255,13 +254,26 @@ try {
   await waitFor('document.querySelector("[role=dialog]")!==null');
   await waitFor(`document.activeElement?.getAttribute('aria-label')==='1'`);
   assert.equal(await pinCount(),0,'the PIN starts empty');
-  // The TV keypad is the only PIN input. Physical number keys, including a
-  // synthetic remote key code, must not append or move the keypad focus.
+  // Remote number keys, including a synthetic keyCode-only event, enter the
+  // PIN without moving keypad focus or printing the digits.
   await numericKey('9');await remoteNumber('8');
-  assert.equal(await pinCount(),0,'number keys, including keyCode-only remote events, do not enter a PIN');
+  assert.equal(await pinCount(),2,'remote number keys enter the profile PIN');
   assert.equal(await focusedControl(),'1','number keys do not move the keypad focus');
-  // Enter 1-2-3 with Right, then 4 on the next keypad row. Every digit and the
-  // final Continue action use only arrow keys and OK/Enter.
+  assert.equal(await evaluate(`document.querySelectorAll('.tv-viewer-pin__dot').length`),2,'remote digits are shown only as dots');
+  assert.equal(await evaluate(`document.querySelector('.tv-viewer-pin__display')?.textContent.includes('98')`),false,'the PIN sequence is never printed');
+  await key('Backspace',8);
+  assert.equal(await pinCount(),1,'remote Backspace removes the last PIN digit');
+  assert.equal(await focusedControl(),'1','Backspace does not move the keypad focus');
+  // The arrow-key keypad still works. Clear the leftover digit with arrows
+  // and OK, then enter 1-2-3-4 with the keypad.
+  assert.equal(await press('ArrowDown',40),'4');
+  assert.equal(await press('ArrowDown',40),'7');
+  assert.equal(await press('ArrowDown',40),'Clear');
+  await press('Enter',13);
+  assert.equal(await pinCount(),0,'Clear removes the remaining digit');
+  assert.equal(await press('ArrowUp',38),'7');
+  assert.equal(await press('ArrowUp',38),'4');
+  assert.equal(await press('ArrowUp',38),'1');
   await press('Enter',13);
   assert.equal(await pinCount(),1,'OK enters the focused 1');
   assert.equal(await press('ArrowRight',39),'2');
@@ -275,17 +287,22 @@ try {
   assert.equal(await press('ArrowLeft',37),'4');
   await press('Enter',13);
   assert.equal(await pinCount(),4,'OK enters the focused 4');
+  // Both inputs write the same secret: add a remote digit, remove it, and keep
+  // the correct 4-digit PIN for Continue.
+  await numericKey('5');
+  assert.equal(await pinCount(),5,'remote number keys still append after keypad entry');
+  assert.equal(await focusedControl(),'4','number keys still leave keypad focus alone');
+  await key('Backspace',8);
+  assert.equal(await pinCount(),4,'Backspace returns to the correct PIN length');
   assert.equal(await evaluate(`document.querySelectorAll('.tv-viewer-pin__dot').length`),4,'the entered PIN is shown only as dots');
   assert.equal(await evaluate(`document.querySelector('.tv-viewer-pin__display')?.textContent.includes('1234')`),false,'the PIN sequence is never printed');
-  await numericKey('7');await remoteNumber('6');
-  assert.equal(await pinCount(),4,'number keys are ignored after the PIN is entered');
   assert.equal(await press('ArrowDown',40),'7');
   assert.equal(await press('ArrowDown',40),'Clear');
   assert.match(await press('ArrowDown',40),/Use the TV keyboard for a password/);
   assert.equal(await press('ArrowDown',40),'Continue');
   await press('Enter',13);
   await waitFor(`document.querySelector('.kiosk-root')!==null && document.body.innerText.includes('My day')`);
-  checks.push('the TV PIN is entered only with arrow keys and OK; physical number keys are ignored and digits stay masked');
+  checks.push('the profile PIN accepts remote number keys and Backspace or the arrow-key keypad, keeps focus, and shows digits only as dots');
   await remote(406);await waitFor(`document.querySelector('[data-tv-screen=profiles]')!==null`);
   await waitFor(`document.querySelector('[data-focus-key="viewer-household"]:not([disabled])')!==null`);
   await evaluate(`document.querySelector('[data-focus-key="viewer-household"]').click()`);

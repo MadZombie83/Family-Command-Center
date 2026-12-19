@@ -305,3 +305,67 @@ test('an interactive TV acts on its paired session, and a header cannot change i
     tvInteractionMode: string;
   }).tvInteractionMode, 'display', 'an unbound session never takes a screen from a header');
 });
+
+test('an interactive signed-in TV may review and transfer recipe ingredients; passive mode stays locked', async (t) => {
+  const server = await startServer();
+  t.after(() => server.close());
+  const { admin, body } = await setupHousehold(server);
+  const key = 'tv-kitchen-review';
+  assert.equal((await admin.put('/api/frame/device', {
+    key,
+    name: 'Kitchen TV',
+    interactionMode: 'remote',
+    pinInput: 'keypad',
+  })).status, 200);
+  const recipe = (await admin.json<any>(await admin.post('/api/recipes', {
+    title: 'TV pancakes',
+    ingredients: [{ name: 'flour', quantity: '2', unit: 'cups' }, { name: 'milk', quantity: '1', unit: 'cup' }],
+    instructions: ['Mix and cook'],
+    servings: '4',
+  }))).recipe;
+  const today = localDate(nowIso(), 'America/Denver');
+  const planned = await admin.json<any>(await admin.put('/api/meals', {
+    date: today,
+    mealType: 'dinner',
+    title: 'TV pancakes',
+    recipe: { id: recipe.id, version: recipe.version },
+    baseServings: 4,
+    servings: 4,
+    assignedTo: body.bootstrap.me.id,
+  }));
+  const entry = planned.plan.entries[0];
+
+  const tv = await login(server, body.bootstrap.me.id, '1234', 'tv', { 'x-fcc-tv-key': key });
+  assert.equal((await tv.client.post('/api/tv/lock', {}, { origin: server.base })).status, 200);
+  assert.equal((await tv.client.post('/api/tv/profile', {
+    profileId: body.bootstrap.me.id, secret: '1234',
+  }, { origin: server.base })).status, 200);
+
+  const preview = await tv.client.post('/api/meal-ingredients/preview', { mealId: entry.id, version: entry.version });
+  assert.equal(preview.status, 200, await preview.clone().text());
+  assert.equal((await tv.client.json<any>(preview)).recipe.title, 'TV pancakes');
+  const lists = await tv.client.json<any>(await tv.client.get('/api/groceries'));
+  assert.ok(lists.listId, 'the interactive TV can read its shopping list for the review');
+  const transfer = await tv.client.post('/api/meal-ingredients/transfer', {
+    source: { mealId: entry.id, version: entry.version },
+    requestKey: 'tv-kitchen-review-1',
+    listId: lists.listId,
+    rows: [{ name: 'flour', quantity: '2', unit: 'cups' }],
+  });
+  assert.equal(transfer.status, 200, await transfer.clone().text());
+  assert.deepEqual(await tv.client.json<any>(transfer), { added: 1, merged: 0 });
+
+  assert.equal((await admin.put('/api/frame/device', { key, interactionMode: 'display' })).status, 200);
+  const blocked = await tv.client.post('/api/meal-ingredients/preview', { mealId: entry.id, version: entry.version });
+  assert.equal(blocked.status, 403, await blocked.clone().text());
+  assert.equal((await blocked.json() as { error: string }).error, 'tv_read_only');
+  assert.equal((await tv.client.get('/api/groceries')).status, 403, 'display-only mode does not get the grocery review read');
+
+  assert.equal((await admin.put('/api/frame/device', { key, interactionMode: 'remote' })).status, 200);
+  await admin.put(`/api/profiles/${body.bootstrap.me.id}/permissions`, {
+    permissions: { edit_groceries: false, view_recipes: true, approve_chores: true },
+  });
+  assert.equal((await tv.client.get('/api/groceries')).status, 403, 'the grocery read needs edit_groceries');
+  const noEdit = await tv.client.post('/api/meal-ingredients/preview', { mealId: entry.id, version: entry.version });
+  assert.equal(noEdit.status, 403, await noEdit.clone().text());
+});

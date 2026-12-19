@@ -18,6 +18,10 @@ test('a backup restores into a clean installation with data intact', async (t) =
     endTime: '11:00',
   });
   assert.equal(eventRes.status, 201);
+  const sceneRes = await admin.post('/api/scene-packs/countryside-v1/copy', { name: 'Backup Test Scenes' });
+  assert.equal(sceneRes.status, 200);
+  const scenePack = await sceneRes.json() as any;
+  const scenePhotoUrl = scenePack.scenes.find((scene: any) => scene.condition === 'clear' && scene.phase === 'day').url;
   const before = await admin.json<any>(await admin.get('/api/groceries'));
   const beforeDashboard = await admin.json<any>(await admin.get('/api/dashboard'));
 
@@ -50,6 +54,10 @@ test('a backup restores into a clean installation with data intact', async (t) =
     await restoredClient.get(`/api/events?from=${new Date().toISOString().slice(0, 10)}&to=${new Date().toISOString().slice(0, 10)}`),
   );
   assert.ok(events.occurrences.some((o: any) => o.title === 'Backup Test Event'));
+
+  const packs = await restoredClient.json<any>(await restoredClient.get('/api/scene-packs'));
+  assert.ok(packs.packs.some((pack: any) => pack.id === scenePack.id), 'uploaded scene pack is restored from the database snapshot');
+  assert.equal((await restoredClient.get(scenePhotoUrl)).status, 200, 'restored scene pack photos are readable');
 
   const afterDashboard = await restoredClient.json<any>(await restoredClient.get('/api/dashboard'));
   assert.equal(afterDashboard.choresDueToday, beforeDashboard.choresDueToday);

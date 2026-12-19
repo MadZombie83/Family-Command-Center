@@ -18,7 +18,7 @@ import { StudioKioskPage } from './KioskStudio.js';
  * This television's saved settings can open the photos at startup or after a
  * quiet spell. Both are off until someone turns them on for this screen.
  */
-export function KioskPage({ onExit, onExitTv }: { onExit: () => void; onExitTv: () => void }) {
+export function KioskPage({ onExit, onExitTv, locked = false }: { onExit: () => void; onExitTv: () => void; locked?: boolean }) {
   const deviceKey = useMemo(() => frameDeviceKey(), []);
   // A person signed in on the TV keeps the Kiosk Studio pages: the photo
   // startup and idle takeover belong to the family display, which has nobody
@@ -95,6 +95,7 @@ export function KioskPage({ onExit, onExitTv }: { onExit: () => void; onExitTv: 
       <StudioKioskPage
         onExit={onExit}
         onExitTv={onExitTv}
+        locked={locked}
         onOpenFrame={() => setFrame('manual')}
         deviceInteractionMode={interactionMode}
       />

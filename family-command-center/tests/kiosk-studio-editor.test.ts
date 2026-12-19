@@ -19,6 +19,7 @@ import {
   previewScale,
   previewTarget,
   previewUrl,
+  parsePreviewText,
 } from '../shared/kiosk-studio-editor.js';
 
 function studioWithKitchen() {
@@ -31,6 +32,8 @@ function studioWithKitchen() {
     idlePauseSeconds: 15,
     homePageId: kitchen.id,
     pages: [kitchen],
+    textScale: 100,
+    strongText: false,
   });
   return studio;
 }
@@ -208,4 +211,38 @@ test('the preview URL opens the saved page with its display key', () => {
     previewUrl('family-calendar', 'display-2'),
     '/?kiosk=1&page=family-calendar&preview=1&display=display-2',
   );
+});
+
+test('a cloned display keeps text scaling and the preview carries draft text live', () => {
+  const studio = studioWithKitchen();
+  studio.textScale = 110;
+  studio.strongText = true;
+  studio.displays[0]!.textScale = 140;
+  studio.displays[0]!.strongText = true;
+  const { studio: withCopy, displayId } = addDisplayProfile(studio, 'kitchen');
+  const copy = withCopy.displays.find((display) => display.id === displayId)!;
+  assert.equal(copy.textScale, 140);
+  assert.equal(copy.strongText, true);
+  assert.equal(kioskStudioSchema.safeParse(withCopy).success, true);
+  copy.textScale = 90;
+  copy.strongText = false;
+  assert.equal(withCopy.displays[0]!.textScale, 140, 'the source display keeps its own scale');
+  assert.equal(withCopy.displays[0]!.strongText, true);
+
+  const draft = { pageScale: 150, strongText: true, widgetScales: [130, 150] };
+  const url = previewUrl('calendar', 'kitchen', 'child-1', draft);
+  const params = new URL(url, 'http://localhost').searchParams;
+  assert.equal(params.get('profile'), 'child-1');
+  assert.equal(params.get('textScale'), '150');
+  assert.equal(params.get('strongText'), '1');
+  assert.equal(params.get('widgetScales'), '130.150');
+  assert.deepEqual(parsePreviewText(params), draft);
+  assert.deepEqual(parsePreviewText(new URLSearchParams('textScale=150&strongText=0&widgetScales=75.200')), {
+    pageScale: 150, strongText: false, widgetScales: [75, 200],
+  });
+  assert.equal(parsePreviewText(new URLSearchParams('textScale=77')), null, 'invalid preview scale is ignored');
+  assert.deepEqual(parsePreviewText(new URLSearchParams('textScale=125&strongText=1&widgetScales=130.bad')), {
+    pageScale: 125, strongText: true, widgetScales: [],
+  }, 'an invalid panel list falls back to inherited panel scales');
+  assert.equal(previewUrl('calendar', 'kitchen', null, null), previewUrl('calendar', 'kitchen'));
 });

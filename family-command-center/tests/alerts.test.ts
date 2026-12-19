@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { startServer, setupHousehold, login } from './helpers.js';
 import { get } from '../server/db.js';
-import { refreshAlerts, setAlertsFetcher } from '../server/services/alerts.js';
+import { addAlertLocation, getAlertsSnapshot, refreshAlerts, setAlertsFetcher } from '../server/services/alerts.js';
+import { currentWeather } from '../server/services/weather.js';
+import { resetWeatherProviderState } from '../server/services/weather-providers.js';
+import { DEFAULT_WEATHER } from '../shared/display-visuals.js';
 import type { AlertsSnapshot, HouseholdAlert } from '../shared/alerts.js';
 import { alertHazard, displayedAlertHazard } from '../web/src/lib/alert-scene.js';
 
@@ -66,6 +69,42 @@ const mappedAlert = (overrides: Partial<HouseholdAlert> = {}): HouseholdAlert =>
   firstSeen: '',
   lastSeen: '',
   ...overrides,
+});
+
+test('an NWS outage before a zone is known stays stale, not no alerts, even with a working MET forecast', async (t) => {
+  resetWeatherProviderState();
+  const server = await startServer(); t.after(() => server.close());
+  const { body } = await setupHousehold(server);
+  const householdId = get<{ id: string }>('SELECT id FROM household')!.id;
+  const now = Date.parse('2026-06-21T16:00:00Z');
+  const weatherFetcher = (async (input: Parameters<typeof fetch>[0]) => {
+    const url = String(input);
+    if (url.includes('api.weather.gov')) return new Response('down', { status: 503 });
+    if (url.includes('api.met.no')) return respond({ properties: { timeseries: [{
+      time: new Date(now).toISOString(),
+      data: { instant: { details: { air_temperature: 20, wind_speed: 3 } }, next_1_hours: { summary: { symbol_code: 'cloudy' }, details: { precipitation_amount: 0 } } },
+    }] } });
+    throw new Error(`unexpected ${url}`);
+  }) as typeof fetch;
+  const reading = await currentWeather(
+    { ...DEFAULT_WEATHER, enabled: true, provider: 'auto', latitude: 38.9, longitude: -77.04, units: 'fahrenheit' },
+    'America/New_York', weatherFetcher, now,
+  );
+  assert.equal(reading.available, true); assert.equal(reading.provider, 'metno'); assert.equal(reading.fallback, true);
+
+  const failing = (async () => { throw new Error('NWS alerts unreachable'); }) as typeof fetch;
+  setAlertsFetcher(failing);
+  t.after(() => setAlertsFetcher(null));
+  const location = addAlertLocation({
+    householdId, profileId: body.bootstrap.me.id, label: 'Home', latitude: 40.03, longitude: -105.25,
+  });
+  assert.equal(location.zone, null);
+  await refreshAlerts(householdId, { fetcher: failing });
+  const snapshot = getAlertsSnapshot(householdId);
+  assert.equal(snapshot.configured, true);
+  assert.equal(snapshot.alerts.length, 0);
+  assert.equal(snapshot.stale, true, 'the failed feed is stale even before any alert was saved');
+  assert.match(snapshot.error ?? '', /unreachable|NWS/i);
 });
 
 test('only an official Severe or Extreme hazard warning selects an ambient scene', () => {
@@ -154,6 +193,34 @@ test('official weather alerts: saved places, cached lifecycle, notifications and
   assert.equal(snapshot.alerts.length, 1);
   assert.equal(snapshot.stale, true);
   assert.match(snapshot.error ?? '', /unreachable|NWS/i);
+
+  // A malformed 200 response is an outage, not an empty feed.
+  await refreshAlerts(householdId, { fetcher: ((async (input: unknown) => {
+    const url = String(input);
+    if (url.includes('/points/')) {
+      return respond({ properties: { forecastZone: 'https://api.weather.gov/zones/forecast/COZ039' } });
+    }
+    if (url.includes('/alerts/active')) return respond({ unexpected: true });
+    return respond({}, 404);
+  }) as unknown as typeof fetch) });
+  snapshot = await admin.json<AlertsSnapshot>(await admin.get('/api/alerts'));
+  assert.equal(snapshot.alerts.length, 1, 'a broken payload keeps the last official alert');
+  assert.equal(snapshot.stale, true);
+  assert.match(snapshot.error ?? '', /invalid|NWS/i);
+
+  // Malformed entries inside a features array are also an outage, not an empty feed.
+  for (const features of [[null], [{}]]) {
+    await refreshAlerts(householdId, { fetcher: ((async (input: unknown) => {
+      const url = String(input);
+      if (url.includes('/points/')) return respond({ properties: { forecastZone: 'https://api.weather.gov/zones/forecast/COZ039' } });
+      if (url.includes('/alerts/active')) return respond({ features });
+      return respond({}, 404);
+    }) as unknown as typeof fetch) });
+    snapshot = await admin.json<AlertsSnapshot>(await admin.get('/api/alerts'));
+    assert.equal(snapshot.alerts.length, 1, 'malformed feature entries keep the last official alert');
+    assert.equal(snapshot.stale, true);
+    assert.match(snapshot.error ?? '', /invalid|NWS/i);
+  }
 
   // A successful fetch that no longer lists it ends the alert.
   await refreshAlerts(householdId, { fetcher: nws([]) });

@@ -8,12 +8,11 @@ Keep the household server on your own computer; phones, browsers and TVs connect
 
 [Features](FEATURES.md) · [Screenshots](SCREENSHOTS.md) · [Support](SUPPORT.md) · [Security](SECURITY.md)
 
-## Development source — no preview release yet
+## Release 1.0.0
 
-Current source snapshot: **0.9.8**. This repository is being prepared for
-independent-household testing. **No preview or stable GitHub release has been
-published.** There are no installer/APK/TV/ISO downloads here, and this source
-publication is not a production-readiness certification.
+Current source version: **1.0.0**. Get the server packages, Android and Google TV
+APKs, Roku ZIP, Tizen widget, and SHA-256 checksums from [GitHub Releases](https://github.com/MadZombie83/Family-Command-Center/releases).
+Platform-specific installation instructions are in the [installation guide](family-command-center/docs/INSTALL.md).
 
 [![FCC household overview with sample data](docs/screenshots/household-overview.png)](SCREENSHOTS.md)
 
@@ -41,12 +40,11 @@ npm start
 ```
 
 Source builders need the supported Node runtime and any platform-specific tools
-listed in the build guides. Ordinary households should wait for reviewed installer
-releases rather than treating these development instructions as a finished setup product.
+listed in the build guides. For an installer, use GitHub Releases.
 
 ## Reviewed source update — December 13, 2026
 
-The current 0.9.8 source includes NWS/MET Norway weather providers, optional
+The 0.9.8 source update added NWS/MET Norway weather providers, optional
 Open-Meteo, Fire tablet/TV build flavors and reviewed connection/help/security
 fixes. See the [review record](family-command-center/docs/REVIEW_2026-12-13.md)
 and [weather setup](family-command-center/docs/WEATHER_PROVIDERS.md).

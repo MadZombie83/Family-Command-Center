@@ -181,13 +181,31 @@ test('Cookbook categories list the starter names, keep Miscellaneous last and ac
   assert.equal(after.total, 1, 'the category filters recipes');
   assert.equal((await admin.json<any>(await admin.get('/api/recipes?category=Miscellaneous'))).total, 1);
 
+  await admin.post('/api/recipes/categories', { name: 'Weeknight' });
+  const removedEmpty = await admin.del('/api/recipes/categories?name=Weeknight');
+  assert.equal(removedEmpty.status, 200, await removedEmpty.clone().text());
+  assert.equal((await admin.json<any>(removedEmpty)).movedRecipes, 0);
+  assert.ok(!(await admin.json<any>(await admin.get('/api/recipes/categories'))).categories.includes('Weeknight'));
+  assert.equal((await admin.del('/api/recipes/categories?name=Dinner')).status, 400, 'starter categories stay');
+  assert.equal((await admin.del('/api/recipes/categories?name=%20%20')).status, 400);
+
   const childCreated = await admin.json<any>(await admin.post('/api/profiles', {
     displayName: 'Young cook', role: 'child', color: '#22c55e', avatar: 'C', pin: '2468',
   }));
   const child = (await login(server, childCreated.profile.id, '2468')).client;
   assert.equal((await child.get('/api/recipes/categories')).status, 200, 'children can read the category list');
   assert.equal((await child.post('/api/recipes/categories', { name: 'Picnic' })).status, 403);
+  assert.equal((await child.del('/api/recipes/categories?name=Sunday%20roast')).status, 403);
   assert.equal((await admin.post('/api/recipes/categories', { name: '   ' })).status, 400);
+
+  const removed = await admin.del('/api/recipes/categories?name=' + encodeURIComponent('Sunday roast'));
+  assert.equal(removed.status, 200, await removed.clone().text());
+  const deleted = await admin.json<any>(removed);
+  assert.equal(deleted.movedRecipes, 1);
+  assert.ok(!deleted.categories.some((name: string) => name.toLowerCase() === 'sunday roast'));
+  assert.equal((await admin.json<any>(await admin.get('/api/recipes?category=' + encodeURIComponent('Sunday roast')))).total, 0);
+  assert.equal((await admin.json<any>(await admin.get('/api/recipes?category=Miscellaneous'))).total, 2);
+  assert.equal((await admin.json<any>(await admin.get('/api/recipes/' + saved.recipe.id))).recipe.category, 'Miscellaneous');
   assert.equal(body.bootstrap.me.role, 'admin');
 });
 

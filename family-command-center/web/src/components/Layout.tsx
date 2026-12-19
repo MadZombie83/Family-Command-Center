@@ -1,31 +1,55 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { isTvModeLocked, requestExitTvApp } from '../lib/tv-mode.js';
-import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Icon, type IconName } from './Icon.js';
-import { BrandMark, HeaderScene } from './ui.js';
+import { BrandMark, EmptyState, HeaderScene, Panel } from './ui.js';
 import { useApp, useResource } from '../lib/store.js';
 import { AlertBanner } from './AlertBanner.js';
 import { useBranding } from '../lib/branding.js';
-import '../styles/community.css';
 import { PRODUCT_NAME } from '../../../shared/branding.js';
 import { longDate, todayIn } from '../lib/format.js';
 import { useDeviceNotifications } from '../lib/device-notifications.js';
+import { isModuleActive, isModuleAvailable, moduleDefinition, visibleNavigationModules, type ModuleId } from '../../../shared/modules.js';
+import { viewerModuleTarget } from '../lib/modules.js';
 
-const NAV: { to: string; label: string; icon: IconName }[] = [
-  { to: '/', label: 'Dashboard', icon: 'dashboard' },
-  { to: '/calendar', label: 'Calendar', icon: 'calendar' },
-  { to: '/chores', label: 'Chores', icon: 'checkSquare' },
-  { to: '/groceries', label: 'Groceries', icon: 'cart' },
-  { to: '/cookbook', label: 'Cookbook', icon: 'utensils' },
-  { to: '/frame', label: 'Photos', icon: 'image' },
-  { to: '/reading', label: 'My Reading', icon: 'book' },
-  { to: '/messages', label: 'Messages', icon: 'message' },
-  { to: '/bills', label: 'Bills', icon: 'receipt' },
-  { to: '/trips', label: 'Trips', icon: 'compass' },
-  { to: '/alerts', label: 'Alerts', icon: 'alert' },
-  { to: '/settings', label: 'Settings', icon: 'settings' },
-  { to: '/help', label: 'Help', icon: 'help' },
-];
+export function ModuleGate({ moduleId, children }: { moduleId: ModuleId; children: React.ReactNode }) {
+  const { settings, bootstrap, can } = useApp();
+  const target = viewerModuleTarget(bootstrap);
+  if (isModuleAvailable(settings, moduleId, target)) return <>{children}</>;
+  const definition = moduleDefinition(moduleId);
+  const householdActive = isModuleActive(settings, moduleId);
+  const canManage = can('manage_household');
+  return (
+    <div className="page">
+      <Panel
+        title={`${definition.name} is turned off`}
+        subtitle={householdActive ? 'Hidden for this profile or display' : 'Not active in this household'}
+        icon={definition.icon as IconName}
+        accent="amber"
+      >
+        <EmptyState
+          icon="lock"
+          title={householdActive ? `${definition.name} is hidden here` : `${definition.name} is off`}
+          hint={
+            householdActive
+              ? `${definition.name} is hidden for this profile or display. Switch profile or ask a household manager to change its visibility in Settings → Modules.`
+              : `${definition.name} is turned off for the household. Its settings and data are safe and come back when it is turned on in Settings → Modules.`
+          }
+        />
+        <div className="row gap-8" style={{ marginTop: 12 }}>
+          {canManage ? (
+            <Link className="btn btn--primary" to="/settings?section=modules" data-focusable>
+              <Icon name="dashboard" size={14} /> Open Modules
+            </Link>
+          ) : null}
+          <Link className="btn" to="/" data-focusable>
+            Go to Dashboard
+          </Link>
+        </div>
+      </Panel>
+    </div>
+  );
+}
 
 export function exitTvMode(): void {
   if (isTvModeLocked()) return;
@@ -112,10 +136,26 @@ export function AppHeader({ tv = false }: { tv?: boolean }) {
 }
 
 export function Sidebar() {
-  const { bootstrap, can } = useApp();
+  const { bootstrap, can, settings } = useApp();
   const { branding } = useBranding();
+  const target = viewerModuleTarget(bootstrap);
+  const moduleItems: { to: string; label: string; icon: IconName; logo?: string }[] = visibleNavigationModules(settings, target)
+    .filter(({ module, nav }) => {
+      if (module.permission && !can(module.permission)) return false;
+      if (nav.excludeTv && bootstrap?.device === 'tv') return false;
+      if (nav.excludeGuest && bootstrap?.me?.role === 'guest') return false;
+      return true;
+    })
+    .map(({ module, nav }) => ({ to: nav.to, label: nav.label, icon: module.icon as IconName, logo: module.logo }));
+  const navItems: { to: string; label: string; icon: IconName; logo?: string }[] = [
+    { to: '/', label: 'Dashboard', icon: 'dashboard' },
+    ...moduleItems,
+    { to: '/settings', label: 'Settings', icon: 'settings' },
+    { to: '/help', label: 'Help', icon: 'help' },
+  ];
+  const messagesVisible = navItems.some((item) => item.to === '/messages');
   const unread = useResource<{ unread: number }>(
-    bootstrap?.me ? '/api/messages/unread' : null,
+    bootstrap?.me && messagesVisible ? '/api/messages/unread' : null,
     [],
     { scopes: ['messages'], pollMs: 60_000 },
   );
@@ -133,11 +173,6 @@ export function Sidebar() {
       return current.start === next.start && current.end === next.end ? current : next;
     });
   }, []);
-
-  const navItems = NAV.filter((item) =>
-    (item.to !== '/cookbook' || can('view_recipes')) &&
-    (item.to !== '/reading' || (bootstrap?.device !== 'tv' && bootstrap?.me?.role !== 'guest')),
-  );
 
   useEffect(() => {
     const el = navRef.current;
@@ -170,7 +205,11 @@ export function Sidebar() {
               aria-label={item.label}
               data-focusable
             >
-              <Icon name={item.icon} size={20} />
+              {item.logo ? (
+                <img className="nav-item__logo" src={item.logo} alt="" draggable={false} />
+              ) : (
+                <Icon name={item.icon} size={20} />
+              )}
               <span className="nav-item__label">{item.label}</span>
               {item.to === '/chores' && pendingApprovals > 0 ? (
                 <span className="nav-item__badge">{pendingApprovals}</span>
@@ -222,8 +261,32 @@ export function Toasts() {
 
 export function AppShell({ children, tv = false }: { children: React.ReactNode; tv?: boolean }) {
   useDeviceNotifications();
+  const shellRef = useRef<HTMLDivElement>(null);
+  // A narrow TV header wraps onto extra rows. Keep the sticky sidebar and
+  // scroll padding below the real header height instead of the default 70px.
+  // The variable lives on <html> because scroll-padding-top is set there.
+  useLayoutEffect(() => {
+    const header = shellRef.current?.querySelector<HTMLElement>('.app-header');
+    if (!header) return;
+    const syncHeaderHeight = () => {
+      const height = Math.ceil(header.getBoundingClientRect().height);
+      if (height > 0) document.documentElement.style.setProperty('--header-h', `${height}px`);
+    };
+    syncHeaderHeight();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(syncHeaderHeight);
+    if (observer) {
+      observer.observe(header);
+    } else {
+      window.addEventListener('resize', syncHeaderHeight);
+    }
+    return () => {
+      observer?.disconnect();
+      if (!observer) window.removeEventListener('resize', syncHeaderHeight);
+      document.documentElement.style.removeProperty('--header-h');
+    };
+  }, []);
   return (
-    <div className="app-shell">
+    <div className="app-shell" ref={shellRef}>
       <a className="skip-link" href="#main-content">Skip to content</a>
       <AppHeader tv={tv} />
       <div className="app-body">

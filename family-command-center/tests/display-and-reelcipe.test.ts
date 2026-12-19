@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { startServer, setupHousehold, client, login } from './helpers.js';
-import { displayAppearanceSchema, MAX_BACKGROUND_DATA_URL } from '../shared/display.js';
+import { displayAppearanceSchema, followsHouseholdAppearance, MAX_BACKGROUND_DATA_URL } from '../shared/display.js';
 import { THEMES } from '../web/src/lib/themes.js';
 
 const DEFAULT_APPEARANCE = { theme: { id: 'slate', auto: false, darkId: 'slate', lightId: 'warm', custom: THEMES[0].tokens }, background: { kind: 'theme', value: 'theme' }, tint: 0, tintMode: 'dark', blur: 0, panelOpacity: 100, preset: 'clear' };
@@ -14,17 +14,31 @@ const backup = () => ({ format: 'reelcipe-backup', version: 1, recipes: [{
   image: '', sourceText: 'A recipe captured on the phone.', createdAt: 1, updatedAt: 2,
 }] });
 
-test('the household decides whether TVs and kiosks follow its saved look', async (t) => {
+test('appearance scope shares with displays only unless all-device sharing is on', () => {
+  assert.equal(followsHouseholdAppearance(undefined, false), false);
+  assert.equal(followsHouseholdAppearance({ displayAppearanceShared: true }, false), false);
+  assert.equal(followsHouseholdAppearance({ displayAppearanceShared: true }, true), true);
+  assert.equal(followsHouseholdAppearance({ displayAppearanceShared: false }, true), false);
+  assert.equal(followsHouseholdAppearance({ displayAppearanceShared: false, displayAppearanceSharedAll: true }, false), true);
+  assert.equal(followsHouseholdAppearance({ displayAppearanceSharedAll: true }, false), true);
+});
+
+test('the household decides which screens follow its saved look', async (t) => {
   const server = await startServer(); t.after(() => server.close());
   const { admin } = await setupHousehold(server);
   const first = await admin.json<any>(await admin.get('/api/bootstrap'));
   assert.equal(first.household.settings.displayAppearanceShared, true, 'connected screens follow the saved look by default');
+  assert.equal(first.household.settings.displayAppearanceSharedAll, false, 'phones and computers keep private looks by default');
   assert.equal((await admin.patch('/api/settings', { settings: { displayAppearanceShared: false } })).status, 200);
   const off = await admin.json<any>(await admin.get('/api/settings'));
   assert.equal(off.settings.displayAppearanceShared, false);
   const tv = (await login(server, first.me.id, '1234', 'tv')).client;
   assert.equal((await tv.patch('/api/settings', { settings: { displayAppearanceShared: true } })).status, 403, 'a TV session cannot change the household switch');
   assert.equal((await admin.patch('/api/settings', { settings: { displayAppearanceShared: 'yes' } })).status, 400);
+  assert.equal((await admin.patch('/api/settings', { settings: { displayAppearanceSharedAll: 'yes' } })).status, 400);
+  assert.equal((await admin.patch('/api/settings', { settings: { displayAppearanceSharedAll: true } })).status, 200);
+  assert.equal((await admin.json<any>(await admin.get('/api/settings'))).settings.displayAppearanceSharedAll, true);
+  assert.equal((await tv.patch('/api/settings', { settings: { displayAppearanceSharedAll: false } })).status, 403, 'a TV session cannot change the all-device switch');
 });
 
 test('display settings validate appearance and synchronize it through bootstrap', async (t) => {

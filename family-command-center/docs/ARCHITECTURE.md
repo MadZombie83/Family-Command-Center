@@ -278,12 +278,14 @@ are stored with the existing background settings.
 Phone/computer preferences live in `localStorage` under `fcc.appearance.v2`.
 Household managers publish validated `displayAppearance` settings to the server
 without overwriting their own local look. TVs and kiosks follow that shared look
-through bootstrap and settings sync, including locked TV sessions. **Save on this
-device only** writes the local store and leaves the shared look untouched. Other
-phones retain their own look. Optional automatic switching stores a dark and a
-light scheme and follows `prefers-color-scheme`. Devices that saved an appearance
-before themes existed are migrated to Midnight Blue with their background and
-readability settings intact.
+through bootstrap and settings sync, including locked TV sessions. When
+`displayAppearanceSharedAll` is on, phones and computers also follow the server
+look; each browser keeps its private look saved and returns to it when that
+setting is turned off. **Save on this device only** writes the local store and
+leaves the shared look untouched. Optional automatic switching stores a dark and
+a light scheme and follows `prefers-color-scheme`. Devices that saved an
+appearance before themes existed are migrated to Midnight Blue with their
+background and readability settings intact.
 
 In TV mode the scheme cards grow to three wide columns, colour choices are offered
 as focusable swatches (no native colour picker, which needs a mouse), and the

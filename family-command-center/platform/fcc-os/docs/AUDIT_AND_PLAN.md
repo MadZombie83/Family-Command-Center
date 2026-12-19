@@ -2,7 +2,7 @@
 
 December 2, 2026. The audit-time versions were platform prototype
 0.1.0-prototype.1 and FCC application/package 0.8.13. The platform and the
-application are both versioned 0.9.8 today. Product: **Your household. Your
+application are both versioned 1.0.0 today. Product: **Your household. Your
 hardware. Your data.** The live/persistent USB amendment is part of this
 architecture from the outset.
 

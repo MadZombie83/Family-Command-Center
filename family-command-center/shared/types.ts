@@ -69,6 +69,10 @@ export interface HouseholdSettings {
   tvReadOnly: boolean;
   /** The kiosk pages. Kiosk Studio is the kiosk, so this is always present. */
   kioskStudio?: import('./kiosk-studio.js').KioskStudio;
+  /** Household module activation and navigation order. */
+  modules?: import('./modules.js').ModuleState;
+  /** Separate per-profile and per-display module visibility. */
+  moduleVisibility?: import('./modules.js').ModuleVisibility;
   /**
    * Revision of the saved kiosk pages.
    *
@@ -81,10 +85,17 @@ export interface HouseholdSettings {
    * Whether TVs and kiosks show the look saved in Settings → Display.
    *
    * On (the default), one saved look covers every connected display. Off, each
-   * television and kiosk keeps the look saved on that screen, and phones and
-   * computers keep their own look either way.
+   * television and kiosk keeps the look saved on that screen.
    */
   displayAppearanceShared: boolean;
+  /**
+   * Whether phones and computers also follow the household look.
+   *
+   * Off (the default), phones and computers keep their own private look. On,
+   * every signed-in device follows displayAppearance; each browser keeps its
+   * private look saved for when this is turned off again.
+   */
+  displayAppearanceSharedAll: boolean;
   kioskDisplayProtection: boolean;
   /** How often the kiosk moves its panels: 2, 5 or 10 minutes. */
   kioskRotationMinutes: 2 | 5 | 10;

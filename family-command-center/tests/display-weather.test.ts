@@ -13,7 +13,7 @@ test('weather is opt-in, cached locally, deduplicated and resilient to provider 
   t.after(()=>{if(previousFree===undefined)delete process.env.FCC_OPEN_METEO_ALLOW_FREE;else process.env.FCC_OPEN_METEO_ALLOW_FREE=previousFree;});
   const server=await startServer();t.after(()=>server.close());const {admin}=await setupHousehold(server);
   let hits=0;let fail=false;
-  const fetcher:typeof fetch=async()=>{hits++;if(fail)throw new Error('offline');return new Response(JSON.stringify({current:{temperature_2m:72,weather_code:61},daily:{time:['2026-06-21'],temperature_2m_min:[60],temperature_2m_max:[80],weather_code:[61]}}),{status:200});};
+  const fetcher:typeof fetch=async()=>{hits++;if(fail)throw new Error('offline');return new Response(JSON.stringify({current:{temperature_2m:72,weather_code:61},hourly:{time:[Math.floor(now/1000),Math.floor((now+6*3600000)/1000)],temperature_2m:[60,80],weather_code:[61,61]}}),{status:200});};
   const now=Date.parse('2026-06-21T16:00:00Z'),config={...DEFAULT_WEATHER,provider:'open-meteo' as const,latitude:38.9,longitude:-77.04};
   assert.equal((await currentWeather(config,'America/New_York',fetcher,now)).available,false);assert.equal(hits,0);
   const enabled={...config,enabled:true};

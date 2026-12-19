@@ -7,7 +7,7 @@ import type { PermissionKey } from '../../shared/types.js';
 import { ApiError } from '../lib/http.js';
 import { publicRecipeUrl } from '../lib/public-fetch.js';
 import { importRecipePage, importRecipePhoto, validRecipePhoto } from '../services/recipe-import.js';
-import { createRecipeCategory, deleteRecipe, favoriteRecipe, getRecipe, listRecipeCategories, listRecipes, recipeDuplicates, saveRecipe } from '../services/recipes.js';
+import { createRecipeCategory, deleteRecipe, deleteRecipeCategory, favoriteRecipe, getRecipe, listRecipeCategories, listRecipes, recipeDuplicates, saveRecipe } from '../services/recipes.js';
 import { MAX_RECIPE_CATEGORY_LENGTH } from '../../shared/recipes.js';
 import { commit } from '../http/helpers.js';
 import { noteAttempt } from '../lib/rate-limit.js';
@@ -84,6 +84,14 @@ export default async function recipeRoutes(app: FastifyInstance): Promise<void> 
     const result = createRecipeCategory(ctx.household.id, ctx.profile.id, name);
     if (result.created) commit(['recipes'], ctx.profile.id);
     return reply.code(result.created ? 201 : 200).send(result);
+  });
+
+  app.delete('/api/recipes/categories', async (request) => {
+    const ctx = authorize(request, 'edit_recipes');
+    const { name } = z.object({ name: z.string().trim().min(1).max(MAX_RECIPE_CATEGORY_LENGTH) }).parse(request.query);
+    const result = deleteRecipeCategory(ctx.household.id, name);
+    commit(['recipes'], ctx.profile.id);
+    return result;
   });
 
   app.post('/api/recipes/import', { bodyLimit: 4096 }, async (request) => {

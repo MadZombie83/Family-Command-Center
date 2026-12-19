@@ -35,8 +35,10 @@ not use NWS.
   forecast periods are a fallback when the NWS hourly product is unavailable;
   those periods are labelled Today/Tonight and are not used as a current
   reading when hourly data exists.
-- The public rate limit is not published. A limited request may be retried after
-  about five seconds. FCC caches answers and allows one refresh per location.
+- The public rate limit is not published. FCC queues NWS requests across
+  locations at a modest per-server pace, honors `Retry-After` after HTTP 429,
+  retries a limited request once (about five seconds when the header is absent),
+  caches answers and allows one refresh per location.
 - Attribution is shown in the app. NWS data is public domain; do not imply NOAA
   endorsement.
 
@@ -47,8 +49,10 @@ References: <https://www.weather.gov/documentation/services-web-api> and
 
 - Data is free, including commercial use, under CC BY 4.0.
 - Requests must identify the application and a contact. Set
-  `FCC_WEATHER_CONTACT` to an email address or public support URL on a public
-  server. A generic or missing User-Agent can be blocked.
+  `FCC_WEATHER_CONTACT` to a real email address or public support URL on a public
+  server. A generic or missing User-Agent can be blocked. MET Norway refuses
+  reserved `example.com`, `example.org` and `example.net` contacts with HTTP
+  403; FCC falls back to its published project contact if one is configured.
 - Keep total traffic below **20 requests per second across all installations**,
   not 20 per household. Do not send HEAD followed by GET. Truncate coordinates
   to four decimal places.
@@ -124,9 +128,20 @@ References: <https://nominatim.org/release-docs/latest/api/Search/> and
 
 ## Server-side cache
 
-`display_weather_cache` stores one row per provider preference and rounded
-location. Every phone, tablet, TV and kiosk on the same server reads the same
-row. Only one refresh runs for a row at a time.
+`display_weather_cache` stores one row per rounded location, independent of
+provider preference, display units and household time zone. Every phone,
+tablet, TV and kiosk on the same server reads the same row, and only one refresh
+runs for a location at a time. The cache lives in SQLite, so a TV or phone
+reload, and an FCC restart, reuse a valid forecast without a provider request.
+The snapshot keeps source temperature units and timestamped forecast periods;
+the server converts units and builds local forecast dates for the current
+setting on every read. Switching units or time zone therefore reuses the valid
+reading without a new request. A provider-preference change reuses the reading
+when the cached provider is still in the selected chain; otherwise FCC refreshes
+for the newly selected provider. Backup-provider status is also derived from
+the current chain, so an explicit MET Norway selection is not marked as backup.
+A corrupt or old-schema row triggers a refresh instead of waiting for its saved
+refresh time; the MET request gate still applies.
 
 | Provider | Minimum cache | Extra rule |
 | --- | --- | --- |
@@ -134,31 +149,46 @@ row. Only one refresh runs for a row at a time.
 | MET Norway | 30 minutes Nordic, 3 hours elsewhere | Use the later of `Expires` and the regional minimum |
 | Open-Meteo | 15 minutes | Use the response `Expires` time when it is later |
 
-A refresh is scheduled at the cache expiry plus a random pause. A failed refresh
-keeps the last good reading. The badge marks it **last update**; a US reading may
+A refresh is scheduled at the cache expiry plus a random pause. A failed or
+malformed refresh keeps the last good reading and its original `last update`
+timestamp. For MET Norway the minimum is enforced per rounded location, so
+switching units, provider preference or time zone, or using it as a US fallback,
+cannot fetch the same location again sooner. A valid cached forecast for that
+location is reused instead when the current preference chain allows it. That
+request gate is stored in SQLite and also
+applies after a failed or broken reply; it lasts 30 minutes in the Nordic
+region, 3 hours elsewhere, and until a later response `Expires` time, including
+a broken reply that carries one.
+The badge marks the reading **last update**; a US reading may
 show **backup provider** when MET Norway supplied it. After 24 hours without a
 successful update the reading is discarded and the display uses the clear-sky
-fallback. Solar phase and all existing animations continue to use the same
-fields as before.
+fallback. Administrators can see the active provider, backup status and last
+successful update under **Settings → Data & backups → Run diagnostics**. When no
+reading is usable, diagnostics show weather unavailable and the clear-sky
+fallback; the last provider is shown only as history. Solar phase and all
+existing animations continue to use the same fields as before.
 
 ## User-Agent and privacy
 
 Set `FCC_WEATHER_CONTACT` to the operator's contact email or support URL:
 
 ```bash
-export FCC_WEATHER_CONTACT='weather@example.com'
+export FCC_WEATHER_CONTACT='weather@yourhousehold.org'
 # or
-export FCC_WEATHER_CONTACT='https://example.com/support'
+export FCC_WEATHER_CONTACT='https://yourhousehold.org/support'
 ```
 
-When it is empty, FCC uses its published project contact rather than sending a
-bare application name. The default is suitable for a personal or LAN-only
-install; a public server should set its own contact so MET Norway can reach the
-operator.
+Use an address or domain you control. MET Norway refuses reserved example
+domains with HTTP 403. When the value is empty, or names an `example.com`,
+`example.org` or `example.net` address, FCC uses its published project contact
+rather than sending a bare application name. The default is suitable for a
+personal or LAN-only install; a public server should set its own contact so MET
+Norway can reach the operator.
 
 FCC sends only the application version and this contact in the User-Agent. It
-sends the selected coordinates, units and time zone to the weather provider. It
-does not send household names, profiles, events, sessions or credentials.
+sends the selected coordinates to the weather provider; Open-Meteo also receives
+the display temperature unit. It does not send household names, profiles,
+events, sessions or credentials.
 The configured search service receives the text typed in location search and
 the identifying User-Agent, including the operator or project support contact.
 As with other network services, providers also receive connection metadata such
@@ -173,5 +203,11 @@ npx tsx --tsconfig tsconfig.web.json --test tests/display-weather.test.ts tests/
 ```
 
 The tests cover automatic US and international selection, NWS-to-MET fallback,
-cache sharing and expiry, provider-specific minimums, the optional Open-Meteo
-endpoint, User-Agent identification and Nominatim search.
+cache sharing and expiry, reload and restart reuse, the persistent MET location
+gate (including a later `Expires` time and Nordic minimum), reuse after unit or
+time-zone changes (including forecast dates regrouped for the new time zone),
+provider-preference reuse within the chain and forced refresh outside it,
+backup status recomputed from the current chain, corrupt-row refresh,
+concurrent settings for one location, broken-response retention with its
+original timestamp, the optional Open-Meteo endpoint, User-Agent identification
+and Nominatim search.

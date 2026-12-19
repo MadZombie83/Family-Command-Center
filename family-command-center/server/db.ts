@@ -1228,6 +1228,103 @@ const MIGRATIONS: { version: number; name: string; sql: string }[] = [
       ALTER TABLE display_weather_cache ADD COLUMN last_modified TEXT;
     `,
   },
+  {
+    version: 29,
+    name: 'household landscape scene packs',
+    sql: `
+      CREATE TABLE scene_packs (
+        id TEXT PRIMARY KEY, household_id TEXT NOT NULL REFERENCES household(id) ON DELETE CASCADE,
+        name TEXT NOT NULL, attribution TEXT NOT NULL DEFAULT '', license TEXT NOT NULL DEFAULT '',
+        documents TEXT NOT NULL DEFAULT '{}', weather_mode TEXT NOT NULL DEFAULT 'condition', revision INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL
+      );
+      CREATE TABLE scene_pack_images (
+        pack_id TEXT NOT NULL REFERENCES scene_packs(id) ON DELETE CASCADE,
+        condition TEXT NOT NULL, phase TEXT NOT NULL, content_type TEXT NOT NULL,
+        width INTEGER NOT NULL, height INTEGER NOT NULL, bytes BLOB NOT NULL,
+        PRIMARY KEY(pack_id,condition,phase)
+      );
+    `,
+  },
+  {
+    // Deleting a reward must keep its request history. The request keeps its
+    // own title, description and cost snapshot, so the link becomes optional.
+    version: 30,
+    name: 'keep reward request history after reward deletion',
+    sql: `
+      CREATE TABLE reward_requests_new (
+        id TEXT PRIMARY KEY,
+        household_id TEXT NOT NULL REFERENCES household(id) ON DELETE CASCADE,
+        profile_id TEXT NOT NULL REFERENCES profiles(id),
+        reward_id TEXT REFERENCES chore_rewards(id) ON DELETE SET NULL,
+        title TEXT NOT NULL,
+        description TEXT NOT NULL,
+        cost INTEGER NOT NULL CHECK(cost > 0),
+        status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'approved', 'declined', 'cancelled')),
+        request_key TEXT NOT NULL,
+        requested_at TEXT NOT NULL,
+        reviewed_at TEXT,
+        reviewed_by TEXT REFERENCES profiles(id),
+        version INTEGER NOT NULL DEFAULT 1,
+        UNIQUE(household_id, profile_id, request_key)
+      );
+      INSERT INTO reward_requests_new
+        (id, household_id, profile_id, reward_id, title, description, cost, status, request_key, requested_at, reviewed_at, reviewed_by, version)
+      SELECT id, household_id, profile_id, reward_id, title, description, cost, status, request_key, requested_at, reviewed_at, reviewed_by, version
+      FROM reward_requests;
+      DROP TABLE reward_requests;
+      ALTER TABLE reward_requests_new RENAME TO reward_requests;
+      CREATE INDEX reward_requests_profile_status ON reward_requests(household_id, profile_id, status);
+    `,
+  },
+  {
+    // Only a screen that uses Kiosk Studio counts as a TV. Existing rows that a
+    // TV session already uses stay listed; browser-only album preferences stay
+    // hidden until someone locks that device into Kiosk Studio.
+    version: 31,
+    name: 'count only kiosk studio screens as TVs',
+    sql: `
+      ALTER TABLE frame_tv_settings ADD COLUMN kiosk_locked INTEGER NOT NULL DEFAULT 0;
+      UPDATE frame_tv_settings SET kiosk_locked = 1
+       WHERE device_key IN (
+         SELECT device_key FROM sessions WHERE device = 'tv' AND device_key IS NOT NULL
+       );
+    `,
+  },
+  {
+    // A locked tablet must stay locked after it clears its browser data or
+    // opens another address. Keep the device fingerprint on the lock row and on
+    // the session that made the lock, so the server can recognise it without
+    // trusting a screen key stored in the browser.
+    version: 32,
+    name: 'hold tablet kiosk lock on the server',
+    sql: `
+      ALTER TABLE frame_tv_settings ADD COLUMN kiosk_fingerprint TEXT NOT NULL DEFAULT '';
+      ALTER TABLE sessions ADD COLUMN kiosk_fingerprint TEXT NOT NULL DEFAULT '';
+    `,
+  },
+  {
+    // Native photo import adds duplicate detection, optimised display and
+    // thumbnail copies, and per-household photo storage limits. Existing
+    // photos keep an empty hash until their next duplicate check.
+    version: 33,
+    name: 'family frame photo copies, duplicates and storage limits',
+    sql: `
+      ALTER TABLE frame_photos ADD COLUMN content_hash TEXT NOT NULL DEFAULT '';
+      ALTER TABLE frame_photos ADD COLUMN thumbnail_file TEXT NOT NULL DEFAULT '';
+      ALTER TABLE frame_photos ADD COLUMN display_file TEXT NOT NULL DEFAULT '';
+      ALTER TABLE frame_photos ADD COLUMN thumbnail_bytes INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE frame_photos ADD COLUMN display_bytes INTEGER NOT NULL DEFAULT 0;
+      CREATE INDEX frame_photos_album_hash ON frame_photos(album_id, content_hash);
+
+      CREATE TABLE frame_storage_settings (
+        household_id    TEXT PRIMARY KEY,
+        max_photo_bytes INTEGER NOT NULL DEFAULT 12582912,
+        max_total_bytes INTEGER NOT NULL DEFAULT 2147483648,
+        updated_at      TEXT NOT NULL
+      );
+    `,
+  },
 ];
 
 /** Add decorations introduced after a household saved its effect list. */

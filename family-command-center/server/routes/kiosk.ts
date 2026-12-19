@@ -17,12 +17,13 @@ import {
 } from '../../shared/kiosk-studio.js';
 import { buildDashboard, financesLockedForDevice, mergedCalendarOccurrences } from '../services/dashboard.js';
 import { getMealPlan, listInventory } from '../services/groceries.js';
+import { mealSource } from '../services/meal-planning.js';
 import { listTrips, tripDetail } from '../services/trips.js';
 import { summary } from '../services/bills.js';
 import { rewardMembers } from '../services/rewards.js';
 import { currentWeather } from '../services/weather.js';
 import { awaitingApproval } from '../services/chores.js';
-import type { KioskDisplayData, KioskTrip } from '../../shared/kiosk-studio.js';
+import type { KioskDisplayData, KioskMealEntry, KioskTrip } from '../../shared/kiosk-studio.js';
 import { personalDay } from '../services/tv-personal.js';
 import type { TvPersonalData } from '../../shared/tv-profiles.js';
 
@@ -81,10 +82,31 @@ export default async function kioskRoutes(app: FastifyInstance): Promise<void> {
 
     const first = startOfMonth(today);
     const last = endOfMonth(first);
-    const monthEvents = mergedCalendarOccurrences(first, addDays(last, 1), tz, ctx).filter(visibleEvent);
+    const firstWeekday = new Date(`${first}T12:00:00Z`).getUTCDay();
+    const lead = (firstWeekday - settings.weekStartsOn + 7) % 7;
+    const daysInMonth = Number(last.slice(8, 10));
+    const rows = Math.max(5, Math.ceil((lead + daysInMonth) / 7));
+    const gridStart = addDays(first, -lead);
+    const gridEnd = addDays(gridStart, rows * 7);
+    // One six-week window feeds the month, week and day calendar views. The
+    // existing month payload stays month-only for compatibility.
+    const gridEvents = mergedCalendarOccurrences(gridStart, gridEnd, tz, ctx).filter(visibleEvent);
+    const monthEvents = gridEvents.filter((event) => event.occurrenceDate >= first && event.occurrenceDate <= last);
+    const calendar = { from: gridStart, to: addDays(gridEnd, -1), events: gridEvents };
 
     const weekStart = startOfWeek(today, settings.weekStartsOn);
     const meals = getMealPlan(ctx.household.id, weekStart);
+    // Recipe snapshots are cooking details, not meal-plan names. Send them only
+    // when the viewer has recipe access; the same service backs preview/review.
+    const mealEntries: KioskMealEntry[] = meals.entries.map((entry) => {
+      if (!entry.hasRecipe || !ctx.permissions.view_recipes) return entry;
+      try {
+        const details = mealSource(ctx.household.id, { mealId: entry.id, version: entry.version }, () => {});
+        return details.recipe ? { ...entry, recipe: details.recipe } : entry;
+      } catch {
+        return entry;
+      }
+    });
 
     const inventory = listInventory().filter((item) => item.lowStock);
 
@@ -136,7 +158,8 @@ export default async function kioskRoutes(app: FastifyInstance): Promise<void> {
     const payload: KioskDisplayData = {
       dashboard,
       month: { month: monthKey(today), first, last, events: monthEvents },
-      meals: { weekStart: meals.weekStart, entries: meals.entries },
+      calendar,
+      meals: { weekStart: meals.weekStart, entries: mealEntries },
       inventory,
       trip,
       rewards,

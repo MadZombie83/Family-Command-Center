@@ -173,6 +173,10 @@ export function useSpatialNavigation(enabled: boolean): void {
         // 10009 is the Samsung remote's Back key; dialogs close themselves.
         if (document.querySelector('.modal-backdrop')) return;
         event.preventDefault();
+        // An open kiosk recipe/detail view takes Back before the TV shell does.
+        const claimed = new CustomEvent('fcc:kiosk-back', { cancelable: true });
+        window.dispatchEvent(claimed);
+        if (claimed.defaultPrevented) return;
         window.dispatchEvent(new Event('fcc:tv-back'));
       } else if (key === 'ColorF0Red' || event.keyCode === 403) {
         event.preventDefault(); window.dispatchEvent(new Event('fcc:tv-home'));

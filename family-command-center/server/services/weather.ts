@@ -1,8 +1,9 @@
-import { z } from 'zod';
+import { sceneImageUrl } from './scene-packs.js';
 import { get,run } from '../db.js';
 import { localDate, zonedParts } from '../lib/time.js';
 import {
   DEFAULT_WEATHER,
+  WEATHER_MODIFICATION_NOTICE,
   conditionFor,
   daylitPhase,
   weatherImage,
@@ -15,26 +16,14 @@ import {
   WEATHER_PROVIDERS,
   fetchWeatherProvider,
   isNordic,
+  metCacheMinimumMs,
   preferredProviders,
+  weatherSnapshotSchema,
   type WeatherProviderId,
   type WeatherSnapshot,
+  type WeatherTemperatureUnit,
 } from './weather-providers.js';
 
-const snapshotSchema = z.object({
-  provider: z.enum(['nws','metno','open-meteo']),
-  fallback: z.boolean(),
-  temperature: z.number().finite(),
-  code: z.number().int(),
-  windSpeed: z.number().finite().nullable(),
-  precipitation: z.number().finite().nullable(),
-  isDay: z.boolean(),
-  forecast: z.array(z.object({
-    date: z.string(),
-    low: z.number().finite(),
-    high: z.number().finite(),
-    code: z.number().int(),
-  })).max(3),
-});
 const active = new Map<string, Promise<void>>();
 
 export function phaseFor(now: number, day: string, timezone: string, latitude: number | null, longitude: number | null) {
@@ -54,6 +43,7 @@ export function phaseFor(now: number, day: string, timezone: string, latitude: n
 }
 
 type CacheRow = {
+  location_key: string;
   payload: string;
   updated_at: number;
   attempt_at: number;
@@ -63,18 +53,75 @@ type CacheRow = {
   last_modified: string | null;
 };
 
-function cacheKey(config: WeatherSettings, timezone: string): string {
+/** One cache row per rounded location, independent of preference, units and timezone. */
+function cacheKey(config: WeatherSettings): string {
   return JSON.stringify([
-    config.provider ?? 'auto',
     config.latitude === null ? null : Number(config.latitude.toFixed(4)),
     config.longitude === null ? null : Number(config.longitude.toFixed(4)),
-    config.units,
-    timezone,
   ]);
 }
 
 function readCache(key: string): CacheRow | undefined {
   return get<CacheRow>('SELECT * FROM display_weather_cache WHERE location_key=?', key);
+}
+
+function readSnapshot(cached: CacheRow | undefined): WeatherSnapshot | null {
+  if (!cached?.payload) return null;
+  try {
+    return weatherSnapshotSchema.parse(JSON.parse(cached.payload));
+  } catch {
+    // A corrupt or old cache row is ignored until the next refresh.
+    return null;
+  }
+}
+
+function convertTemperature(value: number, from: WeatherTemperatureUnit, to: WeatherTemperatureUnit): number {
+  if (from === to) return value;
+  return from === 'fahrenheit' ? (value - 32) * (5 / 9) : value * (9 / 5) + 32;
+}
+
+function forecastFor(snapshot: WeatherSnapshot, timezone: string, units: WeatherTemperatureUnit): WeatherData['forecast'] {
+  const days = new Map<string, { low: number; high: number; code: number }>();
+  for (const period of snapshot.forecastPeriods) {
+    const date = localDate(new Date(period.time), timezone);
+    const temperature = convertTemperature(period.temperature, period.unit, units);
+    const current = days.get(date);
+    if (!current) {
+      days.set(date, { low: temperature, high: temperature, code: period.code });
+    } else {
+      current.low = Math.min(current.low, temperature);
+      current.high = Math.max(current.high, temperature);
+      if (period.isDaytime) current.code = period.code;
+    }
+  }
+  return [...days.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .slice(0, 3)
+    .map(([date, value]) => ({ date, ...value }));
+}
+
+type MetGate = { key: string; minimumMs: number };
+
+function metGateFor(config: WeatherSettings): MetGate | null {
+  if (config.latitude === null || config.longitude === null) return null;
+  return {
+    key: `weather_met_gate:${Number(config.latitude.toFixed(4))},${Number(config.longitude.toFixed(4))}`,
+    minimumMs: metCacheMinimumMs(config.latitude, config.longitude),
+  };
+}
+
+function readMetGate(key: string): number {
+  const row = get<{ value: string }>('SELECT value FROM meta WHERE key=?', key);
+  const value = Number(row?.value);
+  return Number.isFinite(value) && value > 0 ? value : 0;
+}
+
+function writeMetGate(key: string, at: number): void {
+  run(
+    'INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',
+    key,
+    String(Math.floor(at)),
+  );
 }
 
 function refreshDelay(provider: WeatherProviderId, latitude: number | null, longitude: number | null): number {
@@ -93,11 +140,84 @@ function attributionFor(provider: WeatherProviderId): {
 } {
   const info = WEATHER_PROVIDERS[provider];
   return {
-    attribution: `${info.name} (${info.license})`,
+    attribution: `${info.name} (${info.license}) · ${WEATHER_MODIFICATION_NOTICE}`,
     attributionUrl: info.url,
     attributionLicense: info.license,
     attributionLicenseUrl: info.licenseUrl,
     providerLabel: info.name,
+  };
+}
+
+export interface WeatherDiagnostics {
+  enabled: boolean;
+  configuredProvider: WeatherSettings['provider'];
+  preferredProviders: WeatherProviderId[];
+  activeProvider: WeatherProviderId | null;
+  activeProviderLabel: string | null;
+  lastProvider: WeatherProviderId | null;
+  lastProviderLabel: string | null;
+  fallback: boolean;
+  lastFallback: boolean;
+  available: boolean;
+  stale: boolean;
+  lastSuccessfulUpdate: string | null;
+  expiresAt: string | null;
+  nextRefreshAt: string | null;
+  lastAttemptAt: string | null;
+  attribution: string;
+  attributionUrl: string;
+  attributionLicense: string;
+  attributionLicenseUrl: string;
+}
+
+/**
+ * Report the provider and last successful update from the shared cache without
+ * making a network request. Diagnostics must never prolong a provider outage.
+ */
+export function weatherDiagnostics(
+  options: WeatherSettings | undefined,
+  _timezone: string,
+  now = Date.now(),
+): WeatherDiagnostics {
+  const config = { ...DEFAULT_WEATHER, ...(options ?? {}) };
+  const preferred = preferredProviders(config);
+  const cached = readCache(cacheKey(config));
+  const lastSnapshot = readSnapshot(cached);
+  const hasLast = Boolean(lastSnapshot && cached && cached.updated_at > 0);
+  const compatible = Boolean(lastSnapshot && preferred.includes(lastSnapshot.provider));
+  const usable = Boolean(
+    config.enabled && hasLast && compatible &&
+    now - cached!.updated_at < 24 * 60 * 60_000,
+  );
+  const activeProvider = usable ? lastSnapshot!.provider : null;
+  const lastProvider = hasLast ? lastSnapshot!.provider : null;
+  const activeCredit = activeProvider ? attributionFor(activeProvider) : null;
+  const lastCredit = lastProvider ? attributionFor(lastProvider) : null;
+  const credit = activeCredit ?? lastCredit ?? attributionFor(preferred[0] ?? 'metno');
+  const lastSuccessfulUpdate = hasLast ? new Date(cached!.updated_at).toISOString() : null;
+  const stale = !usable || !cached || (cached.expires_at > 0
+    ? now > cached.expires_at
+    : now - cached.updated_at > 30 * 60_000);
+  return {
+    enabled: config.enabled,
+    configuredProvider: config.provider ?? 'auto',
+    preferredProviders: preferred,
+    activeProvider,
+    activeProviderLabel: activeCredit?.providerLabel ?? null,
+    lastProvider,
+    lastProviderLabel: lastCredit?.providerLabel ?? null,
+    fallback: usable && preferred.indexOf(lastSnapshot!.provider) > 0,
+    lastFallback: hasLast && preferred.indexOf(lastSnapshot!.provider) > 0,
+    available: usable,
+    stale,
+    lastSuccessfulUpdate,
+    expiresAt: usable && cached && cached.expires_at > 0 ? new Date(cached.expires_at).toISOString() : null,
+    nextRefreshAt: cached && cached.refresh_at > 0 ? new Date(cached.refresh_at).toISOString() : null,
+    lastAttemptAt: cached && cached.attempt_at > 0 ? new Date(cached.attempt_at).toISOString() : null,
+    attribution: credit.attribution,
+    attributionUrl: credit.attributionUrl,
+    attributionLicense: credit.attributionLicense,
+    attributionLicenseUrl: credit.attributionLicenseUrl,
   };
 }
 
@@ -116,7 +236,8 @@ export async function currentWeather(
   const day = localDate(new Date(now), timezone);
   const solar = phaseFor(now, day, timezone, config.latitude, config.longitude);
   const preferred = preferredProviders(config);
-  const key = cacheKey(config, timezone);
+  const key = cacheKey(config);
+  const hasLocation = config.latitude !== null && config.longitude !== null;
   let cached = readCache(key);
   const ongoing = config.enabled ? active.get(key) : undefined;
   if (ongoing) {
@@ -124,11 +245,12 @@ export async function currentWeather(
     cached = readCache(key);
   }
 
-  const hasLocation = config.latitude !== null && config.longitude !== null;
-  // An empty row can exist after a failed first fetch. Honour its retry time
-  // too; otherwise every screen poll would retry a provider that is down and
-  // could exceed the shared NWS/MET limits.
-  const staleRefresh = !cached || now >= cached.refresh_at;
+  // An empty row can exist after a failed first fetch, and a row can hold a
+  // provider that the current override no longer allows. Honour an empty row's
+  // retry time; otherwise every screen poll would retry a provider that is down.
+  const cachedSnapshot = readSnapshot(cached);
+  const cachedProviderAllowed = Boolean(cachedSnapshot && preferred.includes(cachedSnapshot.provider));
+  const staleRefresh = !cached || !cachedSnapshot || !cachedProviderAllowed || now >= cached.refresh_at;
   if (config.enabled && hasLocation && staleRefresh) {
     let work = active.get(key);
     if (!work) {
@@ -140,10 +262,25 @@ export async function currentWeather(
       );
       work = Promise.resolve().then(async () => {
         let lastModified: string | null = null;
+        let gateWaitUntil = 0;
+        const metGate = metGateFor(config);
         for (let index = 0; index < preferred.length; index += 1) {
           const provider = preferred[index];
           lastModified = cached?.provider === provider ? cached.last_modified : null;
+          // MET Norway's cache rule is per rounded location. Keep its gate in
+          // SQLite so setting changes and restarts cannot ask again too soon,
+          // even after a failed or malformed reply.
+          const gate = provider === 'metno' ? metGate : null;
+          if (gate) {
+            const allowedAt = readMetGate(gate.key);
+            if (now < allowedAt) {
+              gateWaitUntil = Math.max(gateWaitUntil, allowedAt);
+              continue;
+            }
+          }
           try {
+            const attemptUntil = gate ? now + gate.minimumMs : 0;
+            if (gate) writeMetGate(gate.key, attemptUntil);
             const result = await fetchWeatherProvider(provider, {
               settings: config,
               timezone,
@@ -155,33 +292,47 @@ export async function currentWeather(
               // A 304 is useful only for the provider and valid body whose
               // validator we actually sent. An unsolicited 304 must not make
               // an empty/corrupt cache look freshly refreshed for hours.
-              if (!lastModified || cached?.provider !== provider || !cached.payload ||
-                  !snapshotSchema.safeParse(JSON.parse(cached.payload)).success) {
+              if (!lastModified || cached?.provider !== provider || !readSnapshot(cached)) {
                 throw new Error('Weather provider returned 304 without a usable cache');
               }
+              if (gate) writeMetGate(gate.key, result.expiresAt);
               run(
                 `UPDATE display_weather_cache SET expires_at=?,refresh_at=?,attempt_at=?,updated_at=?,last_modified=? WHERE location_key=?`,
                 result.expiresAt, result.expiresAt + refreshDelay(provider, config.latitude, config.longitude), now, now, result.lastModified, key,
               );
               return;
             }
-            const snapshot: WeatherSnapshot = { ...result.snapshot, fallback: index > 0 };
+            if (gate) writeMetGate(gate.key, result.expiresAt);
             run(
               `UPDATE display_weather_cache
                SET payload=?,updated_at=?,attempt_at=?,refresh_at=?,expires_at=?,provider=?,last_modified=?
                WHERE location_key=?`,
-              JSON.stringify(snapshot), now, now, result.expiresAt + refreshDelay(provider, config.latitude, config.longitude), result.expiresAt, provider, result.lastModified, key,
+              JSON.stringify(result.snapshot), now, now, result.expiresAt + refreshDelay(provider, config.latitude, config.longitude), result.expiresAt, provider, result.lastModified, key,
             );
             return;
-          } catch {
+          } catch (failure) {
+            if (gate) {
+              const attemptUntil = now + gate.minimumMs;
+              const announced = (failure as { expiresAt?: unknown } | null)?.expiresAt;
+              const gateUntil = typeof announced === 'number' && Number.isFinite(announced)
+                ? Math.max(attemptUntil, announced)
+                : attemptUntil;
+              if (gateUntil > attemptUntil) writeMetGate(gate.key, gateUntil);
+              gateWaitUntil = Math.max(gateWaitUntil, gateUntil);
+            }
             // Keep trying the next free provider, then keep the last snapshot.
           }
         }
-        // Keep the last successful snapshot. Retry after a short random pause.
+        // Keep the last successful snapshot. Retry after a short random pause,
+        // but never before a blocked MET location gate opens.
         const fallbackProvider = preferred[preferred.length - 1] ?? 'metno';
+        const retryAt = now + 5 * 60_000 + refreshDelay(fallbackProvider, config.latitude, config.longitude);
+        const nextRefresh = gateWaitUntil > retryAt
+          ? gateWaitUntil + refreshDelay('metno', config.latitude, config.longitude)
+          : retryAt;
         run(
           `UPDATE display_weather_cache SET attempt_at=?,refresh_at=? WHERE location_key=?`,
-          now, now + 5 * 60_000 + refreshDelay(fallbackProvider, config.latitude, config.longitude), key,
+          now, nextRefresh, key,
         );
       }).finally(() => active.delete(key));
       active.set(key, work);
@@ -190,15 +341,14 @@ export async function currentWeather(
     cached = readCache(key);
   }
 
-  let snapshot: WeatherSnapshot | null = null;
-  if (config.enabled && cached?.payload && now - cached.updated_at < 24 * 60 * 60_000) {
-    try {
-      snapshot = snapshotSchema.parse(JSON.parse(cached.payload));
-    } catch {
-      // An older or corrupt cache row is ignored. The next refresh replaces it.
-    }
-  }
-  const provider = snapshot?.provider ?? preferred[0] ?? 'metno';
+  const lastSnapshot = readSnapshot(cached);
+  const hasLast = Boolean(lastSnapshot && cached && cached.updated_at > 0);
+  const compatible = Boolean(lastSnapshot && preferred.includes(lastSnapshot.provider));
+  const usable = Boolean(
+    config.enabled && hasLast && compatible && now - cached!.updated_at < 24 * 60 * 60_000,
+  );
+  const snapshot = usable ? lastSnapshot : null;
+  const provider = (snapshot ?? lastSnapshot)?.provider ?? preferred[0] ?? 'metno';
   const credit = attributionFor(provider);
   const condition = conditionFor(snapshot?.code ?? null);
   const stale = !snapshot || (cached
@@ -212,8 +362,8 @@ export async function currentWeather(
     stale,
     condition,
     ...solar,
-    image: weatherImage(condition, solar.phase),
-    temperature: snapshot?.temperature ?? null,
+    image: sceneImageUrl(condition, solar.phase, config.effects) ?? weatherImage(condition, solar.phase),
+    temperature: snapshot ? convertTemperature(snapshot.temperature, snapshot.temperatureUnit, config.units) : null,
     units: config.units,
     windSpeed: snapshot?.windSpeed ?? null,
     precipitation: snapshot?.precipitation ?? null,
@@ -222,11 +372,11 @@ export async function currentWeather(
     expiresAt: snapshot && cached && cached.expires_at > 0 ? new Date(cached.expires_at).toISOString() : null,
     provider,
     providerLabel: credit.providerLabel,
-    fallback: snapshot?.fallback ?? false,
+    fallback: Boolean((snapshot ?? lastSnapshot) && preferred.indexOf((snapshot ?? lastSnapshot)!.provider) > 0),
     attribution: credit.attribution,
     attributionUrl: credit.attributionUrl,
     attributionLicense: credit.attributionLicense,
     attributionLicenseUrl: credit.attributionLicenseUrl,
-    forecast: snapshot?.forecast ?? [],
+    forecast: snapshot ? forecastFor(snapshot, timezone, config.units) : [],
   };
 }

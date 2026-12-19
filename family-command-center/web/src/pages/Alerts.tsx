@@ -91,7 +91,7 @@ export function AlertsPage() {
       ) : null}
       {data?.stale && data.configured ? (
         <p className="alerts__stale">
-          <strong>Showing the last saved alerts.</strong>{' '}
+          <strong>{alerts.length > 0 ? 'Showing the last saved alerts.' : 'The official alert feed could not be checked.'}</strong>{' '}
           {data.error
             ? `The National Weather Service could not be reached (${data.error}). This is an outage, not an all-clear.`
             : 'The feed has not been checked recently.'}
@@ -105,7 +105,7 @@ export function AlertsPage() {
             <AlertCard key={alert.id} alert={alert} timezone={timezone} use24Hour={settings?.use24Hour ?? false} />
           ))}
         </div>
-        {data?.configured && alerts.length === 0 ? (
+        {data?.configured && !data.stale && !error && alerts.length === 0 ? (
           <p className="alerts__notice">
             <AlertBannerIcon /> No active official alerts for your saved places right now.
             {data.updatedAt ? ` Last checked ${timeLabel(data.updatedAt, timezone, settings?.use24Hour)}.` : ''}

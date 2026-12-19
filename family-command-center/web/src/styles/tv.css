@@ -5,7 +5,7 @@
    ========================================================================== */
 
 html[data-mode='tv'] {
-  font-size: 24px;
+  font-size: 26px;
   --sidebar-w: 250px;
   /* Keep focused rows clear of the fixed action footer when scrolled. */
   scroll-padding-bottom: 140px;
@@ -56,28 +56,28 @@ html[data-mode='tv'] .tv-exit-button:hover {
 }
 
 html[data-mode='tv'] .header__date {
-  font-size: 18px;
+  font-size: 20px;
 }
 
 html[data-mode='tv'] .home-pill {
   height: 44px;
-  font-size: 16px;
+  font-size: 18px;
 }
 
 html[data-mode='tv'] .family-chip__name {
-  font-size: 16px;
+  font-size: 18px;
 }
 
 html[data-mode='tv'] .family-chip__meta {
-  font-size: 14px;
+  font-size: 16px;
 }
 
 html[data-mode='tv'] .page-head__title {
-  font-size: 34px;
+  font-size: 38px;
 }
 
 html[data-mode='tv'] .page-head__sub {
-  font-size: 18px;
+  font-size: 21px;
 }
 
 html[data-mode='tv'] .page-head__icon {
@@ -92,7 +92,7 @@ html[data-mode='tv'] .context-help {
 }
 
 html[data-mode='tv'] .section-title {
-  font-size: 16px;
+  font-size: 19px;
 }
 
 html[data-mode='tv'] .tv-hint {
@@ -105,7 +105,7 @@ html[data-mode='tv'] .cal-toolbar__month {
 
 html[data-mode='tv'] .cal-weekday {
   padding: 10px 4px;
-  font-size: 15px;
+  font-size: 17px;
 }
 
 html[data-mode='tv'] .cal-cell {
@@ -116,13 +116,13 @@ html[data-mode='tv'] .cal-cell {
 html[data-mode='tv'] .cal-cell__num {
   width: 30px;
   height: 30px;
-  font-size: 16px;
+  font-size: 18px;
 }
 
 html[data-mode='tv'] .cal-event {
   gap: 6px;
   padding: 3px 7px 3px 6px;
-  font-size: 14px;
+  font-size: 16px;
   border-left-width: 6px;
 }
 
@@ -136,7 +136,7 @@ html[data-mode='tv'] .cal-event {
 html[data-mode='tv'] .week-event {
   padding-left: 7px;
   border-left-width: 7px;
-  font-size: 14px;
+  font-size: 16.5px;
   overflow-wrap: break-word;
 }
 
@@ -150,11 +150,11 @@ html[data-mode='tv'] .row-item__bar {
 }
 
 html[data-mode='tv'] .cal-legend {
-  font-size: 14px;
+  font-size: 16px;
 }
 
 html[data-mode='tv'] .agenda-day__head {
-  font-size: 16px;
+  font-size: 19px;
 }
 
 html[data-mode='tv'] .brand__title {
@@ -175,7 +175,7 @@ html[data-mode='tv'] .sidebar {
 
 html[data-mode='tv'] .nav-item {
   height: 60px;
-  font-size: 22px;
+  font-size: 24px;
   border-radius: 14px;
 }
 
@@ -189,15 +189,15 @@ html[data-mode='tv'] .stat {
 }
 
 html[data-mode='tv'] .stat__value {
-  font-size: 32px;
+  font-size: 35px;
 }
 
 html[data-mode='tv'] .stat__label {
-  font-size: 17px;
+  font-size: 19.5px;
 }
 
 html[data-mode='tv'] .stat__sub {
-  font-size: 15.5px;
+  font-size: 18px;
 }
 
 html[data-mode='tv'] .dashboard-grid {
@@ -213,11 +213,11 @@ html[data-mode='tv'] .panel__head {
 }
 
 html[data-mode='tv'] .panel__title {
-  font-size: 26px;
+  font-size: 30px;
 }
 
 html[data-mode='tv'] .panel__sub {
-  font-size: 16px;
+  font-size: 19px;
 }
 
 html[data-mode='tv'] .panel__body {
@@ -231,12 +231,12 @@ html[data-mode='tv'] .row-item {
 }
 
 html[data-mode='tv'] .row-item__title {
-  font-size: 21px;
+  font-size: 24px;
 }
 
 html[data-mode='tv'] .row-item__meta,
 html[data-mode='tv'] .row-item__time {
-  font-size: 16.5px;
+  font-size: 19px;
 }
 
 /*
@@ -259,7 +259,7 @@ html[data-mode='tv'] .action-bar {
 
 html[data-mode='tv'] .action-bar__btn {
   height: 78px;
-  font-size: 24px;
+  font-size: 26px;
   border-radius: 16px;
 }
 html[data-mode='tv'] .action-bar__btn[disabled] {
@@ -269,7 +269,7 @@ html[data-mode='tv'] .action-bar__btn[disabled] {
 
 html[data-mode='tv'] .pill {
   height: 32px;
-  font-size: 15px;
+  font-size: 17px;
   padding: 0 12px;
 }
 
@@ -280,7 +280,7 @@ html[data-mode='tv'] .mouse-only {
 
 html[data-mode='tv'] .btn {
   height: 54px;
-  font-size: 20px;
+  font-size: 22px;
   border-radius: 12px;
 }
 
@@ -359,7 +359,7 @@ html[data-mode='tv'] .tv-hint__readonly + .btn {
 
 @media (min-width: 1600px) {
   html[data-mode='tv'] {
-    font-size: 26px;
+    font-size: 28px;
   }
 }
 
@@ -413,44 +413,114 @@ html[data-mode='tv'] .pair-code__digit {
 }
 
 html[data-mode='tv'] .pair-lead {
-  font-size: 22px;
+  font-size: 24px;
 }
 
 html[data-mode='tv'] .pair-hint {
-  font-size: 18px;
-}
-
-html[data-mode='tv'] .pair-status {
   font-size: 20px;
 }
 
+html[data-mode='tv'] .pair-status {
+  font-size: 22px;
+}
+
 html[data-mode='tv'] .pair-fallback {
-  font-size: 18px;
+  font-size: 20px;
   padding: 14px;
+}
+
+/* Dashboard, settings and other pages shown on the family display. */
+html[data-mode='tv'] .tv-hint {
+  font-size: 19px;
+}
+
+html[data-mode='tv'] .tv-hint .tv-hint__readonly {
+  font-size: 16px;
+}
+
+html[data-mode='tv'] .settings-nav__item {
+  gap: 12px;
+  padding: 13px 13px;
+  font-size: 19px;
+}
+
+html[data-mode='tv'] .settings-nav__item small {
+  font-size: 15.5px;
+}
+
+html[data-mode='tv'] .setting-row {
+  gap: 16px;
+  padding: 14px 2px;
+}
+
+html[data-mode='tv'] .setting-row__title {
+  font-size: 21px;
+}
+
+html[data-mode='tv'] .setting-row__desc {
+  margin-top: 3px;
+  font-size: 18px;
+  line-height: 1.4;
+}
+
+html[data-mode='tv'] .field__label {
+  font-size: 18px;
+}
+
+html[data-mode='tv'] .field__hint {
+  font-size: 16px;
+}
+
+html[data-mode='tv'] .input,
+html[data-mode='tv'] .select {
+  height: 52px;
+  font-size: 19px;
+}
+
+html[data-mode='tv'] .panel__body p,
+html[data-mode='tv'] .panel__body .muted {
+  font-size: 17px;
+  line-height: 1.45;
+}
+
+/* Three TV-sized columns need more room than a 1080p TV gives. */
+@media (max-width: 2200px) {
+  html[data-mode='tv'] .three-col {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /*
  * Televisions that report 1280–1500 CSS pixels still run at ten-foot type.
  * Four dashboard columns at 22px would break words mid-syllable, so they get
- * two wide columns instead of four cramped ones.
+ * two wide columns instead of four cramped ones. Three-column pages also need
+ * one column at this width.
  */
 @media (max-width: 1500px) {
   html[data-mode='tv'] .dashboard-grid,
   html[data-mode='tv'] .stat-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  html[data-mode='tv'] .calendar-layout {
+  html[data-mode='tv'] .calendar-layout,
+  html[data-mode='tv'] .three-col {
     grid-template-columns: minmax(0, 1fr);
+  }
+  html[data-mode='tv'] .settings-layout {
+    grid-template-columns: 240px minmax(0, 1fr);
+  }
+  html[data-mode='tv'] .settings-side {
+    grid-column: 1 / -1;
   }
 }
 
 /*
- * A television around 1363 px wide cannot hold the party name, the date and the
- * exit controls side by side at ten-foot type. Squeezing them makes the date
- * paint over the name, so the header keeps one row while it fits and drops the
- * date to its own line when it does not. The date keeps its own size either way.
+ * A television up to about 1650 px wide cannot hold the party name, the date
+ * and the exit controls side by side at ten-foot type. Squeezing them makes
+ * the date paint over the name, so the header keeps one row while it fits and
+ * drops the date to its own line when it does not. The date keeps its own size
+ * either way.
  */
-@media (max-width: 1500px) {
+@media (max-width: 1650px) {
   html[data-mode='tv'] .app-header {
     flex-wrap: wrap;
     align-content: center;

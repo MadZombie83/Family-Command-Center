@@ -2,12 +2,20 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AppConfig } from '../config.js';
 import { requireAuth, assertSameOrigin } from '../auth/guards.js';
+import { kioskDeviceFingerprint } from '../auth/kiosk-lock.js';
+import { setSessionKioskFingerprint } from '../auth/session.js';
 import { FAMILY_READ_ONLY_MESSAGE } from '../auth/tv-family-policy.js';
 import { requestBoundary } from '../auth/request-boundary.js';
 import { ApiError } from '../lib/http.js';
 import { commit } from '../http/helpers.js';
 import { getSettings } from '../services/household.js';
-import { FRAME_MAX_BYTES } from '../../shared/frame.js';
+import { run } from '../db.js';
+import {
+  FRAME_MAX_PHOTO_BYTES_CAP,
+  FRAME_PHOTO_BUNDLE_TYPE,
+  parseFramePhotoBundle,
+  type FramePhotoVariant,
+} from '../../shared/frame.js';
 import {
   addGuestPhoto,
   addPhoto,
@@ -15,8 +23,11 @@ import {
   createAlbum,
   createInvite,
   deleteAlbum,
+  deleteScreen,
   deviceSettings,
+  frameStorageView,
   guestView,
+  isKioskLocked,
   listAlbums,
   listInvites,
   listScreens,
@@ -24,6 +35,7 @@ import {
   removePhoto,
   revokeInvite,
   saveDeviceSettings,
+  saveFrameStorageSettings,
   setPhotoStatus,
   slideshow,
   updateAlbum,
@@ -53,8 +65,10 @@ const deviceSchema = z.object({
   slideshowSeconds: z.number().int().min(5).max(120).optional(),
   interactionMode: z.enum(['display', 'remote', 'touch']).optional(),
   pinInput: z.enum(['physical', 'keypad', 'hybrid']).optional(),
+  kioskLocked: z.boolean().optional(),
 });
 const idSchema = z.object({ id: z.string().min(1).max(80) });
+const screenKeySchema = z.object({ key: z.string().trim().min(1).max(80) });
 const tokenSchema = z.object({ token: z.string().min(20).max(80) });
 
 /** Albums are household management, not a child's, guest's or family TV's toy. */
@@ -83,27 +97,49 @@ function tooManyGuestUploads(key: string): boolean {
   return entry.count > 60;
 }
 
-function rawImage(request: { headers: Record<string, unknown>; body: unknown }): Buffer {
+interface ParsedPhotoUpload {
+  bytes: Buffer;
+  displayBytes?: Buffer | null;
+  thumbnailBytes?: Buffer | null;
+}
+
+function rawImage(request: { headers: Record<string, unknown>; body: unknown }): ParsedPhotoUpload {
   const type = String(request.headers['content-type'] ?? '').split(';')[0];
+  if (type === FRAME_PHOTO_BUNDLE_TYPE) {
+    if (!Buffer.isBuffer(request.body) || request.body.length === 0) {
+      throw ApiError.badRequest('The photo did not arrive. Try again.');
+    }
+    try {
+      const bundle = parseFramePhotoBundle(request.body);
+      return {
+        bytes: Buffer.from(bundle.original),
+        displayBytes: bundle.display ? Buffer.from(bundle.display) : null,
+        thumbnailBytes: bundle.thumbnail ? Buffer.from(bundle.thumbnail) : null,
+      };
+    } catch (err) {
+      throw ApiError.badRequest(err instanceof Error ? err.message : 'Upload a JPEG or PNG photo.');
+    }
+  }
   if (type !== 'image/jpeg' && type !== 'image/png') {
     throw ApiError.badRequest('Upload a JPEG or PNG photo.');
   }
   if (!Buffer.isBuffer(request.body) || request.body.length === 0) {
     throw ApiError.badRequest('The photo did not arrive. Try again.');
   }
-  if (request.body.length > FRAME_MAX_BYTES) {
-    throw ApiError.badRequest('That photo is too large. The limit is 12 MB.');
+  if (request.body.length > FRAME_MAX_PHOTO_BYTES_CAP) {
+    throw ApiError.badRequest('That photo is too large.');
   }
-  return request.body;
+  return { bytes: request.body };
 }
 
 export default async function frameRoutes(app: FastifyInstance, config: AppConfig): Promise<void> {
-  // Photos arrive as raw bytes so a phone can send the file unchanged and no
-  // multipart parser is needed. The route-level limit is just above the cap.
-  app.addContentTypeParser(['image/jpeg', 'image/png'], { parseAs: 'buffer' }, (_request, body, done) => {
+  // Photos arrive as raw bytes or in a small binary envelope with optimised
+  // copies. No multipart parser is needed; the route-level limit is above the
+  // largest configurable photo plus its display and thumbnail copies.
+  app.addContentTypeParser(['image/jpeg', 'image/png', FRAME_PHOTO_BUNDLE_TYPE], { parseAs: 'buffer' }, (_request, body, done) => {
     done(null, body);
   });
-  const uploadLimit = { bodyLimit: FRAME_MAX_BYTES + 2048 };
+  const uploadLimit = { bodyLimit: FRAME_MAX_PHOTO_BYTES_CAP + 16 * 1024 * 1024 };
 
   /* ------------------------------- household ------------------------------- */
 
@@ -157,15 +193,35 @@ export default async function frameRoutes(app: FastifyInstance, config: AppConfi
     assertSameOrigin(request, config.allowedOrigins);
     const ctx = manager(request);
     const { id } = idSchema.parse(request.params);
+    const upload = rawImage(request);
     const photo = addPhoto({
       householdId: ctx.household.id,
       albumId: id,
-      bytes: rawImage(request),
+      bytes: upload.bytes,
+      displayBytes: upload.displayBytes,
+      thumbnailBytes: upload.thumbnailBytes,
       config,
     });
     commit(['frame'], ctx.profile.id);
     reply.code(201);
     return photo;
+  });
+
+  app.get('/api/frame/storage', async (request) => {
+    const ctx = manager(request);
+    return frameStorageView(ctx.household.id);
+  });
+
+  app.put('/api/frame/storage', async (request) => {
+    assertSameOrigin(request, config.allowedOrigins);
+    const ctx = manager(request);
+    const body = z.object({
+      maxPhotoBytes: z.number().int().optional(),
+      maxTotalBytes: z.number().int().optional(),
+    }).parse(request.body ?? {});
+    const view = saveFrameStorageSettings(ctx.household.id, body);
+    commit(['frame', 'settings'], ctx.profile.id);
+    return view;
   });
 
   app.delete('/api/frame/photos/:id', async (request) => {
@@ -198,7 +254,10 @@ export default async function frameRoutes(app: FastifyInstance, config: AppConfi
   app.get('/api/frame/photos/:id/file', async (request, reply) => {
     const ctx = requireAuth(request);
     const { id } = idSchema.parse(request.params);
-    const file = photoFile(ctx.household.id, id, config);
+    const query = z.object({
+      variant: z.enum(['original', 'display', 'thumbnail']).optional(),
+    }).parse(request.query);
+    const file = photoFile(ctx.household.id, id, config, (query.variant ?? 'original') as FramePhotoVariant);
     reply.header('Cache-Control', 'private, max-age=86400');
     reply.header('Cross-Origin-Resource-Policy', 'same-origin');
     return reply.type(file.contentType).send(file.bytes);
@@ -236,7 +295,9 @@ export default async function frameRoutes(app: FastifyInstance, config: AppConfi
 
   /* --------------------------------- screens -------------------------------- */
 
-  // A TV asks with `screen=1`, which adds it to the household's screen list.
+  // A TV running Kiosk Studio asks with `screen=1`, which lists it as a kiosk
+  // screen. A browser or tablet asking with `screen=1` only reads settings:
+  // it joins the TV list only when it is locked into Kiosk Studio.
   app.get('/api/frame/device', async (request) => {
     const ctx = requireAuth(request);
     const query = z
@@ -247,12 +308,30 @@ export default async function frameRoutes(app: FastifyInstance, config: AppConfi
       })
       .parse(request.query);
     if (!query.key) throw ApiError.badRequest('This screen has no settings key.');
-    return deviceSettings(ctx.household.id, query.key, { register: query.screen === '1', name: query.name });
+    // Bind older TV sessions to the first screen key they use, so deleting a
+    // screen can sign them out with it.
+    if (ctx.device === 'tv') {
+      run('UPDATE sessions SET device_key = ? WHERE id = ? AND device_key IS NULL', query.key, ctx.sessionId);
+    }
+    return deviceSettings(ctx.household.id, query.key, {
+      register: query.screen === '1',
+      name: query.name,
+      tvScreen: ctx.device === 'tv',
+    });
   });
 
   app.get('/api/frame/devices', async (request) => {
+    const managerCtx = manager(request);
+    return { screens: listScreens(managerCtx.household.id) };
+  });
+
+  app.delete('/api/frame/devices/:key', async (request) => {
+    assertSameOrigin(request, config.allowedOrigins);
     const ctx = manager(request);
-    return { screens: listScreens(ctx.household.id) };
+    const { key } = screenKeySchema.parse(request.params);
+    deleteScreen(ctx.household.id, key);
+    commit(['frame', 'settings'], ctx.profile.id);
+    return { ok: true };
   });
 
   app.put('/api/frame/device', async (request) => {
@@ -266,12 +345,24 @@ export default async function frameRoutes(app: FastifyInstance, config: AppConfi
       const current = deviceSettings(ctx.household.id, body.key);
       const modeChanged = body.interactionMode !== undefined && body.interactionMode !== current.interactionMode;
       const pinChanged = body.pinInput !== undefined && body.pinInput !== current.pinInput;
-      if (modeChanged || pinChanged) {
-        throw new ApiError(403, 'tv_mode_locked', 'Change this TV\u2019s interaction mode or PIN method from a phone or computer.');
+      const kioskChanged = body.kioskLocked !== undefined && body.kioskLocked !== current.kioskLocked;
+      if (modeChanged || pinChanged || kioskChanged) {
+        throw new ApiError(403, 'tv_mode_locked', 'Change this TV\u2019s interaction mode, PIN method or kiosk setting from a phone or computer.');
       }
     }
-    const settings = saveDeviceSettings(ctx.household.id, body);
-    commit(['frame'], ctx.profile.id);
+    const fingerprint = ctx.device === 'tv' ? undefined : kioskDeviceFingerprint(request);
+    const settings = saveDeviceSettings(ctx.household.id, body, {
+      tvScreen: ctx.device === 'tv',
+      fingerprint,
+    });
+    // Remember the locked browser on this session too. A manager saving another
+    // locked screen does not match the locked fingerprint, so it stays unlocked.
+    if (settings.kioskLocked && ctx.device !== 'tv' && fingerprint && isKioskLocked(ctx.household.id, { fingerprint })) {
+      setSessionKioskFingerprint(ctx.sessionId, fingerprint);
+    }
+    // The settings scope makes a locked tablet refresh its bootstrap and return
+    // to the dashboard when a manager unlocks it from another device.
+    commit(['frame', 'settings'], ctx.profile.id);
     return settings;
   });
 
@@ -299,9 +390,13 @@ export default async function frameRoutes(app: FastifyInstance, config: AppConfi
       reply.code(429);
       return { error: 'rate_limited', message: 'Too many uploads. Try again in an hour.' };
     }
-    const photo = addGuestPhoto(token, rawImage(request), config);
+    const upload = rawImage(request);
+    const photo = addGuestPhoto(token, upload.bytes, config, {
+      displayBytes: upload.displayBytes,
+      thumbnailBytes: upload.thumbnailBytes,
+    });
     commit(['frame']);
     reply.code(201);
-    return { ok: true, status: photo.status };
+    return { ok: true, status: photo.status, duplicate: photo.duplicate === true };
   });
 }

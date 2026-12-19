@@ -37,6 +37,7 @@ export type EffectSettings=z.infer<typeof effectSettingsSchema>;
 export const DEFAULT_EFFECTS:EffectSettings={enabled:false,seasonal:true,celebrations:false,disableLowPower:true,lowPower:false,frequencySeconds:20,durationSeconds:15,speed:1,size:64,opacity:1,effects:[...EFFECTS],customStart:null,customEnd:null};
 export type WeatherCondition='clear'|'partly'|'cloudy'|'fog'|'drizzle'|'rain'|'thunder'|'hail'|'snow'|'sleet';
 export const WEATHER_LABELS: Record<WeatherCondition,string> = {clear:'Clear',partly:'Partly cloudy',cloudy:'Cloudy',fog:'Fog',drizzle:'Drizzle',rain:'Rain',thunder:'Thunderstorms',hail:'Hail',snow:'Snow',sleet:'Sleet'};
+export const WEATHER_MODIFICATION_NOTICE = 'Conditions grouped and values rounded by FCC';
 /**
  * Which countryside photograph backs each condition. Falling precipitation
  * uses the cloudy landscape: the rain and snow photographs contain their own

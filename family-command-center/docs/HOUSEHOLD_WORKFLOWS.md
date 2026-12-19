@@ -22,6 +22,9 @@ require enough currently earned points to cover the commitments.
 Requests keep the title, description and point cost shown when they were made.
 Editing a reward updates future requests and the current savings goal. Clearing
 **Available to request** archives a reward and preserves its request history.
+A parent can choose **Edit → Delete reward** to remove a reward from the catalog.
+Any member goal for that reward is cleared, and existing requests keep their
+saved titles, descriptions, point costs and review history.
 
 Members see their own balance, goal and requests. Managing parents can select
 other members. Guests have no rewards access, and the TV editing lock applies.

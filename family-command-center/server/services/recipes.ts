@@ -4,7 +4,7 @@ import { newId } from '../lib/ids.js';
 import { nowIso } from '../lib/time.js';
 import { ApiError } from '../lib/http.js';
 import {
-  DEFAULT_RECIPE_CATEGORIES, isDefaultRecipeCategory, normalizeRecipeCategory, sortRecipeCategories,
+  DEFAULT_RECIPE_CATEGORIES, MISC_CATEGORY, isDefaultRecipeCategory, normalizeRecipeCategory, sortRecipeCategories,
 } from '../../shared/recipes.js';
 import type { Recipe, RecipeCollection, RecipeDraft, RecipeSummary } from '../../shared/recipes.js';
 
@@ -68,6 +68,33 @@ export function createRecipeCategory(householdId: string, profileId: string, val
       householdId, category, profileId, nowIso());
   }
   return { category: existing ?? category, created: !existing, categories: listRecipeCategories(householdId) };
+}
+
+/** Remove a household category; its recipes move to the Miscellaneous shelf. */
+export function deleteRecipeCategory(householdId: string, value: string): {
+  category: string; movedRecipes: number; categories: string[];
+} {
+  const category = normalizeRecipeCategory(value);
+  if (isDefaultRecipeCategory(category)) {
+    throw ApiError.badRequest('Starter recipe categories cannot be deleted.');
+  }
+  return tx(() => {
+    const custom = get<{ name: string }>(
+      'SELECT name FROM recipe_categories WHERE household_id = ? AND name = ? COLLATE NOCASE', householdId, category,
+    );
+    const name = custom?.name ?? category;
+    const movedRecipes = get<{ count: number }>(
+      'SELECT COUNT(*) AS count FROM recipes WHERE household_id = ? AND category = ? COLLATE NOCASE', householdId, name,
+    )!.count;
+    if (movedRecipes > 0) {
+      run(
+        'UPDATE recipes SET category = ?, updated_at = ?, version = version + 1 WHERE household_id = ? AND category = ? COLLATE NOCASE',
+        MISC_CATEGORY, nowIso(), householdId, name,
+      );
+    }
+    run('DELETE FROM recipe_categories WHERE household_id = ? AND name = ? COLLATE NOCASE', householdId, name);
+    return { category: name, movedRecipes, categories: listRecipeCategories(householdId) };
+  });
 }
 
 export function getRecipe(householdId: string, id: string): Recipe {

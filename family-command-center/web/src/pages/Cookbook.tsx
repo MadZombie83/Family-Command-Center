@@ -1,7 +1,7 @@
 import { ReelcipeImporter } from '../components/ReelcipeImporter.js';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { DEFAULT_RECIPE_CATEGORIES, MISC_CATEGORY, emptyRecipe, type Recipe, type RecipeCollection, type RecipeDraft, type RecipeImport, type RecipeSummary } from '../../../shared/recipes.js';
+import { DEFAULT_RECIPE_CATEGORIES, MISC_CATEGORY, emptyRecipe, isDefaultRecipeCategory, type Recipe, type RecipeCollection, type RecipeDraft, type RecipeImport, type RecipeSummary } from '../../../shared/recipes.js';
 import { MealPlanner } from '../components/MealPlanner.js';
 import { IngredientReview } from '../components/IngredientReview.js';
 import '../styles/meal-planning.css';
@@ -9,6 +9,8 @@ import { Icon } from '../components/Icon.js';
 import { EmptyState, Field, Modal, Page } from '../components/ui.js';
 import { api, ApiError } from '../lib/api.js';
 import { useApp } from '../lib/store.js';
+import { isModuleAvailable } from '../../../shared/modules.js';
+import { viewerModuleTarget } from '../lib/modules.js';
 import '../styles/cookbook.css';
 
 interface EditorState {
@@ -35,10 +37,11 @@ const minutesLabel = (recipe: Pick<RecipeDraft, 'prepMinutes' | 'cookMinutes'>) 
 export function CookbookPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { can, readOnly } = useApp();
+  const { can, readOnly, settings, bootstrap, notify } = useApp();
   const canView = can('view_recipes');
   const canEdit = can('edit_recipes') && !readOnly;
   const canImport = can('import_recipes') && canEdit;
+  const showDishweaver = isModuleAvailable(settings, 'dishweaver', viewerModuleTarget(bootstrap));
   const [collection, setCollection] = useState<RecipeCollection | null>(null);
   const [recipe, setRecipe] = useState<Recipe | null>(null);
   const [categories, setCategories] = useState<string[]>([...DEFAULT_RECIPE_CATEGORIES]);
@@ -53,6 +56,9 @@ export function CookbookPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [editor, setEditor] = useState<EditorState | null>(null);
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
+  const [categoryBusy, setCategoryBusy] = useState('');
+  const [categoryError, setCategoryError] = useState('');
   const [reelcipeOpen, setReelcipeOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
@@ -145,6 +151,28 @@ export function CookbookPage() {
     finally { setActionBusy(false); }
   }
 
+  async function removeCategory(name: string) {
+    if (!canEdit || categoryBusy) return;
+    if (!window.confirm(`Delete the category “${name}”? Recipes in it move to Miscellaneous.`)) return;
+    setCategoryBusy(name);
+    setCategoryError('');
+    try {
+      const result = await api.del<{ categories: string[]; movedRecipes: number }>(
+        `/api/recipes/categories?name=${encodeURIComponent(name)}`,
+      );
+      setCategories(result.categories);
+      if (category.toLowerCase() === name.toLowerCase()) setCategory('');
+      setRevision((value) => value + 1);
+      notify(result.movedRecipes > 0
+        ? `Category deleted. ${result.movedRecipes} recipe${result.movedRecipes === 1 ? '' : 's'} moved to Miscellaneous.`
+        : 'Category deleted', 'success');
+    } catch (failure) {
+      setCategoryError((failure as Error).message);
+    } finally {
+      setCategoryBusy('');
+    }
+  }
+
   if (!canView) return <EmptyState icon="lock" title="Cookbook access is restricted" hint="Ask a household administrator for View Cookbook permission." />;
 
   return (
@@ -152,11 +180,14 @@ export function CookbookPage() {
       <Page title="Cookbook" icon="utensils" help="cookbook" actions={
         <div className="row gap-8">
           {id ? <Link className="btn btn--sm" to="/cookbook"><Icon name="arrowLeft" size={14} /> All recipes</Link> : null}
-          {canImport ? <button className="btn btn--sm" onClick={() => setReelcipeOpen(true)} data-focusable>
+          {canImport && showDishweaver ? <button className="btn btn--sm" onClick={() => setReelcipeOpen(true)} data-focusable>
             <Icon name="download" size={14} /> Import from Dishweaver
           </button> : null}
           {canImport ? <button className="btn btn--sm" onClick={() => setImportOpen(true)} data-focusable>
             <Icon name="download" size={14} /> Import from website
+          </button> : null}
+          {canEdit && !id ? <button className="btn btn--sm" onClick={() => { setCategoryError(''); setCategoriesOpen(true); }} data-focusable>
+            <Icon name="tag" size={14} /> Manage categories
           </button> : null}
           {canEdit ? <button className="btn btn--sm btn--primary" onClick={() => setEditor({ draft: emptyRecipe() })} data-focusable>
             <Icon name="plus" size={14} /> Add recipe
@@ -286,9 +317,29 @@ export function CookbookPage() {
       </div> : null}
       {planOpen && recipe ? <MealPlanner recipe={recipe} onClose={() => setPlanOpen(false)} onSaved={(date) => navigate(`/groceries?week=${date}`)} /> : null}
       {shoppingOpen && recipe ? <IngredientReview source={{ recipeId: recipe.id, version: recipe.version }} onClose={() => setShoppingOpen(false)} onSaved={() => undefined} /> : null}
+      {categoriesOpen && canEdit ? <Modal open title="Recipe categories" icon="utensils"
+        onClose={categoryBusy ? () => undefined : () => setCategoriesOpen(false)}
+        footer={<><div className="spacer" /><button className="btn" disabled={Boolean(categoryBusy)} onClick={() => setCategoriesOpen(false)}>Done</button></>}>
+        <p className="field__hint" style={{ marginBottom: 12 }}>Starter categories stay on the list. Deleting a custom category moves its recipes to Miscellaneous.</p>
+        {categoryError ? <p className="auth-error" role="alert">{categoryError}</p> : null}
+        <div className="stack gap-8">
+          {categories.map((name) => {
+            const starter = isDefaultRecipeCategory(name);
+            return <div className="setting-row" key={name}>
+              <div className="setting-row__title">{name}</div>
+              {starter ? <span className="pill pill--muted">Starter</span> : (
+                <button className="btn btn--sm btn--ghost" type="button" disabled={Boolean(categoryBusy)}
+                  onClick={() => void removeCategory(name)} aria-label={`Delete category ${name}`} data-focusable>
+                  <Icon name="trash" size={14} /> {categoryBusy === name ? 'Deleting…' : 'Delete'}
+                </button>
+              )}
+            </div>;
+          })}
+        </div>
+      </Modal> : null}
       {editor && canEdit ? <RecipeEditor initial={editor} canImport={canImport} categories={categories}
         onClose={() => setEditor(null)} onSave={save} /> : null}
-      {reelcipeOpen && canImport ? <ReelcipeImporter onClose={() => setReelcipeOpen(false)} onSaved={() => setRevision((value) => value + 1)} /> : null}
+      {reelcipeOpen && canImport && showDishweaver ? <ReelcipeImporter onClose={() => setReelcipeOpen(false)} onSaved={() => setRevision((value) => value + 1)} /> : null}
       {importOpen && canImport ? <RecipeImporter onClose={() => setImportOpen(false)} onReview={(draft, imageUrl) => {
         setImportOpen(false); setEditor({ draft, imageUrl });
       }} /> : null}

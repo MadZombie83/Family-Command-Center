@@ -356,3 +356,90 @@ test('a stale Kiosk Studio save is refused instead of overwriting another screen
   assert.equal(page(final, 'calendar').dwellSeconds, 20);
   assert.equal(page(final, 'kitchen').dwellSeconds, 45);
 });
+
+test('the kiosk feed includes the six-week calendar window for week and day views', async (t) => {
+  const server = await startServer();
+  t.after(() => server.close());
+  const { admin } = await setupHousehold(server);
+  const today = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Denver',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+  const [year, month] = today.split('-').map(Number);
+  const first = `${today.slice(0, 7)}-01`;
+  const nextFirst = month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, '0')}-01`;
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const firstWeekday = new Date(`${first}T12:00:00Z`).getUTCDay();
+  const lead = firstWeekday;
+  const rows = Math.max(5, Math.ceil((lead + daysInMonth) / 7));
+  const gridStart = new Date(`${first}T00:00:00Z`);
+  gridStart.setUTCDate(gridStart.getUTCDate() - lead);
+  const gridEnd = new Date(gridStart);
+  gridEnd.setUTCDate(gridEnd.getUTCDate() + rows * 7);
+  const boundary = nextFirst < gridEnd.toISOString().slice(0, 10)
+    ? nextFirst
+    : new Date(new Date(`${first}T00:00:00Z`).valueOf() - 86_400_000).toISOString().slice(0, 10);
+  assert.notEqual(boundary.startsWith(today.slice(0, 7)), true, 'the boundary event is outside this month');
+
+  for (const [title, date] of [['Today event', today], ['Boundary event', boundary]] as const) {
+    const created = await admin.post('/api/events', {
+      title, date, startTime: '17:00', endTime: '18:00', participantIds: [],
+    });
+    assert.equal(created.status, 201, await created.clone().text());
+  }
+  const feed = await admin.json<any>(await admin.get('/api/kiosk/studio'));
+  assert.equal(feed.calendar.from, gridStart.toISOString().slice(0, 10));
+  assert.equal(feed.calendar.to, new Date(gridEnd.valueOf() - 86_400_000).toISOString().slice(0, 10));
+  assert.ok(feed.calendar.events.some((event: any) => event.title === 'Today event'));
+  assert.ok(feed.calendar.events.some((event: any) => event.title === 'Boundary event'));
+  assert.equal(feed.month.events.some((event: any) => event.title === 'Boundary event'), false, 'the month payload stays month-only');
+});
+
+test('Kitchen recipe details reach the kiosk feed only with recipe permission', async (t) => {
+  const server = await startServer();
+  t.after(() => server.close());
+  const { admin, body } = await setupHousehold(server);
+  const today = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Denver',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+  const recipe = (await admin.json<any>(await admin.post('/api/recipes', {
+    title: 'Kiosk soup',
+    ingredients: [{ name: 'carrots', quantity: '2', unit: 'g' }],
+    instructions: ['Simmer gently'],
+    servings: '4',
+  }))).recipe;
+  const planned = await admin.json<any>(await admin.put('/api/meals', {
+    date: today,
+    mealType: 'dinner',
+    title: recipe.title,
+    recipe: { id: recipe.id, version: recipe.version },
+    baseServings: 4,
+    servings: 4,
+    assignedTo: body.bootstrap.me.id,
+  }));
+  const entry = planned.plan.entries.find((item: any) => item.title === 'Kiosk soup');
+  assert.ok(entry);
+  assert.equal(entry.hasRecipe, true);
+
+  const feed = await admin.json<any>(await admin.get('/api/kiosk/studio'));
+  const shown = feed.meals.entries.find((item: any) => item.id === entry.id);
+  assert.equal(shown.recipe.title, 'Kiosk soup');
+  assert.equal(shown.recipe.ingredients[0].name, 'carrots');
+  assert.deepEqual(shown.recipe.instructions, ['Simmer gently']);
+
+  const child = (await admin.json<any>(await admin.post('/api/profiles', {
+    displayName: 'Kitchen viewer', role: 'child', avatar: '🧒', pin: '2468',
+  }))).profile;
+  await admin.put(`/api/profiles/${child.id}/permissions`, { permissions: { view_recipes: false } });
+  const childClient = (await login(server, child.id, '2468')).client;
+  const hiddenFeed = await childClient.json<any>(await childClient.get('/api/kiosk/studio'));
+  const hidden = hiddenFeed.meals.entries.find((item: any) => item.id === entry.id);
+  assert.equal(hidden.title, 'Kiosk soup');
+  assert.equal(hidden.hasRecipe, true);
+  assert.equal(hidden.recipe, undefined, 'recipe snapshot content is withheld without recipe access');
+});

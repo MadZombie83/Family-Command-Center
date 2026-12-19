@@ -38,9 +38,14 @@ repeated spaces are collapsed, and names that differ only in capital letters
 count as one category. A name is up to 40 characters. The new category stays on
 the list for every recipe and appears in the Cookbook filter.
 
-Any profile that can edit recipes can add a category. A profile with only view
-access reads the list and the filter. TV sessions stay read-only. An imported
-recipe keeps the category it names; if it has none, it goes to Miscellaneous.
+Open **Cookbook → Manage categories** to delete a custom category. Deleting a
+category moves its recipes to **Miscellaneous**. Starter categories always stay
+on the list.
+
+Any profile that can edit recipes can add or delete a custom category. A profile
+with only view access reads the list and the filter. TV sessions stay read-only.
+An imported recipe keeps the category it names; if it has none, it goes to
+Miscellaneous.
 
 A name another cookbook uses for a starter category joins that shelf instead of
 starting a second one: **Desserts** becomes **Dessert**, **Sides** becomes **Side

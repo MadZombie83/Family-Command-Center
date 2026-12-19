@@ -5,6 +5,10 @@ screen opens to. There is no second kiosk setup: `/?kiosk=1` always renders the
 Studio pages, and **Launch kiosk** in Settings → Kiosk Studio shows the result on
 this screen.
 
+Original specification: [`IMPLEMENTATION.md`](../IMPLEMENTATION.md). Review of
+that specification against the current source, including reported conflicts and
+gaps: [`KIOSK_STUDIO_RECONCILIATION.md`](KIOSK_STUDIO_RECONCILIATION.md).
+
 Settings → Kiosk Studio is one heading. It holds the pages, and below them
 **Display protection**: rotation interval, transition, pixel shift, scheduled
 dimming and scheduled screen off. There is no second kiosk settings page. Display
@@ -14,12 +18,30 @@ Everything around the kiosk still applies: themes, artwork, transitions,
 dimming, pixel shift, TV locks and the device builds. TVs and kiosks show the
 household look unless **Settings → Branding & Appearance** turns **Use this
 device's themes and colors on connected devices** off; then each screen keeps the
-look saved on that screen. Phones and computers always keep their own look.
+look saved on that screen. Phones and computers keep their own looks unless
+**Use the household look on all devices** is on; then every screen follows the
+household look.
 
 **Launch kiosk** shows the saved result while you keep editing. A profile whose
 manager allowed it changes only its own pages in the same **Kiosk Studio** entry,
 which then shows that profile's pages and nothing else. There is no separate
 **My kiosk** page.
+
+In a page editor, drag a module tile from one panel or column to another to
+rearrange them, or drag a tile from the module list onto a panel to add it. Drop
+a placed tile on **Remove** (or use its remove button) to take it off the page.
+The slot menus stay available for keyboard and screen-reader use.
+
+Only a screen using Kiosk Studio counts as a TV. A tablet or computer keeps the
+normal dashboard and Settings by default; **Use this device as a kiosk** in
+Settings → Kiosk Studio locks it into Kiosk Studio and adds it to the TV screens
+list. The server holds the lock for that browser on the home network, so clearing
+browser data or opening another address does not escape Kiosk Studio; sign in
+again on that browser to return to the locked screen. A signed-in screen also
+stays locked if the server address changes. If both browser data and the network
+address change, the server treats it as a new device; unlock it from another
+device if needed. A locked tablet hides Exit and can be unlocked by a parent on
+another device under Settings → Family Frame → TV screens.
 
 ## Two screens at once
 
@@ -34,9 +56,10 @@ typed is lost.
 | Page | Default | Dwell | What it shows |
 | --- | --- | --- | --- |
 | Family overview | On, Home | 60s | Everyone's chores and the full calendar, side by side. Editable like any other page. |
-| Family calendar | On | 30s | Full month grid with family colours, today, and the next events. |
+| Family calendar | On | 30s | Month, week or day view (per-page setting, default month) with category-coloured events and member avatars. |
 | Chores & rewards | On | 30s | Per-person chores, completion, points and reward goal progress. |
-| Kitchen | On | 30s | Tonight's dinner, the week's meal plan, shopping list and low-stock pantry. |
+| Kitchen | On | 30s | Tonight's dinner with saved recipe ingredients and method, the week's meal plan, reviewed ingredient action, shopping list and low-stock pantry. |
+| Cookbook | On | 60s | Saved recipes sorted by title; opens a full-screen recipe with ingredients, method and saved photo. |
 | Household finances | Off | 30s | Upcoming bills, paid/due totals, remaining budget and budget lines. Locked unless the device may see finances. |
 | Trips & camping | Off | 30s | Next trip countdown, packing progress, preparation tasks, itinerary and camp meals. Skipped while no trip is planned. |
 | Weather & ambient | On | 60s | Large clock and date, current conditions, forecast and attribution over the approved countryside artwork, layered with FCC's live weather animation and the household's seasonal scenes. |
@@ -58,14 +81,25 @@ Six layout templates are available, each declaring the slots it offers:
 - **Six panels** — a 3 × 2 grid.
 
 The module registry is shared by the display and the Page Manager. It includes
-**Family Frame**, the family photo album: one picture at a time, taken from the
-album chosen for that screen. Put it on a page, or make that page Home so the
-screen opens in photos.
-appointments, full calendar, chores & rewards, goals & points, groceries, low
-stock, tonight's dinner, **cookbook**, upcoming bills, budgets & spending, trips,
-packing, weather, clock. Every module declares which slot sizes it supports. The
-manager only offers compatible modules and rejects an incompatible assignment,
-so an unsupported combination cannot reach a display.
+**My day** (the signed-in profile's own chores, points and dates), appointments,
+full calendar, chores & rewards, goals & points, groceries, low stock, meal plan,
+tonight's dinner, **cookbook**, upcoming bills, budgets & spending, trips,
+packing, weather, clock, and **Family Frame**, the family photo album: one picture
+at a time, taken from the album chosen for that screen. Put Family Frame on a
+page, or make that page Home so the screen opens in photos. Every module declares
+which slot sizes it supports, its minimum access policy (for example any signed-in
+profile, recipe access or finance access) and whether it is read-only or can take
+actions. The Page Manager shows this summary. Meal plan and Tonight's dinner
+declare recipe access because their full content includes saved recipe details;
+meal names still show without it. The Cookbook and recipe review use the access
+declaration to hide themselves, while server permissions remain authoritative.
+The manager only offers compatible modules and rejects an incompatible
+assignment, so an unsupported combination cannot reach a display.
+
+Pages carry a validated `options` object. The current option is the calendar view
+(`options.calendar.view`: `month`, `week` or `day`, default `month`). Unknown
+options or values are repaired on load and save; there is no generic option
+editor for other modules yet.
 
 The **Cookbook** module lists the saved recipes from the Cookbook, sorted by
 title. Touch a recipe, or move to it with a TV remote and press OK, to read the
@@ -82,6 +116,34 @@ Pages may use any preset as a starting point or start empty as a **Custom
 page**. Modules can be swapped, slots left empty, and the same module cannot
 appear twice on one page.
 
+### Calendar views
+
+A page that contains the full calendar module can choose **Month**, **Week** or
+**Day** in the Page Manager. **Month** is the default grid with today's agenda and
+coming-up events; **Week** is a seven-column board for the current week starting
+on the household's week-start day; **Day** shows only today's events. All views
+keep category-first event accents, member avatars and signed-in TV filtering.
+`/api/kiosk/studio` now sends a six-week `calendar` window for these views and
+keeps the month-only `month` payload for compatibility; an older feed without
+`calendar` falls back to `month.events`.
+
+### Kitchen recipes and ingredient review
+
+The Kitchen preset keeps its meals, groceries and low-stock modules. Its meals
+module shows tonight's saved recipe when the profile may read recipes: ingredient
+amounts and units, method and notes beside the week plan. A meal that links to a
+recipe shows a short notice when the profile lacks recipe access instead of the
+recipe content; `/api/kiosk/studio` attaches recipe snapshots only with
+`view_recipes`.
+
+When a signed-in profile on an interactive screen has `edit_groceries` and recipe
+access, the Kitchen meals module, the dinner module and an open Cookbook recipe
+show **Review ingredients & add to groceries**. The button opens the existing
+IngredientReview dialog (`/api/meal-ingredients/preview` and `/transfer`) and
+pauses rotation while it is open. Saving adds groceries and refreshes the kiosk
+feed. Display-only screens, signed-out screens, family mode and profiles without
+the needed permissions do not get the action.
+
 ## Page Manager
 
 Administrators find it under **Settings → Kiosk Studio** (the section is gated on the household-management permission).
@@ -96,6 +158,14 @@ The editor works on a local draft: **Save pages** publishes it to every display,
 - Set dwell time (15 seconds to 5 minutes), a page-level transition override,
   optional weekday/time schedule, **Skip when empty**, **Home page**,
   **Manual only**, **Requires access**, and **Financial — skip while locked**.
+- When a page contains the calendar module, choose its **Calendar view**
+  (Month, Week or Day). Module declarations for access and actions are shown
+  beside the module picker.
+- When named displays exist, limit a non-Home page with **Visible on displays**
+  checkboxes for the household default and each named display. All checked means
+  every screen; unchecking hides the page there and at least one screen must stay
+  checked (use **Enabled** to hide a page everywhere). Home is always shown on
+  every display.
 - See the enabled-page count, nominal full rotation and navigation mode while
   editing.
 - **Preview this page** opens a modal at 16:9, 4:3 or portrait proportions using
@@ -103,8 +173,9 @@ The editor works on a local draft: **Save pages** publishes it to every display,
 - Choose **Household default** or an independent named display above the page
   list. **Add display** clones the profile currently being edited into a new
   profile; the selector edits only that profile and shows its `?display=` key.
-- **Restore suggested pages** returns the seven reference presets; saving is
-  still required.
+- **Restore suggested pages** returns the suggested presets (the eight presets
+  for the household, or those presets plus My day for a profile); saving is still
+  required.
 
 The navigation mode controls rotation:
 
@@ -136,15 +207,25 @@ one display never rewrites another or the household default. The key is a room
 label, not a security boundary: permissions are still checked for the signed-in
 profile.
 
+A page can also be limited with **Visible on displays** (`visibleOnDisplays`).
+The editor shows a **Household default** checkbox plus one for each named
+display. An empty list means every screen; a restricted list names the screens
+that show the page (with the internal `default` marker for the household
+default/unkeyed screen). At least one screen stays checked, so a page can be
+limited to a single named display while hidden from the household default. Home
+cannot be limited and normalization clears any limit on it. Normalization drops
+duplicate or unknown display ids; if none remain, the page returns to every
+screen instead of disappearing. Deleting a display runs the same repair.
+
 ### Profile pages
 
 A person who signs in on the TV always gets Kiosk Studio: the saved pages,
 rotation, layouts and display protection, never a separate fixed screen. A
 household manager edits any profile's pages in **Settings → Kiosk Studio**:
 choose `Profile · <name>` in the **Editing** selector. The pages start as a copy
-of the household pages plus that profile's own My day page; after that the
-profile's own Home, navigation mode, pause and rotation apply on every screen
-where that profile signs in. A room display key still sets the baseline, and the
+of the household pages, with a My day page added first if they have no My day
+module; after that the profile's own Home, navigation mode, pause and rotation
+apply on every screen where that profile signs in. A room display key still sets the baseline, and the
 signed-in profile's pages win over it.
 
 `Let <name> change their own pages` decides who is in charge. **Off**, only a
@@ -155,17 +236,20 @@ it at any time. The pages a profile may see are still filtered by its
 permissions, so a child never gets a finances page, and Home cannot be a
 restricted or financial page.
 
-Every profile page set starts with a **My day** page, and that page is Home. It
-shows the signed-in profile's own chores (today and overdue), points and reward
-goal, and the events assigned to that person. It reads the same day as the TV's
-personal screen, so the two never disagree. `My day` is in the module list, so a
-manager or the profile can add it to any page and any layout. On a screen where
-nobody is signed in it asks for a profile instead of showing somebody's chores.
+A new profile page set adds a **My day** page first and makes it Home when the
+household pages do not already contain a My day module. If they already do, the
+profile keeps the household Home; a manager or the profile can still make My day
+Home. The page shows the signed-in profile's own chores (today and overdue),
+points and reward goal, and the events assigned to that person. It reads the same
+day as the TV's personal screen, so the two never disagree. `My day` is in the
+module list, so a manager or the profile can add it to any page and any layout.
+On a screen where nobody is signed in it asks for a profile instead of showing
+somebody's chores.
 
 A profile with no saved pages is not left out: on the TV it gets the household
-pages plus a **My day** page, and that page is Home, without a manager saving
-anything first. The **Preview this page** button in a profile's editor shows that
-profile's saved pages.
+pages; if they have no My day module, it gains a **My day** page and that page is
+Home, without a manager saving anything first. The **Preview this page** button
+in a profile's editor shows that profile's saved pages.
 
 On a television, the chores module and the calendar modules show the signed-in
 person's own work and the events they take part in. An event with no participants
@@ -174,8 +258,8 @@ in, keeps every chore card and the whole household calendar. A profile that
 signs in on a phone kiosk preview keeps the household data.
 
 Existing display protection is untouched: dimming, screen-off, pixel shift,
-wake on interaction, sleep schedules, alerts and the emergency/alert overrides
-still run around the Studio page. The kiosk page does not scroll as a whole;
+wake on interaction, sleep schedules and official weather alert overrides still
+run around the Studio page. The kiosk page does not scroll as a whole;
 each panel scrolls when its content is taller than its slot. Only an overflowing
 panel becomes focusable, so Up/Down on a TV remote scrolls its content and
 Left/Right still changes pages. On a landscape display 1280 px or wider, the
@@ -189,9 +273,9 @@ keeps its chosen 16:9, 4:3 or portrait target and is not scaled this way.
 `GET /api/kiosk/studio` builds one cycle of data from the same services and
 dashboard builder as the rest of FCC. It sends `cache-control: private,
 no-store` and applies the signed-in profile's permissions before sending
-anything. Both Studio and the legacy kiosk ask for the full list (`fullLists=1`),
-so a panel never stops at the compact dashboard's preview cap; the normal
-dashboard keeps its smaller first screen.
+anything. The Studio endpoint asks for the full list (`fullLists=1`), so a panel
+never stops at the compact dashboard's preview cap; the normal dashboard keeps
+its smaller first screen.
 
 - Calendar events, chores, groceries, trips, rewards and finance amounts are
   filtered for that profile, including imported-calendar visibility and private
@@ -206,20 +290,29 @@ dashboard keeps its smaller first screen.
 - Room or page assignment never grants access. Permissions stay authoritative.
 
 A screen set to **Interactive remote** or **Interactive touch** can tick its own
-chores and groceries from the kiosk while a person is signed in. A parent can
-also approve a waiting chore on the **Chores & rewards** page; the waiting rows
-appear above the person cards. Nobody signed in means no action permissions.
-**Display only** keeps the old passive behavior. The server still enforces the TV
-editing lock: only the short chore and grocery action list is allowed, the
-signed-in profile's permissions decide each action, and phones and computers
-continue to handle edits and other changes.
+chores and groceries from the kiosk while a person is signed in, and can review
+recipe ingredients and add checked items to groceries. A parent can also approve a
+waiting chore on the **Chores & rewards** page; the waiting rows appear above
+the person cards. Nobody signed in means no action permissions. **Display only**
+keeps the old passive behavior. The server still enforces the TV editing lock:
+only the short action allowlist is allowed, the signed-in profile's permissions
+decide each action, and phones and computers continue to handle edits and other
+changes. For ingredient review that allowlist includes `POST
+/api/meal-ingredients/preview`, `POST /api/meal-ingredients/transfer` and the
+`GET /api/groceries` read they need. The grocery read is allowed only on an
+interactive screen for a signed-in profile that has `edit_groceries`;
+display-only screens, profiles without that permission and family mode are
+refused.
 
 ## Migration and compatibility
 
-Home starts with the calendar and chores, the old kiosk layout. A studio saved
-while the old switch was off still runs, so no screen goes back to a second
-layout. The old panel chooser and its `kioskPanels` setting are removed; nothing
-reads them, so there is one list of pages to keep.
+The default Home is the Family overview (chores and calendar, side by side). A
+studio saved while the old switch was off still runs, so no screen goes back to
+a second layout. The old panel chooser and its `kioskPanels` setting are removed;
+nothing reads them, so there is one list of pages to keep. Current source migrates
+only an untouched Studio “Household overview” page to Family overview; it does
+not import an old `kioskPanels` list. See
+[KIOSK_STUDIO_RECONCILIATION.md](KIOSK_STUDIO_RECONCILIATION.md).
 
 Existing settings continue to apply: theme and branding, display protection
 (rotation, transition, pixel shift, dimming and screen-off windows), TV
@@ -227,58 +320,35 @@ read-only/finance privacy, and the Tizen/PWA shells.
 
 ## Verification
 
-- `npm run typecheck` passes for server and web.
-- `npm test` finishes with 218 passes and 1 skip (219 tests), including 20 model, 14 Page Manager
-  (11 editor rules plus 3 mounted component tests), 7 kiosk viewport and
-  scrolling tests (2 scale rules plus 5 mounted DOM tests), 3 ambient-layer
-  coordination, 6 ambient-weather, 1 route-level TV/finance regression test and
-  1 full-list route test,
-  covering migration (including every legacy panel combination), preset slot
-  compatibility, schema rejection, normalization repair, overnight and
-  daylight-saving schedules, eligibility (locked, empty, scheduled), Home
-  fallback, rotation wrap and page ids. The Page Manager tests cover display
-  selection, cloning the active profile, Discard restoring saved state and
-  resetting a dead display key, preview permission and page access, and the
-  exact 1920 × 1080, 1280 × 960 and 1080 × 1920 preview targets, iframe size and
-  scaling. The mounted tests drive the real selector, Add display and Discard
-  buttons and assert the preview iframe's selected display key and target size,
-  so a component wiring regression fails even when the editor helpers stay
-  green. The ambient tests cover a local scene yielding the app-wide canvas and
-  releasing or remounting cleanly, plus the shared sky rule: the weather
-  animation switch, a device preview, an official hazard and a paused display.
-- `node --import tsx tests/browser/kiosk-cookbook.mjs` signs a television in as a
-  child profile, opens the **Cookbook** page, opens a recipe (ingredients and
-  method) and returns with **All recipes**. It also proves a TV profile sees the
-  list, never the "unavailable" message, and that a TV profile may read recipes
-  but still cannot write them.
-- Manual browser checks at 1800 × 1010 against a seeded demo database:
-  all seven pages, keyboard/pager navigation, 15-second auto rotation,
-  interaction pause and resume, Page Manager add/save, a named `Kitchen` display
-  with its own manual mode, the target-size preview modal (including the display
-  key), and legacy kiosk mode after disabling Studio. At 768 × 1024 portrait
-  the four-panel overview fits without page-level scrolling.
-- A later seeded headless Chromium pass at 1920 × 1080 and 1280 × 720 confirmed
-  that both viewports fill their screen with the same 16:9 composition. The
-  canvas measured exactly 1920 × 1080 and 1280 × 720; the document did not
-  scroll; an overflowing panel was focusable; remote Down scrolled it; remote
-  Left still changed pages; and the legacy kiosk used the same canvas and
-  scrollable panels. All 36 appointments, 14 chores and 20 grocery rows reached
-  the page, with no `+more` control and no appointment pager, so the panel
-  scroll reaches every row. The full-list request is kiosk-only; the normal
-  dashboard keeps its compact previews.
-- Animated Weather page checked in a real headless Chromium at 1920 × 1080 and
-  1080 × 1920 against the same demo database. The canvas filled the weather
-  panel (1862 × 912 and 1022 × 1752 backing pixels), the page did not scroll in
-  either orientation, and an enabled seasonal scene changed frames between
-  captures. No page exceptions or console errors were recorded. Live conditions
-  were a clear night, so that reading drew no precipitation by design; a second
-  pass served a controlled snow reading and confirmed moving particles at both
-  sizes (the canvas changed between frames and its sample contained painted
-  pixels). That pass also confirmed the app-wide ambient layer reported
-  `data-yielded` and stayed hidden, so the kiosk does not draw a second rain or
-  seasonal scene over its own header, clock and footer. Seasonal effects were
-  enabled only for the screenshot check and restored to off afterwards; the
-  snow feed was test-only and never saved.
+- `npm run typecheck` passes for server, web and DOM tests.
+- `npm test` passes with 364 tests: 363 pass, 1 skipped, 0 fail (final December 16 run).
+  Dated test breakdowns and requirement checks are in
+  [KIOSK_STUDIO_RECONCILIATION.md](KIOSK_STUDIO_RECONCILIATION.md).
+- `node --import tsx tests/browser/kiosk-calendar-kitchen.mjs` builds the web
+  bundle and checks calendar week, day and month views (week includes member
+  avatars and the legend), Kitchen recipe details, the reviewed ingredient
+  dialog adding items to groceries on an interactive TV session, and Back
+  closing the review and then the open recipe without leaving the kiosk. It also
+  checks that display-only mode hides the ingredient action and that a profile
+  without recipe access sees a notice with no recipe details or action. It is a
+  headless Chromium simulation.
+- `node --import tsx tests/browser/kiosk-cookbook.mjs` signs a television in as
+  a child profile (entering the profile PIN), opens a recipe with ingredients
+  and method, verifies its saved photo and reading size, checks that Back closes
+  the recipe while rotation pauses, and confirms rotation resumes and the next
+  Back exits. It is a headless Chromium simulation.
+- Earlier seeded headless Chromium passes checked the preset pages,
+  keyboard/pager navigation, auto rotation, interaction pause and resume, Page
+  Manager add/save, a named `Kitchen` display with its own manual mode,
+  target-size preview, the 1920 × 1080 / 1280 × 720 16:9 canvas, focusable
+  scrolling panels and the animated Weather page (including seasonal scenes).
+  These were browser simulations, not physical-device checks; the pre-0.13
+  legacy kiosk mode no longer exists. Browser evidence and remaining limits:
+  [visual refinement evidence](qa/visual-refinement/0.9.8-2026-12-16/README.md)
+  and [VISUAL-REFINEMENT-STATUS.md](VISUAL-REFINEMENT-STATUS.md).
+- The Studio feed and the native TV service request full lists from the
+  dashboard builder; `/api/dashboard?fullLists=1` also exists, while the normal
+  dashboard defaults to compact previews.
 - Screenshots: [`01-legacy-household-overview`](kiosk-studio/01-household-overview.png)
   (taken before the Family overview became Home),
   [`02-family-calendar`](kiosk-studio/02-family-calendar.png),
@@ -298,9 +368,28 @@ read-only/finance privacy, and the Tizen/PWA shells.
   display is opened once with `?display=<key>` and remembered by that browser.
   Reusable room presets and cloning between displays are not separate library
   entries yet; adding a display clones the active profile as a starting point.
-- **Announcements and photo slideshow presets are not implemented.** The
-  handoff labels them optional and notes there is no existing FCC photo module.
+- **Announcements preset and household emergency-message banner are not
+  implemented.** The original specification labels announcements optional.
+  Household announcements and emergency messages with confirmations exist in
+  Messages, but the kiosk shows only official NWS alert strips; it does not show
+  or acknowledge household emergency messages. The newer **Family Frame**
+  module (`photos`) supersedes the optional photo slideshow preset: put it on a
+  page or make that page Home. There is no separate Photo slideshow preset.
   Custom pages can use any of the implemented modules.
+- **No legacy `kioskPanels` import.** Current source migrates only an untouched
+  Studio “Household overview” page to Family overview. A direct upgrade from a
+  build that stored the removed `kioskPanels` setting does not carry those panel
+  choices forward. See [KIOSK_STUDIO_RECONCILIATION.md](KIOSK_STUDIO_RECONCILIATION.md).
+- **Some optional specification items remain unimplemented.** Household
+  announcements and an emergency-message banner/acknowledgement are not on the
+  kiosk. Named schedule profiles and priority between overlapping windows are
+  absent. Reusable room preset libraries and automatic display detection are
+  absent. The only validated per-module option is the calendar view; there is no
+  generic per-module option editor, and the Kitchen preset keeps its original
+  modules rather than adding a separate recipe slot (recipe details render in
+  the meals and dinner modules). Draft preview uses saved state only, and there
+  is no legacy `kioskPanels` importer (C-02). The newer Family Frame module
+  supersedes the optional photo slideshow preset.
 - **Weather layers FCC's existing renderer; it draws no new art.** The
   full-screen page keeps the approved `/weather/countryside-v1` photograph and
   draws the dashboard's own canvas over it: sun and cloud plates, rain, snow,
@@ -345,14 +434,19 @@ read-only/finance privacy, and the Tizen/PWA shells.
 - `shared/kiosk-studio.ts` — versioned schema, layouts, module registry, presets,
   migration, scheduling, eligibility and rotation helpers.
 - `server/routes/kiosk.ts` — the single permission-filtered Studio data endpoint,
-  using the dashboard builder's full-list option.
+  using the dashboard builder's full-list option, six-week calendar window and
+  permission-gated recipe snapshots.
+- `server/auth/tv-interaction.ts`, `server/auth/guards.ts` — interactive TV
+  action allowlist and shared route guards; they include reviewed ingredient
+  preview/transfer and the grocery read, with family-mode denial preserved.
 - `server/services/dashboard.ts` — shared dashboard data; `fullLists` removes
   the compact preview caps for kiosk requests only.
 - `server/routes/system.ts`, `server/services/household.ts` — settings storage and
   normalization.
-- `web/src/pages/KioskStudio.tsx` — the rotating display shell.
-- `web/src/pages/Kiosk.tsx` — opt-in wrapper; the legacy kiosk now uses the
-  shared viewport and scroll body.
+- `web/src/pages/KioskStudio.tsx` — the rotating display shell, profile/display
+  resolution, navigation and alert pause behavior.
+- `web/src/pages/Kiosk.tsx` — always renders the Studio display and owns the
+  Family Frame startup/idle photo overlay and Photos shortcut.
 - `shared/kiosk-viewport.ts` — the pure 16:9 canvas scale rule.
 - `web/src/lib/kiosk-viewport.ts` — `useKioskScale`, including resize and
   orientation updates.
@@ -375,7 +469,15 @@ read-only/finance privacy, and the Tizen/PWA shells.
 - `web/src/styles/kiosk.css` — kiosk shell, fixed 16:9 canvas, panel scrolling
   and TV focus styling.
 - `web/src/styles/kiosk-studio.css` — layouts, page styling and manager styling.
-- `tests/kiosk-studio.test.ts` — model, migration, schedule and eligibility tests.
+- `tests/kiosk-studio.test.ts` — model, default profile, schedule and eligibility tests.
+- `tests/kiosk-studio-route.test.ts` — server feed, finance/trip privacy, profile
+  filtering, self-edit and stale-save tests.
+- `tests/kiosk-calendar.test.ts` — kiosk calendar provider and TV calendar-grant tests.
+- `tests/browser/kiosk-cookbook.mjs` — Cookbook TV browser check.
+- `tests/browser/kiosk-calendar-kitchen.mjs` — calendar month/week/day and
+  Kitchen recipe/ingredient review browser check.
+- `tests/browser/tizen-display.mjs` — Tizen/browser simulation for remote,
+  keypad, focus, permissions, slides/timing, weather/effects, alerts and settings.
 - `tests/kiosk-studio-editor.test.ts` — Page Manager and preview helpers.
 - `tests/kiosk-studio-manager.test.ts` — mounted Page Manager selection,
   cloning, Discard and preview iframe tests in JSDOM.

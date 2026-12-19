@@ -4,7 +4,7 @@
 
 This is an additional FCC deployment platform. It uses the existing packaged FCC
 application, not a fork. The platform version in `platform.json` tracks the
-application release, so both are 0.9.8.
+application release, so both are 1.0.0.
 
 The plan for one image that starts Carribrary and FCC together, with one public
 HTTPS setup and two DuckDNS names, is

@@ -45,7 +45,7 @@ html[data-mode='tv'] .weather-badge__meta{font-size:17px;}
 html[data-mode='tv'] .weather-chip{padding:9px 13px;}
 html[data-mode='tv'] .weather-chip__day{font-size:15px;}
 html[data-mode='tv'] .weather-chip__temp{font-size:18px;}
-html[data-mode='tv'] .weather-badge__credit{font-size:14px;}
+html[data-mode='tv'] .weather-badge__credit{font-size:16px;}
 
 @media (max-width:720px){
   .weather-badge{gap:10px;padding:9px 12px;}

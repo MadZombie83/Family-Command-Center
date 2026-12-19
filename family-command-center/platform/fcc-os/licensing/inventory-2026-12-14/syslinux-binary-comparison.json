@@ -1,0 +1,61 @@
+{
+  "source": "syslinux",
+  "source_version": "3:6.04~git20190206.bf6db5b4+dfsg1-3.1",
+  "binaries": [
+    {
+      "path": "isolinux/isolinux.bin",
+      "sha256": "e8a63845f869a3b348c49ccf580c680d07399592db0d16ae66a58d7bf68bf92d",
+      "matching_package_files": []
+    },
+    {
+      "path": "isolinux/libmenu.c32",
+      "sha256": "4577677a69993e0a86be18750cded13da2a7ca6a44ccd3838f1f16c6f780aac3",
+      "matching_package_files": [
+        "usr/lib/syslinux/modules/bios/libmenu.c32"
+      ]
+    },
+    {
+      "path": "isolinux/vesamenu.c32",
+      "sha256": "c77fa58cbb70dbcad6a00dae9da8f6899f19f8d51d1ce16f122f205e7be59d43",
+      "matching_package_files": [
+        "usr/lib/syslinux/modules/bios/vesamenu.c32"
+      ]
+    },
+    {
+      "path": "isolinux/libgpl.c32",
+      "sha256": "31005219109ffe40bff2c898884b4c1504e63016141bd0efd909afefc82685c0",
+      "matching_package_files": [
+        "usr/lib/syslinux/modules/bios/libgpl.c32"
+      ]
+    },
+    {
+      "path": "isolinux/hdt.c32",
+      "sha256": "6de8b5126db3ab65ebc409dd5ea6124ed43dcc8581068dc4eecbacd7debd5bcb",
+      "matching_package_files": [
+        "usr/lib/syslinux/modules/bios/hdt.c32"
+      ]
+    },
+    {
+      "path": "isolinux/libcom32.c32",
+      "sha256": "38a3762b2ca45b8c69b782f3f17b44ccb65c4450f08adf07c8dc67bfd7dd8a78",
+      "matching_package_files": [
+        "usr/lib/syslinux/modules/bios/libcom32.c32"
+      ]
+    },
+    {
+      "path": "isolinux/libutil.c32",
+      "sha256": "4d3592fe0cc1a7c5fbbaa5ff0e04ebd4bc49ae4dcab55e4cbc1ab5d7438bf108",
+      "matching_package_files": [
+        "usr/lib/syslinux/modules/bios/libutil.c32"
+      ]
+    },
+    {
+      "path": "isolinux/ldlinux.c32",
+      "sha256": "04f7a2be02cf16f4216b52c3a9f5add8fae55ca1557d6561759201733fe856cc",
+      "matching_package_files": [
+        "usr/lib/syslinux/modules/bios/ldlinux.c32"
+      ]
+    }
+  ],
+  "isolinux_boot_info_table_only": true
+}

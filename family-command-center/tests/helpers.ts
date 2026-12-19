@@ -17,9 +17,9 @@ export interface Client {
   cookie: string;
   get: (url: string, headers?: Record<string, string>) => Promise<Response>;
   post: (url: string, body?: unknown, headers?: Record<string, string>) => Promise<Response>;
-  patch: (url: string, body?: unknown) => Promise<Response>;
-  put: (url: string, body?: unknown) => Promise<Response>;
-  del: (url: string) => Promise<Response>;
+  patch: (url: string, body?: unknown, headers?: Record<string, string>) => Promise<Response>;
+  put: (url: string, body?: unknown, headers?: Record<string, string>) => Promise<Response>;
+  del: (url: string, headers?: Record<string, string>) => Promise<Response>;
   json: <T = any>(res: Response) => Promise<T>;
 }
 
@@ -83,10 +83,11 @@ export async function restartableServer(t: TestContext, prefix: string) {
   };
 }
 
-export function client(server: TestServer, cookie = ''): Client {
+export function client(server: TestServer, cookie = '', defaultHeaders: Record<string, string> = {}): Client {
   const request = (url: string, init: RequestInit = {}) => {
     const headers: Record<string, string> = {
       ...(init.body !== undefined ? { 'content-type': 'application/json' } : {}),
+      ...defaultHeaders,
       ...(cookie ? { cookie } : {}),
       ...(init.headers as Record<string, string> | undefined),
     };
@@ -99,9 +100,9 @@ export function client(server: TestServer, cookie = ''): Client {
     get: (url, headers) => request(url, { headers }),
     post: (url, body, headers) =>
       request(url, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body), headers }),
-    patch: (url, body) => request(url, { method: 'PATCH', body: JSON.stringify(body ?? {}) }),
-    put: (url, body) => request(url, { method: 'PUT', body: JSON.stringify(body ?? {}) }),
-    del: (url) => request(url, { method: 'DELETE' }),
+    patch: (url, body, headers) => request(url, { method: 'PATCH', body: JSON.stringify(body ?? {}), headers }),
+    put: (url, body, headers) => request(url, { method: 'PUT', body: JSON.stringify(body ?? {}), headers }),
+    del: (url, headers) => request(url, { method: 'DELETE', headers }),
     json: async <T>(res: Response) => (await res.json()) as T,
   };
 }
@@ -138,5 +139,9 @@ export async function login(
   const anon = client(server);
   const res = await anon.post('/api/auth/login', { profileId, secret, device }, headers);
   if (res.status !== 200) throw new Error(`login failed: ${res.status} ${await res.text()}`);
-  return { cookie: cookieFrom(res), client: client(server, cookieFrom(res)), body: (await res.json()) as any };
+  const defaultHeaders: Record<string, string> = {};
+  for (const [name, value] of Object.entries(headers ?? {})) {
+    if (name.toLowerCase() === 'user-agent') defaultHeaders[name] = value;
+  }
+  return { cookie: cookieFrom(res), client: client(server, cookieFrom(res), defaultHeaders), body: (await res.json()) as any };
 }

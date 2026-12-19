@@ -4,10 +4,11 @@ import { TvProfilePicker } from './pages/TvProfiles.js';
 import { isTvModeLocked } from './lib/tv-mode.js';
 import { Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
-import { AppShell, Toasts, TvHint, exitTvMode } from './components/Layout.js';
+import { AppShell, ModuleGate, Toasts, TvHint, exitTvMode } from './components/Layout.js';
 import { Icon } from './components/Icon.js';
 import { ErrorBoundary } from './components/ErrorBoundary.js';
-import { bootstrapAppearance, loadAppearance } from './lib/appearance.js';
+import { DEFAULT_APPEARANCE, bootstrapAppearance, loadAppearance } from './lib/appearance.js';
+import { followsHouseholdAppearance } from '../../shared/display.js';
 import { useBranding } from './lib/branding.js';
 import { BrandMark } from './components/ui.js';
 import { ThemeSplash } from './components/BrandArtwork.js';
@@ -55,17 +56,35 @@ function AppScreens({ tv }: { tv: boolean }) {
     const param = new URLSearchParams(window.location.search).get('kiosk');
     return param === '1' || localStorage.getItem('fcc.kiosk') === '1';
   });
+  // A tablet or computer can be locked into Kiosk Studio from Settings. The
+  // server remembers that choice by device, so it follows every route, reload,
+  // cleared browser data and fresh sign-in until a parent unlocks the tablet
+  // from another screen.
+  const lockedKiosk = bootstrap?.kioskLocked === true;
   // A television or a kiosk screen shows the household's saved look, unless the
-  // household switched sharing off. Phones and computers always keep their own
-  // theme and colours, so a person's look never changes another person's phone.
-  const followsHouseholdLook = bootstrap?.household?.settings.displayAppearanceShared !== false;
-  const managedDisplay = followsHouseholdLook
-    && ((tv && bootstrap?.device === 'tv') || isTvModeLocked() || kiosk);
+  // household switched sharing off. Phones and computers keep their own theme
+  // and colours, unless the household turns on one server-wide look for every
+  // device.
+  const householdSettings = bootstrap?.household?.settings;
+  const allDevicesFollow = householdSettings?.displayAppearanceSharedAll === true;
+  const managedDisplay = followsHouseholdAppearance(
+    householdSettings,
+    Boolean((tv && bootstrap?.device === 'tv') || isTvModeLocked() || kiosk || lockedKiosk),
+  );
   // A person who cannot get phone approval can sign in on the TV with the
   // remote's number pad instead.
   const [tvPinSignIn, setTvPinSignIn] = useState(false);
   useSpatialNavigation(tv);
   useTvFocusClass(tv);
+
+  // A locked tablet uses the TV layout once signed in, even when it opened an
+  // ordinary web address. Keep the sign-in screen in web mode so a new sign-in
+  // stays a tablet session, and put the document back into web mode when a
+  // parent unlocks it.
+  useEffect(() => {
+    if (tv) return;
+    document.documentElement.dataset.mode = lockedKiosk && status === 'ready' ? 'tv' : 'web';
+  }, [tv, lockedKiosk, status]);
 
   // A TV that is set to photos opens them by itself. Kiosk mode runs the same
   // check in its own wrapper; this covers a TV that boots to the dashboard.
@@ -73,7 +92,7 @@ function AppScreens({ tv }: { tv: boolean }) {
   useEffect(() => {
     if (!tv || kiosk || startupChecked.current || bootstrap?.device !== 'tv' || bootstrap.tvViewerMode) return;
     startupChecked.current = true;
-    // `screen=1` also puts this TV in the household's screen list.
+    // `screen=1` also puts this TV in the household's kiosk screen list.
     fetch(`/api/frame/device?${frameScreenQuery()}`, { credentials: 'include' })
       .then((response) => (response.ok ? (response.json() as Promise<FrameDeviceSettings>) : null))
       .then((settings) => {
@@ -126,6 +145,11 @@ function AppScreens({ tv }: { tv: boolean }) {
     const back = () => {
       // The photos own Back while they are open; they close themselves.
       if (isFrameOverlayOpen()) return;
+      if (document.querySelector('.modal-backdrop, [role="dialog"]')) return;
+      // An open kiosk recipe/detail view takes Back before the TV shell does.
+      const claimed = new CustomEvent('fcc:kiosk-back', { cancelable: true });
+      window.dispatchEvent(claimed);
+      if (claimed.defaultPrevented) return;
       if (viewerPicker && bootstrap?.device === 'tv') return;
       if (bootstrap?.tvFamilyMode) { setViewerPicker(true); setKioskMode(false); return; }
       if (bootstrap?.tvViewerMode) { setViewerPicker(true); return; }
@@ -141,16 +165,18 @@ function AppScreens({ tv }: { tv: boolean }) {
     return () => { document.removeEventListener('visibilitychange',resume);window.removeEventListener('fcc:tv-back',back);window.removeEventListener('fcc:tv-home',home);window.removeEventListener('fcc:tv-profiles',profiles); };
   }, [tv,viewerPicker,bootstrap?.device,bootstrap?.tvViewerMode,bootstrap?.tvFamilyMode,bootstrap?.tvViewerAvailable,location.pathname,navigate]);
 
-  // Phone preferences stay local; TVs follow the server-managed display look.
+  // Phone preferences stay local unless the household shares its look with every
+  // device. TVs and kiosks follow the server-managed display look.
   useEffect(() => {
     if (!managedDisplay) void bootstrapAppearance();
   }, [managedDisplay]);
 
   useEffect(() => {
     if (managedDisplay && bootstrap?.household) {
-      void bootstrapAppearance(bootstrap.household.settings.displayAppearance ?? loadAppearance());
+      const householdLook = householdSettings?.displayAppearance;
+      void bootstrapAppearance(householdLook ?? (allDevicesFollow ? DEFAULT_APPEARANCE : loadAppearance()));
     }
-  }, [managedDisplay, bootstrap?.household?.settings.displayAppearance]);
+  }, [managedDisplay, allDevicesFollow, householdSettings?.displayAppearance, bootstrap?.household]);
 
   useEffect(() => {
     const onUnauthorized = () => void refresh();
@@ -181,6 +207,10 @@ function AppScreens({ tv }: { tv: boolean }) {
   // offers a PIN typed with the remote's number pad, for a TV whose approval is
   // not at hand.
   if (status === 'login') {
+    // A locked tablet that cleared its browser data needs to sign in again.
+    // Keep the ordinary sign-in screen even if the address asks for TV mode;
+    // the server will hold the account in Kiosk Studio after sign-in.
+    if (bootstrap?.kioskLocked) return <LoginPage tv={false} />;
     if (!tv || (bootstrap?.remoteSignIn && !isTvModeLocked())) return <LoginPage tv={tv} />;
     return tvPinSignIn
       ? <LoginPage tv={tv} />
@@ -211,6 +241,12 @@ function AppScreens({ tv }: { tv: boolean }) {
     );
   }
 
+  // A server-locked tablet stays in Kiosk Studio even when it opens a TV
+  // address or signs in again, so this branch comes before TV navigation.
+  if (lockedKiosk) {
+    return <KioskPage locked onExit={() => undefined} onExitTv={() => undefined} />;
+  }
+
   if (tv && bootstrap?.device === 'tv' && (viewerPicker || bootstrap.tvViewerAvailable === false)) {
     return <TvProfilePicker onSelected={finishViewerSelection} />;
   }
@@ -235,17 +271,17 @@ function AppScreens({ tv }: { tv: boolean }) {
         <ErrorBoundary resetKey={location.pathname}>
           <Routes>
             <Route path="/" element={<DashboardPage tv={tv} />} />
-            <Route path="/calendar" element={<CalendarPage />} />
-            <Route path="/chores" element={<ChoresPage />} />
-            <Route path="/groceries" element={<GroceriesPage tv={tv} />} />
-            <Route path="/cookbook" element={<CookbookPage />} />
-            <Route path="/cookbook/:id" element={<CookbookPage />} />
-            <Route path="/bills" element={<BillsPage />} />
-            <Route path="/trips" element={<TripsPage />} />
-            <Route path="/reading" element={<ReadingPage />} />
-            <Route path="/frame" element={<FrameScreen onExit={() => navigate(-1)} />} />
-            <Route path="/messages" element={<MessagesPage />} />
-            <Route path="/alerts" element={<AlertsPage />} />
+            <Route path="/calendar" element={<ModuleGate moduleId="calendar"><CalendarPage /></ModuleGate>} />
+            <Route path="/chores" element={<ModuleGate moduleId="chores"><ChoresPage /></ModuleGate>} />
+            <Route path="/groceries" element={<ModuleGate moduleId="groceries"><GroceriesPage tv={tv} /></ModuleGate>} />
+            <Route path="/cookbook" element={<ModuleGate moduleId="cookbook"><CookbookPage /></ModuleGate>} />
+            <Route path="/cookbook/:id" element={<ModuleGate moduleId="cookbook"><CookbookPage /></ModuleGate>} />
+            <Route path="/bills" element={<ModuleGate moduleId="finances"><BillsPage /></ModuleGate>} />
+            <Route path="/trips" element={<ModuleGate moduleId="trips"><TripsPage /></ModuleGate>} />
+            <Route path="/reading" element={<ModuleGate moduleId="reading"><ReadingPage /></ModuleGate>} />
+            <Route path="/frame" element={<ModuleGate moduleId="frame"><FrameScreen onExit={() => navigate(-1)} /></ModuleGate>} />
+            <Route path="/messages" element={<ModuleGate moduleId="messages"><MessagesPage /></ModuleGate>} />
+            <Route path="/alerts" element={<ModuleGate moduleId="alerts"><AlertsPage /></ModuleGate>} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/settings/network" element={<ServerSetupPage />} />
             <Route path="*" element={<DashboardPage tv={tv} />} />

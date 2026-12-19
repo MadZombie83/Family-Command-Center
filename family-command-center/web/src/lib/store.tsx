@@ -47,6 +47,8 @@ export interface Bootstrap {
   me: Profile | null;
   permissions: Record<PermissionKey, boolean> | null;
   device: string | null;
+  /** True when this tablet or browser is locked into Kiosk Studio. */
+  kioskLocked?: boolean;
   tvViewerId?: string | null;
   tvViewerMode?: boolean;
   /** The shared family overview: authenticated TV with no personal viewer. */
@@ -285,11 +287,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       await api.post('/api/auth/login', {
         profileId,
         secret,
-        device: document.documentElement.dataset.mode === 'tv' ? 'tv' : 'web',
+        // A locked tablet signs back in as a tablet, not as a TV display. TV
+        // mode comes from the server lock, so this must not create a TV row.
+        device: bootstrap?.kioskLocked
+          ? 'web'
+          : document.documentElement.dataset.mode === 'tv' ? 'tv' : 'web',
       });
       await refresh();
     },
-    [bootstrap?.remoteSignIn, refresh],
+    [bootstrap?.kioskLocked, refresh],
   );
 
   const logout = useCallback(async () => {

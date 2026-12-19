@@ -3,6 +3,9 @@ import { Link } from 'react-router-dom';
 import { Icon } from './Icon.js';
 import { useAlertsFeed } from '../lib/alerts-feed.js';
 import { severityLabel, worstAlert } from '../../../shared/alerts.js';
+import { isModuleAvailable } from '../../../shared/modules.js';
+import { useApp } from '../lib/store.js';
+import { viewerModuleTarget } from '../lib/modules.js';
 
 const DISMISS_KEY = 'fcc.alerts.dismissed';
 
@@ -13,11 +16,14 @@ const DISMISS_KEY = 'fcc.alerts.dismissed';
  * alerts — a new warning comes back.
  */
 export function AlertBanner() {
-  const { data } = useAlertsFeed();
+  const { settings, bootstrap } = useApp();
+  const enabled = isModuleAvailable(settings, 'alerts', viewerModuleTarget(bootstrap));
+  const { data } = useAlertsFeed(enabled);
   const [dismissed, setDismissed] = useState<string>(() => {
     try { return sessionStorage.getItem(DISMISS_KEY) ?? ''; } catch { return ''; }
   });
 
+  if (!enabled) return null;
   const alerts = data?.alerts ?? [];
   const worst = worstAlert(alerts);
   if (!worst) return null;

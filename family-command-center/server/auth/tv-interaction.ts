@@ -8,15 +8,18 @@ import {
 import { get } from '../db.js';
 
 /**
- * The two household actions a television may take with a remote.
+ * The short list of household actions a television may take with a remote.
  *
- * This list is intentionally short. Everything else — profiles, settings,
- * finances, albums, recipes — stays behind the TV editing lock. The routes
- * still enforce their own permissions.
+ * Chores, grocery ticks and reviewed recipe-ingredient transfers belong to the
+ * person signed in. Everything else — profiles, settings, finances, albums,
+ * recipe edits — stays behind the TV editing lock. The routes still enforce
+ * their own permissions, same-origin checks and validation.
  */
 const INTERACTIVE_ACTIONS: { method: string; path: RegExp }[] = [
   { method: 'POST', path: /^\/api\/assignments\/[^/]+\/status$/ },
   { method: 'POST', path: /^\/api\/groceries\/items\/[^/]+\/toggle$/ },
+  { method: 'POST', path: /^\/api\/meal-ingredients\/preview$/ },
+  { method: 'POST', path: /^\/api\/meal-ingredients\/transfer$/ },
 ];
 
 export function isTvInteractiveAction(method: string, url: string): boolean {
@@ -31,6 +34,19 @@ export function isTvInteractiveAction(method: string, url: string): boolean {
  */
 export function tvDeviceKeyFromRequest(request: FastifyRequest): string | null {
   const raw = request.headers['x-fcc-tv-key'];
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  if (typeof value !== 'string') return null;
+  const key = value.trim().slice(0, 80);
+  return key || null;
+}
+
+/**
+ * The screen key any browser sends with its requests. It is not a secret; the
+ * server uses it to tell a web session whether this tablet is locked into
+ * Kiosk Studio and to show its own per-screen settings.
+ */
+export function screenKeyFromRequest(request: FastifyRequest): string | null {
+  const raw = request.headers['x-fcc-screen-key'] ?? request.headers['x-fcc-tv-key'];
   const value = Array.isArray(raw) ? raw[0] : raw;
   if (typeof value !== 'string') return null;
   const key = value.trim().slice(0, 80);

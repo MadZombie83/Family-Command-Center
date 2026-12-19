@@ -79,6 +79,16 @@ export function saveReward(householdId: string, profileId: string,
   });
 }
 
+export function deleteReward(householdId: string, id: string, version: number): void {
+  tx(() => {
+    const current = get<ChoreReward>(`SELECT ${CATALOG} FROM chore_rewards WHERE household_id = ? AND id = ?`, householdId, id);
+    if (!current) throw ApiError.notFound('That reward is no longer available.');
+    if (current.version !== version) throw ApiError.conflict('This reward changed. Reload it before deleting.');
+    run('DELETE FROM reward_goals WHERE household_id = ? AND reward_id = ?', householdId, id);
+    run('DELETE FROM chore_rewards WHERE household_id = ? AND id = ?', householdId, id);
+  });
+}
+
 export function setRewardGoal(householdId: string, profileId: string, rewardId: string | null): void {
   tx(() => {
     activeRewardMember(householdId, profileId);

@@ -15,9 +15,11 @@ application and one code path; a different name is configuration, not a fork.
 | This device | Dashboard panel order (personal, stored per device) |
 
 The colour scheme, background photograph, overlay, blur and panel opacity are in
-**Appearance** directly below. A phone or computer keeps its own saved look;
-TVs and kiosks follow the published household look when sharing is on, or their
-own saved look when it is off. Profiles, names, avatars, calendar colours and
+**Appearance** directly below. By default a phone or computer keeps its own saved
+look; TVs and kiosks follow the published household look when sharing is on, or
+their own saved look when it is off. Turn on **Use the household look on all
+devices**, or press **Apply to all devices**, to make every signed-in screen
+follow the household look. Profiles, names, avatars, calendar colours and
 permissions stay where they belong — see *Household personalisation* below.
 
 The greeting accepts `{name}` (the signed-in person) and `{household}` (the
@@ -50,14 +52,16 @@ Where each surface gets its scheme:
 
 | Surface | Scheme source | Notes |
 | --- | --- | --- |
-| Login and splash | This device's saved scheme | Repaints instantly; the scene is drawn locally |
-| Header / sidebar and dashboard | This device's saved scheme | Mark inherits the device's tokens |
+| Login and splash | This device's saved scheme, or the household scheme after bootstrap when all devices follow it | Remote sign-in uses the device scheme until sign-in; the scene is drawn locally |
+| Header / sidebar and dashboard | This device's saved scheme, or the household scheme when all devices follow it | Mark inherits the device's tokens |
 | Settings preview | The draft scheme being edited | Lets an administrator see the mark before saving |
-| TV (browser, Tizen, Google TV or Roku) | The published household scheme when sharing is on; otherwise the television's saved scheme | Launcher icon and native startup image stay static |
+| TV (browser, Tizen, Google TV or Roku) | The published household scheme when sharing is on (or all-device sharing is on); otherwise the television's saved scheme | Launcher icon and native startup image stay static |
 | Installed PWA launcher icon | Static, or the household's uploaded icon | The operating system cannot vary an icon per device theme |
 
-A TV or kiosk that follows the household look uses that look for every row. Its
-own saved scheme is used only when household sharing is off.
+When **Use the household look on all devices** is on, every signed-in surface
+above uses the household look. Otherwise a TV or kiosk that follows the
+household look uses it for every row, and its own saved scheme is used only when
+household sharing is off.
 
 ### No flash of the wrong theme
 
@@ -67,7 +71,9 @@ bundle loads. It is generated at build time from `THEMES` in
 from the real tokens; it reads `fcc.appearance.v2`, resolves automatic light/dark,
 and paints the background, panel, text and accent colours. The React entry then
 applies the complete token set, including the artwork, before rendering. Without
-it, a light-themed phone could show one dark frame while the module loads.
+it, a light-themed phone could show one dark frame while the module loads. A
+screen that follows a different household look repaints when bootstrap finishes
+and the shared appearance arrives.
 
 ### Platform limits
 

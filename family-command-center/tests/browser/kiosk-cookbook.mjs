@@ -183,13 +183,18 @@ try {
     await delay(200);
   };
   const currentPageLabel = () => evaluate(`document.querySelector('.kiosk-pager__dot[aria-current="page"]')?.getAttribute('aria-label') ?? ''`);
-  await call('Page.navigate', { url: base + '/?tv=1&kiosk=1&page=cookbook' });
+  await call('Page.navigate', { url: base + '/?tv=1&page=cookbook' });
   await waitFor(`document.readyState === 'complete'`);
 
   // The television asks who is watching. Choose the child, as a person would
   // with the remote.
   await waitFor(`document.querySelector('[data-focus-key="viewer-${child.id}"]') !== null`);
   await evaluate(`document.querySelector('[data-focus-key="viewer-${child.id}"]').click()`);
+  await waitFor(`document.querySelector('[role="dialog"]') !== null`);
+  for (const digit of ['5', '6', '7', '8']) {
+    await evaluate(`document.querySelector('[role="dialog"] [aria-label="${digit}"]').click()`);
+  }
+  await evaluate(`[...document.querySelectorAll('[role="dialog"] button')].find((button) => button.innerText.trim() === 'Continue').click()`);
 
   await waitFor(`document.querySelector('[aria-label="Show Cookbook"]') !== null`);
   await evaluate(`document.querySelector('[aria-label="Show Cookbook"]').click()`);

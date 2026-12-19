@@ -18,7 +18,7 @@ Unicode true
   !error "OUTPUT is required"
 !endif
 !ifndef VERSION
-  !define VERSION "0.9.8"
+  !define VERSION "1.0.0"
 !endif
 
 Name "Family Command Center"

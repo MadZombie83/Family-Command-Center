@@ -1,6 +1,6 @@
 import { useEffect,useRef,useState } from 'react';
 import { createPortal } from 'react-dom';
-import { DEFAULT_EFFECTS,DEFAULT_WEATHER,type Effect,type WeatherData } from '../../../shared/display-visuals.js';
+import { DEFAULT_EFFECTS,DEFAULT_WEATHER,WEATHER_MODIFICATION_NOTICE,type Effect,type WeatherData } from '../../../shared/display-visuals.js';
 import { displayedAlertHazard } from '../lib/alert-scene.js';
 import { useAlertsFeed } from '../lib/alerts-feed.js';
 import { useIdle } from '../lib/idle.js';
@@ -15,10 +15,15 @@ import { onAmbientSceneYield } from '../lib/ambient-scene.js';
 import { ambientWeatherState } from '../lib/ambient-weather.js';
 import type { WeatherState } from '../lib/weather-scene.js';
 import { useViewportHost } from './ViewportBackground.js';
+import { isModuleAvailable } from '../../../shared/modules.js';
+import { viewerModuleTarget } from '../lib/modules.js';
 import '../styles/display-visuals.css';
 
 export function DisplayVisuals(){
   const {status,settings,bootstrap}=useApp();const host=useViewportHost();
+  const moduleTarget=viewerModuleTarget(bootstrap);
+  const weatherAvailable=isModuleAvailable(settings,'weather',moduleTarget);
+  const alertsAvailable=isModuleAvailable(settings,'alerts',moduleTarget);
   const [appearance,setAppearance]=useState<Appearance|null>(()=>getAppliedAppearance());
   // Fill any field a household saved before it existed (opacity arrived with
   // the cut-parts scenes), so the renderer never sees an undefined value.
@@ -35,7 +40,7 @@ export function DisplayVisuals(){
   const [yielded,setYielded]=useState(false);
   useEffect(()=>onAmbientSceneYield(setYielded),[]);
   const canvasRef=useRef<HTMLCanvasElement|null>(null),rendererRef=useRef<Renderer|null>(null),scenesPausedRef=useRef(false);
-  const weather=useResource<WeatherData>(status==='ready'&&(appearance?.background.kind==='weather'||settings?.weather?.enabled)?'/api/weather':null,[],{scopes:['settings'],pollMs:60_000});
+  const weather=useResource<WeatherData>(status==='ready'&&weatherAvailable&&(appearance?.background.kind==='weather'||settings?.weather?.enabled)?'/api/weather'+(appearance?.background.kind==='weather'?'?pack='+encodeURIComponent(appearance.background.value):''):null,[],{scopes:['settings'],pollMs:60_000});
   const active=useResource<{active:Effect[]}>(status==='ready'&&effectConfig.enabled?'/api/display-effects':null,[],{scopes:['settings','calendar'],pollMs:60_000});
   // Official alerts are the only thing allowed to change the sky behind the
   // household's back. The banner, the Alerts page and this scene read one
@@ -44,7 +49,7 @@ export function DisplayVisuals(){
   // offline cache: an alert must stay official.
   // A personal TV view may only read its own display, so it does not activate
   // the feed (and therefore gets no hazard sky); the family TV and kiosk do.
-  const alertFeedActive=status==='ready'&&!bootstrap?.tvViewerMode;
+  const alertFeedActive=status==='ready'&&!bootstrap?.tvViewerMode&&alertsAvailable;
   const alerts=useAlertsFeed(alertFeedActive);
   useEffect(()=>{const update=(event:Event)=>setAppearance((event as CustomEvent<Appearance>).detail);window.addEventListener('fcc:appearance',update);return()=>window.removeEventListener('fcc:appearance',update);},[]);
   useEffect(()=>{
@@ -65,7 +70,7 @@ export function DisplayVisuals(){
   const hazard=alertFeedActive?displayedAlertHazard(alerts.data?.alerts??[]):null;
   const scenesPaused=paused||Boolean(hazard);
   scenesPausedRef.current=scenesPaused;
-  const sky=weather.data&&weatherConfig.enabled?weather.data:null;
+  const sky=weatherAvailable&&weather.data&&weatherConfig.enabled?weather.data:null;
   const skyCondition=sky?.condition??null,skyPhase=sky?.phase??null,skyWind=sky?.windSpeed??null;
 
   // One renderer and one animation loop while the dashboard owns the ambient
@@ -135,8 +140,8 @@ export function DisplayVisuals(){
   // it made the page backdrop behind it flash. Do not mount it until the
   // household is running.
   if(status!=='ready')return null;
-  return createPortal(<>{status==='ready'&&!yielded&&appearance?.background.kind==='weather'&&weather.data?.enabled?<aside className="weather-credit" data-sleeping={sleeping}>
-    Weather data: <a href={weather.data.attributionUrl} target="_blank" rel="noreferrer" tabIndex={-1} data-focus-skip>{weather.data.providerLabel}</a> · <a href={weather.data.attributionLicenseUrl} target="_blank" rel="noreferrer" tabIndex={-1} data-focus-skip>{weather.data.attributionLicense}</a>
+  return createPortal(<>{status==='ready'&&!yielded&&appearance?.background.kind==='weather'&&weather.data?.enabled&&weather.data?.available?<aside className="weather-credit" data-sleeping={sleeping}>
+    Weather data: <a href={weather.data.attributionUrl} target="_blank" rel="noreferrer" tabIndex={-1} data-focus-skip>{weather.data.providerLabel}</a> · <a href={weather.data.attributionLicenseUrl} target="_blank" rel="noreferrer" tabIndex={-1} data-focus-skip>{weather.data.attributionLicense}</a> · {WEATHER_MODIFICATION_NOTICE}
   </aside>:null}<div className="display-effects" aria-hidden="true" data-paused={scenesPaused} data-sleeping={sleeping} data-yielded={yielded} data-idle={idle} data-emergency={hazard??undefined}>
     <canvas ref={canvasRef} className="display-effects__canvas" />
   </div></>,host);

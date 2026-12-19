@@ -33,7 +33,9 @@ camera.
 ## Build
 
 Requirements: JDK 17 or newer and an Android SDK with Platform 34+ and
-Build-Tools 34+. Set `JAVA_HOME` if the JDK is not on `PATH`.
+Build-Tools 34+. The build detects `.tools/jdk17` and `.tools/android-sdk`
+automatically. It also uses `JAVA_HOME` and a JDK or SDK passed with `--jdk`
+and `--sdk`.
 
 ```bash
 npm run amazon:build -- --sdk "$HOME/Android/Sdk"
@@ -114,8 +116,8 @@ Expect `minSdkVersion:'22'`, `targetSdkVersion:'34'`, package
    and Fire TV devices for the TV listing. The touchscreen manifest helps Amazon
    filter, but the console selection is still required.
 3. Use the same version name and version code across both binaries. The code
-   comes from `package.json` at build time; both currently report `908` for
-   `0.9.8`. Increase it for every submission.
+   comes from `package.json` at build time; both currently report `10000` for
+   `1.0.0`. Increase it for every submission.
 4. Provide the store text, content rating, privacy-policy URL, support contact
    and export answers.
 5. Add 3 to 10 screenshots for each target. Three sample screenshots for each

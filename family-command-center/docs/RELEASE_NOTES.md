@@ -1,4 +1,66 @@
-# Unreleased
+# 1.0.0
+
+Built December 17, 2026. Shared household appearance across every screen, cleanup controls, and TV layout fixes.
+
+- **Share the household look with all devices.** Appearance now has a **Use the
+  household look on all devices** switch and an **Apply to all devices** action
+  beside **Apply to TVs and kiosks** and **Save on this device only**. TVs, kiosks,
+  phones and computers can follow the same household look, while a phone or
+  computer can still keep a private look.
+- **Delete what you no longer need.** Rewards, recipe categories, trip items,
+  bills, recorded payments and grocery items now have delete controls. Linked
+  packing chores and shopping links are cleared with the item, and deleting a
+  reward keeps its request history.
+- **Remove a TV screen.** Settings → Family Frame → TV screens and Signed-in
+  screens now have **Delete TV**. Removing a screen deletes its settings and ends
+  its TV sessions while keeping albums and photos. Non-managers can sign out only
+  their own TV session.
+- **Readable controls on narrow screens.** Appearance slider labels wrap above
+  their controls in narrow settings columns, and the TV appearance preview sits
+  below the sliders when the column is too narrow. Three-column TV pages stack,
+  the settings panel uses the full width, and TV headers wrap up to 1650px so
+  panels, buttons and the brand title do not clip at narrow TV widths.
+- **Build.** The 1.0.0 packages are in `release/1.0.0/`: the Linux and Windows
+  server archives, Debian package, Windows installer, macOS app, AppImage,
+  Flatpak, Raspberry Pi arm64 archive, Android and Google TV APKs, unsigned
+  generic Tizen widget and Roku sideload ZIP, with `SHA256SUMS`. The Android apps
+  use version code 10000. Amazon Fire APKs remain separate builds with
+  `npm run amazon:build`; the Raspberry Pi card image and FCC OS images are also
+  built separately.
+
+---
+
+# 0.9.9
+
+Built December 16, 2026. Choose your modules, guided first-run setup, and clearer screens.
+
+- **Choose the modules your household uses.** Settings → Modules is a tile
+  organizer: turn a module on or off, reorder active tiles and keep a separate
+  inactive list. Disabled modules leave navigation and Kiosk Studio. Their API
+  routes return `module_disabled`; Weather stays reachable for its settings, and
+  Rewards keeps its existing toggle response. Their data and permissions stay
+  safe, and dependencies move with the module they need. Per-profile and
+  per-display visibility remain separate.
+- **A simpler first start.** The first visit is now a guided setup wizard with one
+  plain question per screen: family name, your name, a password with a live rule and
+  show/hide control, an optional 4–8 digit PIN, the detected time zone, optional
+  example data and the module organizer. You can review and edit every answer before
+  creating the home. Passwords and PINs are never shown on the review screen.
+- **Carribrary and Dishweaver marks.** The sidebar and module tiles show the
+  Carribrary and Dishweaver logos where those modules appear.
+- **Clearer dashboard and calendar screens.** The phone dashboard now fits its
+  four stats in a 2×2 grid and keeps actions at the end of the page. Calendar and
+  television screens use larger, readable titles and agenda rows, theme-aware event
+  accents, and a stacked full-width Family overview calendar with a scrollable
+  full-month agenda, including an Earlier this month section. The remote can scroll
+  to earlier-month rows. The validation record and open hardware checks are in
+  [`VISUAL-REFINEMENT-STATUS.md`](VISUAL-REFINEMENT-STATUS.md); captures keep their
+  pre-bump 0.9.8 labels.
+- **Kiosk Studio refinements.** A calendar page can use Month, Week or Day view.
+  Kitchen meals and an open Cookbook recipe show saved recipe details and offer a
+  reviewed ingredient-to-groceries action when permissions allow it. Pages can be
+  limited to named displays, and the Page Manager shows each module's access and
+  interaction rules. See [`KIOSK_STUDIO.md`](KIOSK_STUDIO.md).
 
 - **Free weather without a mandatory Open-Meteo dependency.** Weather now selects
   the US National Weather Service in the US and MET Norway elsewhere, with an
@@ -6,6 +68,9 @@
   lifetime, refreshes with a random delay, and marks stale or backup readings.
   Provider terms, the collective MET request limit, attribution and the optional
   Open-Meteo commercial key are in [`WEATHER_PROVIDERS.md`](WEATHER_PROVIDERS.md).
+  Diagnostics show the active provider, backup status and last successful
+  update. A reserved example-domain contact falls back to the project contact
+  because MET Norway refuses those addresses.
 
 - **Amazon Fire tablets and Fire TV.** Two explicit build targets now produce
   Amazon Appstore APKs: the existing tablet app and a Leanback TV app that works
@@ -35,6 +100,16 @@
   touch interaction and the PIN method per TV in Settings → Family Frame → TV
   screens. Kiosk Back now closes an open dialog first, and action focus is
   restored after a refresh.
+
+- **Build.** The 0.9.9 packages were rebuilt into `release/0.9.9/`: the Linux
+  and Windows server archives, Debian package, Windows installer, macOS app,
+  AppImage, Flatpak, Raspberry Pi arm64 archive, Android and Google TV APKs,
+  unsigned generic Tizen widget and Roku sideload ZIP, with `SHA256SUMS`. The
+  Android apps use version code 909. Amazon Fire APKs remain separate builds with
+  `npm run amazon:build`; the Raspberry Pi card image and FCC OS images are also
+  built separately.
+
+---
 
 # 0.9.8
 

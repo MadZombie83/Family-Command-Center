@@ -46,7 +46,10 @@ while :; do
   # Software rendering: the old graphics chip on the appliance drops the
   # picture when Chromium composites on it. The page is mostly static, so the
   # CPU copes and the display stays steady.
+  # The kiosk has no desktop keyring. The basic store stops Chromium from
+  # waiting on a secret service while reading the cookie store for each page.
   /usr/bin/chromium --kiosk --no-first-run --no-default-browser-check \
+  --password-store=basic \
   --disable-session-crashed-bubble --enable-features=UseOzonePlatform \
   --ozone-platform=wayland --disable-gpu --disable-gpu-compositing \
   --disable-accelerated-2d-canvas \

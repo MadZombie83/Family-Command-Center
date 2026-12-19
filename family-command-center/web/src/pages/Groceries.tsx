@@ -10,6 +10,8 @@ import { useApp, useResource } from '../lib/store.js';
 import { Avatar, EmptyState, Field, Modal, Page, Panel, Stat } from '../components/ui.js';
 import { Icon } from '../components/Icon.js';
 import { addDays, cents, percent, startOfWeekDate, todayIn, weekdayShort } from '../lib/format.js';
+import { isModuleAvailable } from '../../../shared/modules.js';
+import { viewerModuleTarget } from '../lib/modules.js';
 
 interface GroceriesResponse {
   lists: GroceryList[];
@@ -36,8 +38,12 @@ const CATEGORIES = [
 ];
 
 export function GroceriesPage({ tv }: { tv: boolean }) {
-  const { mutate, notify, can, profiles, timezone, readOnly, settings } = useApp();
+  const { mutate, notify, can, profiles, timezone, readOnly, settings, bootstrap } = useApp();
   const today = todayIn(timezone);
+  const moduleTarget = viewerModuleTarget(bootstrap);
+  const showMeals = isModuleAvailable(settings, 'meals', moduleTarget);
+  const showPantry = isModuleAvailable(settings, 'pantry', moduleTarget);
+  const showCookbook = isModuleAvailable(settings, 'cookbook', moduleTarget);
   const [params] = useSearchParams();
   const requestedWeek = params.get('week') ?? '';
   const weekAnchor = /^\d{4}-\d{2}-\d{2}$/.test(requestedWeek) && !Number.isNaN(Date.parse(requestedWeek)) ? requestedWeek : today;
@@ -100,6 +106,21 @@ export function GroceriesPage({ tv }: { tv: boolean }) {
     await refresh();
   };
 
+  const removeItem = async (item: GroceryItem) => {
+    if (readOnly) {
+      notify('TV mode is view-only. Edit the shopping list from a phone or computer.', 'info');
+      return;
+    }
+    if (!can('edit_groceries')) return;
+    if (!window.confirm(`Delete “${item.name}” from the shopping list?`)) return;
+    try {
+      await mutate('DELETE', `/api/groceries/items/${item.id}`);
+    } catch {
+      return;
+    }
+    await refresh();
+  };
+
   /**
    * Remove a custom list and the items on it.
    *
@@ -118,7 +139,7 @@ export function GroceriesPage({ tv }: { tv: boolean }) {
   };
 
   useEffect(() => {
-    if (!recipeOpen) return;
+    if (!recipeOpen || !showCookbook) return;
     let active = true;
     setRecipeLoading(true);
     setRecipeError('');
@@ -130,7 +151,7 @@ export function GroceriesPage({ tv }: { tv: boolean }) {
         .finally(() => { if (active) setRecipeLoading(false); });
     }, 200);
     return () => { active = false; clearTimeout(timer); };
-  }, [recipeOpen, recipeQuery]);
+  }, [recipeOpen, recipeQuery, showCookbook]);
 
   const mealDays = useMemo(() => Array.from({ length: 7 }, (_, index) => addDays(weekStart, index)), [weekStart]);
   const entriesByDay = useMemo(() => {
@@ -245,7 +266,7 @@ export function GroceriesPage({ tv }: { tv: boolean }) {
           subtitle={`${remaining.length} remaining · ${totals.done} done`}
           icon="cart"
           accent="purple"
-          action={can('edit_groceries') && can('view_recipes') ? (
+          action={can('edit_groceries') && can('view_recipes') && showCookbook ? (
             <button
               className="btn btn--sm"
               disabled={readOnly}
@@ -329,6 +350,17 @@ export function GroceriesPage({ tv }: { tv: boolean }) {
                       <span title={`Added by ${owner?.displayName ?? 'someone'}`}>
                         <Avatar profile={owner} size="sm" />
                       </span>
+                      {can('edit_groceries') && !readOnly ? (
+                        <button
+                          className="btn btn--icon btn--sm btn--ghost"
+                          onClick={() => void removeItem(item)}
+                          title={`Delete ${item.name}`}
+                          aria-label={`Delete ${item.name}`}
+                          data-focusable
+                        >
+                          <Icon name="trash" size={13} />
+                        </button>
+                      ) : null}
                     </div>
                   );
                 })}
@@ -352,6 +384,7 @@ export function GroceriesPage({ tv }: { tv: boolean }) {
         </Panel>
 
         <div className="stack gap-12">
+          {showMeals ? (
           <Panel
             title="Meal plan"
             subtitle={`Week of ${weekStart}`}
@@ -359,7 +392,7 @@ export function GroceriesPage({ tv }: { tv: boolean }) {
             accent="purple"
             action={
               <div className="row gap-6">
-                {can('view_recipes') ? <Link className="btn btn--sm" to="/cookbook">Cookbook</Link> : null}
+                {showCookbook && can('view_recipes') ? <Link className="btn btn--sm" to="/cookbook">Cookbook</Link> : null}
                 <button className="btn btn--icon btn--sm" onClick={() => setWeekOffset(weekOffset - 1)} aria-label="Previous week" data-focusable>
                   <Icon name="chevronLeft" size={14} />
                 </button>
@@ -383,17 +416,19 @@ export function GroceriesPage({ tv }: { tv: boolean }) {
                   </span>
                   <div className="row-item__main">
                     {entries.length ? entries.map((entry) => <div key={entry.id} className="meal-plan-entry">
-                      <button className="btn btn--ghost meal-plan-entry__open" disabled={entry.hasRecipe && !can('view_recipes')} onClick={() => { setEditingMeal(entry); setMealOpen(true); }}>
+                      <button className="btn btn--ghost meal-plan-entry__open" disabled={entry.hasRecipe && (!can('view_recipes') || !showCookbook)} onClick={() => { setEditingMeal(entry); setMealOpen(true); }}>
                         <strong>{entry.title}</strong><small>{entry.mealType}{entry.servings ? ` · ${entry.servings} servings` : ''}{entry.assignedTo ? ` · ${profiles.find((p) => p.id === entry.assignedTo)?.displayName ?? 'Household cook'}` : ''}</small>
                       </button>
-                      {can('edit_groceries') && (!entry.hasRecipe || can('view_recipes')) && !readOnly ? <button className="btn btn--icon btn--sm btn--ghost" title={`Review ingredients for ${entry.title}`} aria-label={`Review ingredients for ${entry.title}`} onClick={() => setShoppingMeal(entry)}><Icon name="cart" size={14} /></button> : null}
+                      {can('edit_groceries') && (!entry.hasRecipe || (can('view_recipes') && showCookbook)) && !readOnly ? <button className="btn btn--icon btn--sm btn--ghost" title={`Review ingredients for ${entry.title}`} aria-label={`Review ingredients for ${entry.title}`} onClick={() => setShoppingMeal(entry)}><Icon name="cart" size={14} /></button> : null}
                     </div>) : <span className="muted">—</span>}
                   </div>
                 </div>
               );
             })}
           </Panel>
+          ) : null}
 
+          {showPantry ? (
           <Panel title="Low-stock suggestions" subtitle="From household inventory" icon="package" accent="amber" scroll>
             {(data?.suggested ?? []).length === 0 ? (
               <EmptyState icon="package" title="Nothing running low" hint="Mark items low in inventory to see them here." />
@@ -415,6 +450,7 @@ export function GroceriesPage({ tv }: { tv: boolean }) {
               </div>
             ))}
           </Panel>
+          ) : null}
         </div>
       </div>
 
@@ -422,17 +458,19 @@ export function GroceriesPage({ tv }: { tv: boolean }) {
         <button className="action-bar__btn action-bar__btn--blue" onClick={() => setAddOpen(true)} disabled={readOnly} data-focusable>
           <Icon name="plus" size={20} /> Add Item
         </button>
-        <button
-          className="action-bar__btn action-bar__btn--green"
-          onClick={() => {
-            setWeekOffset(0);
-            setMealOpen(true);
-          }}
-          disabled={readOnly}
-          data-focusable
-        >
-          <Icon name="utensils" size={20} /> Open Meal Plan
-        </button>
+        {showMeals ? (
+          <button
+            className="action-bar__btn action-bar__btn--green"
+            onClick={() => {
+              setWeekOffset(0);
+              setMealOpen(true);
+            }}
+            disabled={readOnly}
+            data-focusable
+          >
+            <Icon name="utensils" size={20} /> Open Meal Plan
+          </button>
+        ) : null}
         <button className="action-bar__btn action-bar__btn--purple" onClick={() => setShopping(true)} data-focusable>
           <Icon name="cart" size={20} /> Start Shopping
         </button>
@@ -527,7 +565,7 @@ export function GroceriesPage({ tv }: { tv: boolean }) {
       </Modal>
 
       {/* Recipe ingredients onto the list */}
-      <Modal open={recipeOpen} onClose={() => setRecipeOpen(false)} title="Add a recipe’s ingredients" icon="utensils" footer={
+      <Modal open={showCookbook && recipeOpen} onClose={() => setRecipeOpen(false)} title="Add a recipe’s ingredients" icon="utensils" footer={
         <>
           <div className="spacer" />
           <button className="btn btn--ghost" onClick={() => setRecipeOpen(false)}>Cancel</button>
@@ -561,12 +599,12 @@ export function GroceriesPage({ tv }: { tv: boolean }) {
         </div>
       </Modal>
 
-      {mealOpen ? <MealPlanner entry={editingMeal} onClose={() => setMealOpen(false)} onSaved={(date) => {
+      {showMeals && mealOpen ? <MealPlanner entry={editingMeal} onClose={() => setMealOpen(false)} onSaved={(date) => {
         setWeekOffset(Math.round((Date.parse(startOfWeekDate(date, firstDay)) - Date.parse(startOfWeekDate(weekAnchor, firstDay))) / 604800000));
         void refresh();
       }} /> : null}
-      {shoppingMeal ? <IngredientReview source={{ mealId: shoppingMeal.id, version: shoppingMeal.version }} onClose={() => setShoppingMeal(null)} onSaved={() => { void refresh(); }} /> : null}
-      {shoppingRecipe ? <IngredientReview source={shoppingRecipe} onClose={() => setShoppingRecipe(null)} onSaved={() => { void refresh(); }} /> : null}
+      {showMeals && shoppingMeal ? <IngredientReview source={{ mealId: shoppingMeal.id, version: shoppingMeal.version }} onClose={() => setShoppingMeal(null)} onSaved={() => { void refresh(); }} /> : null}
+      {showCookbook && shoppingRecipe ? <IngredientReview source={shoppingRecipe} onClose={() => setShoppingRecipe(null)} onSaved={() => { void refresh(); }} /> : null}
 
       {/* Shopping mode */}
       {shopping ? (

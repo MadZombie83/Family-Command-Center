@@ -250,13 +250,19 @@ async function runRefresh(
   for (const location of locations) {
     if (!location.zone) {
       // Somebody added a place while the server was offline; resolve it now.
+      // An unresolved place is an outage, not an empty feed.
+      let resolveError: string | null = null;
       try {
         await resolveZoneForLocation(location.id, fetcher);
-      } catch {
-        /* stays unresolved until the next attempt */
+      } catch (failure) {
+        resolveError = (failure as Error).message || 'NWS alert zone lookup failed';
       }
       const refreshed = get<AlertLocationRow>('SELECT * FROM alert_locations WHERE id = ?', location.id);
-      if (!refreshed?.zone) continue;
+      if (!refreshed?.zone) {
+        failed += 1;
+        error = resolveError ?? 'NWS alert zone was not confirmed';
+        continue;
+      }
       location.zone = refreshed.zone;
     }
     attempted += 1;
@@ -267,10 +273,16 @@ async function runRefresh(
         redirect: 'error',
       });
       if (!response.ok) throw new Error(`NWS returned ${response.status}`);
-      const body = (await response.json()) as { features?: { properties?: NwsProperties }[] };
-      for (const feature of body.features ?? []) {
-        const properties = feature?.properties;
-        if (!properties?.id) continue;
+      const body = (await response.json()) as { features?: unknown } | null;
+      if (!body || !Array.isArray(body.features)) throw new Error('NWS alerts response is invalid');
+      const entries: (NwsProperties & { id: string })[] = body.features.map((item) => {
+        const properties = (item as { properties?: unknown } | null)?.properties;
+        if (!properties || typeof properties !== 'object' || typeof (properties as { id?: unknown }).id !== 'string' || !(properties as { id: string }).id.trim()) {
+          throw new Error('NWS alerts response is invalid');
+        }
+        return properties as NwsProperties & { id: string };
+      });
+      for (const properties of entries) {
         if (properties.status === 'Test' || properties.messageType === 'Test') continue;
         const existing = seen.get(properties.id) ?? { properties, locationIds: [] };
         if (!existing.locationIds.includes(location.id)) existing.locationIds.push(location.id);

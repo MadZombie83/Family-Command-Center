@@ -1,5 +1,5 @@
 import { isFrameOverlayOpen } from '../lib/frame-overlay.js';
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import type { KioskDisplayData, KioskPage, KioskStudio } from '../../../shared/kiosk-studio.js';
 import {
   eligiblePages,
@@ -11,6 +11,7 @@ import {
   nextPageId,
   nominalRotationSeconds,
   normalizeKioskStudio,
+  kioskPageTextStyle,
   pageAccessAllowed,
   pageTransition,
   previewAccessAllowed,
@@ -35,11 +36,18 @@ import { WeatherIcon } from '../components/WeatherIcon.js';
 import { WEATHER_LABELS } from '../../../shared/display-visuals.js';
 import { layoutClass, pageIsEmpty, renderKioskModule } from '../components/kiosk/KioskPanels.js';
 import { KioskViewport } from '../components/kiosk/KioskViewport.js';
+import { parsePreviewText } from '../../../shared/kiosk-studio-editor.js';
 import { longDate } from '../lib/format.js';
 import '../styles/kiosk.css';
 import '../styles/kiosk-studio.css';
+import {
+  filterKioskPagesByModules,
+  isModuleAvailable,
+  kioskPageHasAvailableModule,
+} from '../../../shared/modules.js';
 
 const WAKE_MS = 2 * 60_000;
+const LARGE_TEXT_MIN_SCALE = 115;
 const SWIPE_THRESHOLD = 70;
 const DISPLAY_KEY = 'fcc.kiosk.display';
 
@@ -75,7 +83,7 @@ function requestedDisplay(): string | null {
   }
 }
 
-export function StudioKioskPage({ onExit, onExitTv, onOpenFrame, deviceInteractionMode }: { onExit: () => void; onExitTv: () => void; onOpenFrame?: () => void; deviceInteractionMode?: TvInteractionMode }) {
+export function StudioKioskPage({ onExit, onExitTv, onOpenFrame, deviceInteractionMode, locked = false }: { onExit: () => void; onExitTv: () => void; onOpenFrame?: () => void; deviceInteractionMode?: TvInteractionMode; locked?: boolean }) {
   const { branding } = useBranding();
   const { household, timezone, settings, permissions, me, bootstrap, mutate } = useApp();
   const baseStudio: KioskStudio = useMemo(
@@ -94,25 +102,41 @@ export function StudioKioskPage({ onExit, onExitTv, onOpenFrame, deviceInteracti
   // A person signed in on this television always gets Kiosk Studio pages: their
   // own saved pages, or the household pages with My day as Home. A person on a
   // phone kiosk keeps the old choice unless a manager saved pages for them.
+  const kioskViewerId = previewProfileId ?? (bootstrap?.tvFamilyMode ? null : me?.id ?? null);
+  const moduleTarget = useMemo(
+    () => ({ profileId: kioskViewerId, displayId }),
+    [kioskViewerId, displayId],
+  );
   const studio: KioskStudio = useMemo(
     () => (bootstrap?.tvViewerMode ? kioskStudioForSignedInProfile : kioskStudioForProfile)(
       kioskStudioForDisplay(baseStudio, displayId),
       // The family overview is shared; it must not inherit the device owner's
       // personal pages just because that is the authenticated session owner.
-      previewProfileId ?? (bootstrap?.tvFamilyMode ? null : me?.id),
+      kioskViewerId,
     ),
-    [baseStudio, displayId, me?.id, previewProfileId, bootstrap?.tvViewerMode, bootstrap?.tvFamilyMode],
+    [baseStudio, displayId, kioskViewerId, bootstrap?.tvViewerMode],
   );
+  // Turned-off and hidden modules are removed from the kiosk pages without
+  // rewriting the saved pages, so turning a module back on restores them.
+  const displayStudio: KioskStudio = useMemo(
+    () => ({
+      ...studio,
+      pages: filterKioskPagesByModules(studio.pages, settings, moduleTarget),
+    }),
+    [studio, settings, moduleTarget],
+  );
+  const alertsAvailable = isModuleAvailable(settings, 'alerts', moduleTarget);
+  const weatherAvailable = isModuleAvailable(settings, 'weather', moduleTarget);
 
   // Never write this feed to localStorage: it is personalized, can contain
   // finance amounts, and must not survive session expiry. The server also
   // sends no-store; this keeps the client from filling its offline cache.
-  const { data: alertsFeed } = useAlertsFeed();
-  const worstOfficialAlert = worstAlert(alertsFeed?.alerts ?? []);
+  const { data: alertsFeed } = useAlertsFeed(alertsAvailable);
+  const worstOfficialAlert = alertsAvailable ? worstAlert(alertsFeed?.alerts ?? []) : null;
   // The same official alert that writes the strip can also take over the
   // weather page's sky. The shared scene rule only accepts a Severe/Extreme
   // tornado, flood or wildfire, never a routine reading.
-  const weatherHazard = displayedAlertHazard(alertsFeed?.alerts ?? []);
+  const weatherHazard = alertsAvailable && weatherAvailable ? displayedAlertHazard(alertsFeed?.alerts ?? []) : null;
 
   const { data, loading, stale, refresh: refreshKiosk } = useResource<KioskDisplayData>('/api/kiosk/studio', [], {
     scopes: ['dashboard', 'calendar', 'chores', 'groceries', 'bills', 'trips', 'rewards', 'settings'],
@@ -123,8 +147,8 @@ export function StudioKioskPage({ onExit, onExitTv, onOpenFrame, deviceInteracti
   // The My day page reads the signed-in profile's own day. Ask for it only
   // when a page needs it, so a household display never calls it at all.
   const wantsPersonal = useMemo(
-    () => studio.pages.some((page) => page.modules.includes('personal')),
-    [studio],
+    () => displayStudio.pages.some((page) => page.modules.includes('personal')),
+    [displayStudio],
   );
   // A preview of another profile's pages asks for that profile's day; the
   // server only accepts it from a household manager.
@@ -156,6 +180,10 @@ export function StudioKioskPage({ onExit, onExitTv, onOpenFrame, deviceInteracti
   // string alone must not let a child see a restricted page.
   const preview = new URLSearchParams(window.location.search).get('preview') === '1'
     && previewAccessAllowed(permissions);
+  const previewText = useMemo(
+    () => (preview ? parsePreviewText(new URLSearchParams(window.location.search)) : null),
+    [preview],
+  );
   const [pageId, setPageId] = useState(() => requestedPageFromUrl() ?? studio.homePageId);
   const [entering, setEntering] = useState(0);
   const [interactionTick, setInteractionTick] = useState(0);
@@ -325,20 +353,25 @@ export function StudioKioskPage({ onExit, onExitTv, onOpenFrame, deviceInteracti
   const financeLocked = data?.finance?.locked ?? true;
   const eligible = useMemo(
     () =>
-      eligiblePages(studio, {
+      eligiblePages(displayStudio, {
         date: now,
         timezone,
         financeLocked,
         rewardsEnabled: settings?.rewardsEnabled !== false,
-        isEmpty: (page: KioskPage) => pageIsEmpty(page, data, personalDay.data),
-        allowed: (page) => pageAccessAllowed(page, permissions),
+        isEmpty: (page: KioskPage) => pageIsEmpty(page, data, personalDay.data, today, settings?.weekStartsOn ?? 0),
+        allowed: (page) => {
+          const original = studio.pages.find((candidate) => candidate.id === page.id) ?? page;
+          return pageAccessAllowed(page, permissions)
+            && kioskPageHasAvailableModule(original, settings, moduleTarget);
+        },
+        displayId,
       }),
-    [studio, now, timezone, financeLocked, settings?.rewardsEnabled, data, permissions, personalDay.data],
+    [displayStudio, studio.pages, now, timezone, financeLocked, settings, data, permissions, personalDay.data, today, moduleTarget, displayId],
   );
   const rotation = useMemo(() => rotationPages(eligible), [eligible]);
   // Preview may open a disabled or ineligible page without changing the
   // unattended playlist. Direct links otherwise only show an eligible page.
-  const previewPage = previewPageFor(studio, pageId, permissions, preview);
+  const previewPage = previewPageFor(displayStudio, pageId, permissions, preview);
   const currentPage = previewPage
     ?? eligible.find((page) => page.id === pageId)
     ?? eligible.find((page) => page.id === studio.homePageId)
@@ -453,11 +486,13 @@ export function StudioKioskPage({ onExit, onExitTv, onOpenFrame, deviceInteracti
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' || event.key === 'GoBack' || event.keyCode === 10009) {
+        // Spatial navigation on a TV already handles Back through fcc:tv-back.
+        if (event.defaultPrevented) return;
         // The photos own Back while they are open; they close themselves.
         if (isFrameOverlayOpen()) return;
         // A dialog owns Back while it is open. The Modal closes itself; exiting
         // the kiosk underneath it would strand the person on the TV home page.
-        if (document.querySelector('.modal-backdrop, [role="dialog"], [data-kiosk-pause]')) return;
+        if (document.querySelector('.modal-backdrop, [role="dialog"]')) return;
         event.preventDefault();
         event.stopPropagation();
         // A page may take Back for itself first: the Cookbook closes an open
@@ -465,6 +500,11 @@ export function StudioKioskPage({ onExit, onExitTv, onOpenFrame, deviceInteracti
         const claimed = new CustomEvent('fcc:kiosk-back', { cancelable: true });
         window.dispatchEvent(claimed);
         if (claimed.defaultPrevented) return;
+        // A paused page without a Back handler holds the kiosk open.
+        if (document.querySelector('[data-kiosk-pause]')) return;
+        // A locked tablet has no exit from this screen. A parent unlocks it
+        // from another device in Settings → Family Frame → TV screens.
+        if (locked) return;
         onExit();
         return;
       }
@@ -497,7 +537,7 @@ export function StudioKioskPage({ onExit, onExitTv, onOpenFrame, deviceInteracti
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [canBrowse, goTo, onExit, step, studio.homePageId]);
+  }, [canBrowse, goTo, locked, onExit, step, studio.homePageId]);
 
   const onPointerDown = (event: ReactPointerEvent) => {
     if (isInteractiveTarget(event.target)) {
@@ -529,18 +569,35 @@ export function StudioKioskPage({ onExit, onExitTv, onOpenFrame, deviceInteracti
     : 'none';
   const frameKey = `${currentPage?.id ?? 'home'}-${entering}`;
   const weather = data?.weather ?? null;
+  const textStyle = useMemo(() => {
+    if (!currentPage) return null;
+    const base = kioskPageTextStyle(studio, currentPage);
+    if (!previewText) return base;
+    return {
+      pageScale: previewText.pageScale,
+      strongText: previewText.strongText,
+      widgetScales: currentPage.modules.map((_, index) =>
+        previewText.widgetScales[index] ?? base.widgetScales[index]),
+    };
+  }, [studio, currentPage, previewText]);
+  const pageLargeText = Boolean(textStyle && textStyle.pageScale > LARGE_TEXT_MIN_SCALE);
 
   return (
     <KioskViewport
       className={`kiosk-root--studio ${screenOff ? 'kiosk-root--asleep' : ''}`}
       fixedAspect={!preview}
+      largeText={pageLargeText}
     >
       <div
         className={`kiosk-page kiosk-page--studio ${
           currentPage?.modules.includes('weather') ? 'kiosk-page--ambient' : ''
         } ${
           pixelShiftEnabled && protectionEnabled && !reducedMotion && !screenOff ? 'kiosk-page--pixel-shift' : ''
-        } ${idle && protectionEnabled && !screenOff ? 'kiosk-page--idle' : ''}`}
+        } ${idle && protectionEnabled && !screenOff ? 'kiosk-page--idle' : ''} ${
+          textStyle?.strongText ? 'kiosk-page--strong-text' : ''
+        }`}
+        style={textStyle ? ({ '--kiosk-page-text-scale': textStyle.pageScale / 100 } as CSSProperties) : undefined}
+        data-kiosk-text-scale={textStyle?.pageScale}
       >
         <header className="kiosk-header">
           <div className="kiosk-brand">
@@ -554,7 +611,7 @@ export function StudioKioskPage({ onExit, onExitTv, onOpenFrame, deviceInteracti
             <strong>{time}</strong>
             <span>{date}</span>
           </div>
-          {weather?.available && currentPage?.modules.every((moduleId) => moduleId !== 'weather') ? (
+          {weatherAvailable && weather?.available && currentPage?.modules.every((moduleId) => moduleId !== 'weather') ? (
             <div className="kiosk-header__weather" aria-label={`${WEATHER_LABELS[weather.condition]}${weather.temperature === null ? '' : `, ${Math.round(weather.temperature)} degrees`}`}>
               <WeatherIcon condition={weather.condition} phase={weather.isDay ? 'day' : weather.phase} size={34} />
               <div>
@@ -563,25 +620,35 @@ export function StudioKioskPage({ onExit, onExitTv, onOpenFrame, deviceInteracti
               </div>
             </div>
           ) : null}
-          <div className="kiosk-actions">
-            {bootstrap?.device === 'tv' && (bootstrap.tvViewerMode || bootstrap.tvFamilyMode) ? (
-              <button type="button" className="kiosk-exit kiosk-exit--quiet" onClick={onExit} data-focusable>
-                <Icon name="users" size={19} /> Switch profile
+          {locked ? (
+            <div
+              className="kiosk-locked"
+              role="status"
+              title="Unlock this device from another screen in Settings → Family Frame → TV screens."
+            >
+              <Icon name="lock" size={18} /> Kiosk locked
+            </div>
+          ) : (
+            <div className="kiosk-actions">
+              {bootstrap?.device === 'tv' && (bootstrap.tvViewerMode || bootstrap.tvFamilyMode) ? (
+                <button type="button" className="kiosk-exit kiosk-exit--quiet" onClick={onExit} data-focusable>
+                  <Icon name="users" size={19} /> Switch profile
+                </button>
+              ) : null}
+              <button type="button" className="kiosk-exit" onClick={onExit} data-focusable>
+                <Icon name="x" size={22} /> Exit kiosk
               </button>
-            ) : null}
-            <button type="button" className="kiosk-exit" onClick={onExit} data-focusable>
-              <Icon name="x" size={22} /> Exit kiosk
-            </button>
-            {isTvModeLocked() ? (
-              <button type="button" className="kiosk-exit kiosk-exit--quiet" onClick={requestExitTvApp} data-focusable aria-label="Exit and close the TV app">
-                <Icon name="logout" size={19} /> Exit app
-              </button>
-            ) : (
-              <button type="button" className="kiosk-exit kiosk-exit--quiet" onClick={onExitTv} data-focusable>
-                <Icon name="logout" size={19} /> Exit TV
-              </button>
-            )}
-          </div>
+              {isTvModeLocked() ? (
+                <button type="button" className="kiosk-exit kiosk-exit--quiet" onClick={requestExitTvApp} data-focusable aria-label="Exit and close the TV app">
+                  <Icon name="logout" size={19} /> Exit app
+                </button>
+              ) : (
+                <button type="button" className="kiosk-exit kiosk-exit--quiet" onClick={onExitTv} data-focusable>
+                  <Icon name="logout" size={19} /> Exit TV
+                </button>
+              )}
+            </div>
+          )}
         </header>
 
         {worstOfficialAlert ? (
@@ -614,14 +681,24 @@ export function StudioKioskPage({ onExit, onExitTv, onOpenFrame, deviceInteracti
               <div className={layoutClass(currentPage.layout)}>
                 {layoutSlots(currentPage.layout).map((slot, index) => {
                   const moduleId = currentPage.modules[index];
+                  const widgetScale = textStyle?.widgetScales[index] ?? textStyle?.pageScale ?? 100;
                   return (
-                    <div className={`kiosk-slot kiosk-slot--${slot}`} key={`${currentPage.id}-${index}`} data-kiosk-panel>
+                    <div
+                      className={`kiosk-slot kiosk-slot--${slot}${widgetScale > LARGE_TEXT_MIN_SCALE ? ' kiosk-slot--large-text' : ''}`}
+                      key={`${currentPage.id}-${index}`}
+                      data-kiosk-panel
+                      data-kiosk-widget-text-scale={widgetScale}
+                      style={{ '--kiosk-slot-text-scale': widgetScale / 100 } as CSSProperties}
+                    >
                       {moduleId
                         ? renderKioskModule(moduleId, {
                             data,
                             settings,
                             timezone,
                             today,
+                            page: currentPage,
+                            permissions,
+                            onIngredientSaved: refreshKiosk,
                             now,
                             time,
                             slot,
@@ -657,7 +734,7 @@ export function StudioKioskPage({ onExit, onExitTv, onOpenFrame, deviceInteracti
             <div className="kiosk-message kiosk-message--page">
               <Icon name="calendar" size={34} />
               <strong>No pages are eligible right now</strong>
-              <span>Check the page schedule, access and Home settings in Kiosk Studio.</span>
+              <span>Check the page schedule, access, Home settings and active modules in Kiosk Studio.</span>
             </div>
           )}
           {stale ? <div className="kiosk-stale">Showing the last saved data while reconnecting…</div> : null}
@@ -733,7 +810,7 @@ export function StudioKioskPage({ onExit, onExitTv, onOpenFrame, deviceInteracti
           </nav>
           <span>
             {preview ? 'Preview' : protectionEnabled ? `${transition === 'none' ? 'Instant' : transition} pages` : 'Display protection is off'}
-            {' · Press Back to leave'}
+            {locked ? ' · Locked in Kiosk Studio' : ' · Press Back to leave'}
           </span>
         </footer>
         <span className="visually-hidden" aria-live="polite">
