@@ -20,6 +20,14 @@ Built December 17, 2026. Shared household appearance across every screen, cleanu
   below the sliders when the column is too narrow. Three-column TV pages stack,
   the settings panel uses the full width, and TV headers wrap up to 1650px so
   panels, buttons and the brand title do not clip at narrow TV widths.
+- **Install FCC OS to a disk.** The FCC OS image now has a real installer.
+  Pick **Install FCC OS to a disk - erases the disk** at the boot menu, choose
+  the internal disk and type `ERASE`. Household data gets its own partition
+  that uses the rest of the disk, not a 4 GB file. Settings → Household storage
+  shows its free space and has a **Grow storage** control that grows the
+  partition into unused disk space. The live USB stick works as before, and the
+  kiosk draws in software so old graphics chips do not flicker. The image is
+  `release/1.0.0/FCC-OS-Live-1.0.0-amd64.iso`.
 - **Build.** The 1.0.0 packages are in `release/1.0.0/`: the Linux and Windows
   server archives, Debian package, Windows installer, macOS app, AppImage,
   Flatpak, Raspberry Pi arm64 archive, Android and Google TV APKs, unsigned
@@ -123,13 +131,18 @@ Built December 11, 2026. The Cookbook page on the wall fills the screen.
   A recipe without a photo shows no empty frame.
 - **The page still waits.** While a recipe is open, the kiosk does not rotate to
   another page. Back returns to the list first; the next Back leaves the kiosk.
+- **FCC OS on old graphics.** The FCC OS kiosk now draws in software: the
+  desktop session uses the pixman renderer and the browser runs without the
+  graphics card. With this change, `FCC-OS-Live-0.9.8-sw-amd64.iso` passed a
+  boot on an HP Pavilion p7-1234 (Radeon HD 6530D): clean boot, no flicker,
+  responsive system. The image is in `release/0.9.8/`.
 - **Build.** Every package is rebuilt for 0.9.8: the Linux and Windows archives,
   the Debian package, the Windows installer, the macOS app, the AppImage, the
   Flatpak, the Raspberry Pi archive and card image, the FCC OS ISO and PC image,
   the Android and Google TV APKs, the Tizen widget and the Roku sideload ZIP.
   The Android apps use version code 908. The phone and TV apps load the page
-  from the household server. The Raspberry Pi card image and the FCC OS images
-  are rebuilt but were not boot-tested in this pass.
+  from the household server. The Raspberry Pi card image and the other FCC OS
+  images were rebuilt but were not boot-tested in this pass.
 
 ---
 
