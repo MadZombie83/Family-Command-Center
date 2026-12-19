@@ -26,8 +26,20 @@ Built December 17, 2026. Shared household appearance across every screen, cleanu
   that uses the rest of the disk, not a 4 GB file. Settings → Household storage
   shows its free space and has a **Grow storage** control that grows the
   partition into unused disk space. The live USB stick works as before, and the
-  kiosk draws in software so old graphics chips do not flicker. The image is
-  `release/1.0.0/FCC-OS-Live-1.0.0-amd64.iso`.
+  kiosk draws in software so old graphics chips do not flicker.
+- **Download the split FCC OS ISO.** The live ISO is split into two parts under
+  2 GiB on the
+  [1.0.0 downloads release](https://github.com/MadZombie83/Family-Command-Center-Downloads/releases/tag/v1.0.0):
+  `FCC-OS-Live-1.0.0-amd64.iso.part-aa` and
+  `FCC-OS-Live-1.0.0-amd64.iso.part-ab`. Download both parts and
+  `FCC-OS-Live-1.0.0-amd64.iso.sha256`, then rejoin and check them:
+  ```bash
+  cat FCC-OS-Live-1.0.0-amd64.iso.part-aa FCC-OS-Live-1.0.0-amd64.iso.part-ab > FCC-OS-Live-1.0.0-amd64.iso
+  sha256sum -c FCC-OS-Live-1.0.0-amd64.iso.sha256
+  ```
+  `FCC-OS-Live-1.0.0-amd64.iso.REJOIN.txt` has macOS and Windows commands. The
+  rejoined ISO SHA-256 is
+  `3c19574b9cfb6b93249b53de76e0959224f63759acb48ea31db75b798e7121cd`.
 - **Build.** The 1.0.0 packages are in `release/1.0.0/`: the Linux and Windows
   server archives, Debian package, Windows installer, macOS app, AppImage,
   Flatpak, Raspberry Pi arm64 archive, Android and Google TV APKs, unsigned

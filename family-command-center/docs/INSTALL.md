@@ -33,7 +33,10 @@ separately as noted below:
 | `*-google-tv.apk` | Google TV / Android TV: native TV app with remote setup and QR pairing |
 | `*-roku.zip` | Roku: sideload source ZIP; Roku signs it on the TV |
 | `*-tizen.wgt` | Samsung TV; unsigned generic widget, sign it with a Samsung certificate before installing |
-| `FCC-OS-Live-amd64.iso` | FCC OS live ISO: the same appliance image for a virtual machine or a disc |
+| `FCC-OS-Live-1.0.0-amd64.iso.part-aa` | FCC OS live ISO, first part: download it with `part-ab` and rejoin them |
+| `FCC-OS-Live-1.0.0-amd64.iso.part-ab` | FCC OS live ISO, second part |
+| `FCC-OS-Live-1.0.0-amd64.iso.sha256` | Checksum for the rejoined FCC OS ISO |
+| `FCC-OS-Live-1.0.0-amd64.iso.REJOIN.txt` | Rejoin commands for macOS and Windows |
 | `SHA256SUMS` | Checksums for the downloads |
 
 The Android and Google TV APKs are included when an Android SDK and JDK 17+
@@ -47,9 +50,25 @@ from an older version. The Raspberry Pi card image is built separately with
 `npm run raspberry-pi:image`, and the FCC OS ISO/PC image with
 `platform/fcc-os/live/build-live.sh` (see `platform/fcc-os/README.md`).
 
-FCC OS is an engineering prototype, not a consumer-ready installer. Persistent
-live mode needs a separate `fcc-persistence` volume; `platform/fcc-os/README.md`
-covers the image, persistence and boot checks.
+FCC OS is an engineering prototype, not a consumer-ready installer. The live
+ISO is split into two parts under 2 GiB on the
+[1.0.0 downloads release](https://github.com/MadZombie83/Family-Command-Center-Downloads/releases/tag/v1.0.0).
+Download `FCC-OS-Live-1.0.0-amd64.iso.part-aa`,
+`FCC-OS-Live-1.0.0-amd64.iso.part-ab` and
+`FCC-OS-Live-1.0.0-amd64.iso.sha256`, then rejoin the parts and check the
+result:
+
+```bash
+cat FCC-OS-Live-1.0.0-amd64.iso.part-aa FCC-OS-Live-1.0.0-amd64.iso.part-ab > FCC-OS-Live-1.0.0-amd64.iso
+sha256sum -c FCC-OS-Live-1.0.0-amd64.iso.sha256
+```
+
+`FCC-OS-Live-1.0.0-amd64.iso.REJOIN.txt` has the commands for macOS and
+Windows. The rejoined ISO SHA-256 is
+`3c19574b9cfb6b93249b53de76e0959224f63759acb48ea31db75b798e7121cd`.
+
+Persistent live mode needs a separate `fcc-persistence` volume;
+`platform/fcc-os/README.md` covers the image, persistence and boot checks.
 
 The `.deb`, `.exe`, macOS app, AppImage and Flatpak bundle contain `dist/`,
 production `node_modules` and their own runtime. The Linux/Windows server
