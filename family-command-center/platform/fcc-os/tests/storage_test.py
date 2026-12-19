@@ -38,6 +38,12 @@ class BootStorageTests(unittest.TestCase):
     def test_explicit_temporary_mode_can_use_volatile_root(self):
         self.assertIsNone(module.check_mount({'target': '/', 'fstype': 'overlay', 'options': 'rw'}, 'temporary', 1024**3))
 
+    def test_installed_mode_requires_its_own_writable_ext4_data_partition(self):
+        mount = {'target': '/var/lib/fcc', 'fstype': 'ext4', 'options': 'rw,relatime'}
+        self.assertIsNone(module.check_mount(mount, 'installed', 1024**3))
+        for invalid in [dict(mount, target='/'), dict(mount, fstype='overlay'), dict(mount, options='ro,relatime')]:
+            self.assertIsNotNone(module.check_mount(invalid, 'installed', 1024**3))
+
     def test_data_root_and_backups_are_made_writable_by_the_server_account(self):
         with tempfile.TemporaryDirectory() as directory:
             data = pathlib.Path(directory) / 'data'
@@ -106,6 +112,83 @@ class BootStorageTests(unittest.TestCase):
             self.assertEqual(len(backups), 1)
             with sqlite3.connect(backups[0]) as snapshot:
                 self.assertEqual(snapshot.execute('SELECT MAX(version) FROM schema_migrations').fetchone()[0], 3)
+
+    def test_database_preflight_recovers_a_power_cut_write_ahead_log(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            data = root / 'data'
+            data.mkdir()
+            app = root / 'app'
+            (app / 'dist/server').mkdir(parents=True)
+            (app / 'dist/server/db.js').write_text('version: 3, name: "three"\nversion: 4, name: "four"')
+            live = root / 'live'
+            live.mkdir()
+            writer = sqlite3.connect(live / 'family-command-center.db')
+            try:
+                writer.execute('PRAGMA journal_mode=WAL')
+                writer.execute('PRAGMA wal_autocheckpoint=0')
+                writer.execute('CREATE TABLE schema_migrations(version INTEGER)')
+                writer.execute('INSERT INTO schema_migrations VALUES(3)')
+                writer.commit()
+                # Copy only the database and its log while the table still
+                # lives in the log, as an abrupt power loss would leave them.
+                # Without the shared-memory file a read-only open cannot read
+                # the log, so the writable recovery path has to run.
+                for suffix in ['', '-wal']:
+                    source = live / ('family-command-center.db' + suffix)
+                    (data / source.name).write_bytes(source.read_bytes())
+            finally:
+                writer.close()
+            self.assertTrue((data / 'family-command-center.db-wal').stat().st_size > 0)
+            module.database_preflight(data, app)
+            backups = list((data / 'backups').glob('*.db'))
+            self.assertEqual(len(backups), 1)
+            with sqlite3.connect(backups[0]) as snapshot:
+                self.assertEqual(snapshot.execute('SELECT MAX(version) FROM schema_migrations').fetchone()[0], 3)
+
+    def test_database_preflight_accepts_a_new_empty_database_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            data = root / 'data'
+            data.mkdir()
+            app = root / 'app'
+            (app / 'dist/server').mkdir(parents=True)
+            (app / 'dist/server/db.js').write_text('version: 2, name: "two"')
+            # A first boot that never finished setup leaves an empty database.
+            with sqlite3.connect(data / 'family-command-center.db') as database:
+                database.execute('PRAGMA journal_mode=WAL')
+            module.database_preflight(data, app)
+            # A power cut can leave the empty 32-byte log header with no frames.
+            (data / 'family-command-center.db-wal').write_bytes(b'\x37\x7f\x06\x82' + bytes(28))
+            module.database_preflight(data, app)
+
+    def test_database_preflight_accepts_a_partial_or_damaged_log_beside_an_empty_database(self):
+        header = b'\x37\x7f\x06\x82' + bytes(28)
+        states = {
+            'partial frame': header + bytes(100),
+            'damaged frame': header + b'\xde\xad\xbe\xef' * 40,
+        }
+        for name, log in states.items():
+            with self.subTest(state=name), tempfile.TemporaryDirectory() as directory:
+                root = pathlib.Path(directory)
+                data = root / 'data'
+                data.mkdir()
+                app = root / 'app'
+                (app / 'dist/server').mkdir(parents=True)
+                (app / 'dist/server/db.js').write_text('version: 2, name: "two"')
+                # A first boot that never finished setup leaves an empty
+                # database. An unclean stop can leave a partial or damaged log
+                # beside it. That must not look like a missing schema.
+                with sqlite3.connect(data / 'family-command-center.db') as database:
+                    database.execute('PRAGMA journal_mode=WAL')
+                (data / 'family-command-center.db-shm').unlink(missing_ok=True)
+                (data / 'family-command-center.db-wal').write_bytes(log)
+                module.database_preflight(data, app)
+                # The server can still open the database and create its schema.
+                with sqlite3.connect(data / 'family-command-center.db') as database:
+                    database.execute('CREATE TABLE schema_migrations(version INTEGER)')
+                    database.execute('INSERT INTO schema_migrations VALUES(2)')
+                    database.commit()
 
     def test_service_namespace_preserves_rw_visibility_of_every_persistence_path(self):
         service = (pathlib.Path(__file__).parent.parent / 'systemd/fcc-os-storage.service').read_text()

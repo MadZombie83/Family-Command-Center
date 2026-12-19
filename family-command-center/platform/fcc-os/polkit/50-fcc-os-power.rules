@@ -1,10 +1,16 @@
 /* FCC OS: the household server may power the appliance off, so the family can
    shut the computer down from the screen instead of its physical power button.
-   Only the server account is allowed, and only the power-off actions. */
+   Only the server account is allowed, and only the power-off actions and the
+   one partition-grow service. */
 polkit.addRule(function (action, subject) {
   if (subject.user !== 'fcc-server') return null;
   if (action.id === 'org.freedesktop.login1.power-off' ||
       action.id === 'org.freedesktop.login1.power-off-multiple-sessions') {
+    return polkit.Result.YES;
+  }
+  if (action.id === 'org.freedesktop.systemd1.manage-units' &&
+      action.lookup('unit') === 'fcc-os-grow.service' &&
+      action.lookup('verb') === 'start') {
     return polkit.Result.YES;
   }
   return null;

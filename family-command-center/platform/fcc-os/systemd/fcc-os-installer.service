@@ -1,0 +1,18 @@
+[Unit]
+Description=FCC OS disk installer
+After=fcc-os-storage.service
+Before=fcc-os-shell.service fcc-os-kiosk.service
+ConditionKernelCommandLine=fcc.mode=install
+Conflicts=getty@tty1.service
+
+[Service]
+Type=simple
+ExecStart=/usr/lib/fcc-os/bin/installer.sh
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+StandardInput=tty
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

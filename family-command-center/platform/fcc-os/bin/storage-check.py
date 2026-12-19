@@ -12,7 +12,7 @@ import re
 import datetime
 import stat
 
-MODES = {'persistent', 'temporary', 'installed', 'recovery'}
+MODES = {'persistent', 'temporary', 'installed', 'recovery', 'install'}
 ROLES = {'standalone', 'server', 'display'}
 # Must match live/persistence.conf: the paths the persistence volume mounts.
 # A path missing from either list means the guard refuses a volume that
@@ -48,6 +48,16 @@ def check_mount(mount, mode, available, target='/var/lib/fcc'):
             return 'Part of the persistence volume was not mounted here. FCC has not started; your saved settings were not replaced.'
         if mount.get('fstype') not in {'ext4', 'ext3', 'ext2'}:
             return 'The persistence volume must be a local Linux ext4 filesystem; FCC has not started.'
+        if 'rw' not in mount.get('options', '').split(','):
+            return 'Household storage is read-only. FCC has not started.'
+    if mode == 'installed':
+        # Household data must be its own partition. If the data mount failed,
+        # /var/lib/fcc would sit on the system partition and a grow could
+        # overwrite the next partition instead of extending the data partition.
+        if mount.get('target') != target:
+            return 'Household storage is not its own data partition. FCC has not started to protect the household database.'
+        if mount.get('fstype') != 'ext4':
+            return 'Household storage must be an ext4 data partition. FCC has not started.'
         if 'rw' not in mount.get('options', '').split(','):
             return 'Household storage is read-only. FCC has not started.'
     if available < 256 * 1024 * 1024:
@@ -105,22 +115,52 @@ def database_preflight(data, application_root):
     versions = [int(value) for value in re.findall(r'version:\s*(\d+)\s*,\s*name:', migration_source)]
     if not versions:
         raise ValueError('The application migration version could not be verified. FCC has not started.')
-    with sqlite3.connect(database.as_uri() + '?mode=ro', uri=True) as source:
-        current = source.execute('SELECT MAX(version) FROM schema_migrations').fetchone()[0] or 0
-        if current > max(versions):
-            raise ValueError('This household was saved by a newer FCC version. Boot the newer image; do not downgrade this database.')
-        if current < max(versions):
-            if shutil.disk_usage(data).free < database.stat().st_size * 2 + 256 * 1024 * 1024:
-                raise ValueError('More free space is needed for a safe pre-update backup.')
-            backups = data / 'backups'
-            backups.mkdir(mode=0o700, exist_ok=True)
-            stamp = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
-            target = backups / ('fcc-os-before-migration-' + stamp + '.db')
-            with sqlite3.connect(target) as destination:
-                source.backup(destination)
-            target.chmod(0o600)
-            owner = database.stat()
-            os.chown(target, owner.st_uid, owner.st_gid)
+    try:
+        # The read-only connection cannot replay a write-ahead log left by a
+        # power cut, so the newest schema would look missing.
+        with sqlite3.connect(database.as_uri() + '?mode=ro', uri=True) as source:
+            finish_preflight(data, database, source, versions, writable=False)
+    except sqlite3.DatabaseError as error:
+        if 'no such table' not in str(error) and 'unable to open' not in str(error):
+            raise
+        # Open the database normally once so SQLite recovers its own log, then
+        # close it cleanly (the last connection checkpoints the log).
+        with sqlite3.connect(database) as source:
+            finish_preflight(data, database, source, versions, writable=True)
+
+
+def finish_preflight(data, database, source, versions, writable=True):
+    tables = source.execute("SELECT count(*) FROM sqlite_master WHERE type='table'").fetchone()[0]
+    if tables == 0:
+        # A log with at least one frame means a crash left the schema there.
+        # Do not treat the database as new while data still waits in the log.
+        # The read-only connection cannot replay the log, so force the
+        # writable retry that lets SQLite recover it first. A crash can also
+        # leave an empty 32-byte log header with no frames on a database that
+        # never finished its first setup; that is not data.
+        log = pathlib.Path(str(database) + '-wal')
+        if not writable and log.exists() and log.stat().st_size > 32:
+            raise sqlite3.DatabaseError('no such table: schema_migrations')
+        # A first boot that never finished setup can leave an empty database
+        # file, possibly with a partial or damaged log. After the writable
+        # open, any real log content was replayed or discarded, so there is
+        # no household yet and nothing to check.
+        return
+    current = source.execute('SELECT MAX(version) FROM schema_migrations').fetchone()[0] or 0
+    if current > max(versions):
+        raise ValueError('This household was saved by a newer FCC version. Boot the newer image; do not downgrade this database.')
+    if current < max(versions):
+        if shutil.disk_usage(data).free < database.stat().st_size * 2 + 256 * 1024 * 1024:
+            raise ValueError('More free space is needed for a safe pre-update backup.')
+        backups = data / 'backups'
+        backups.mkdir(mode=0o700, exist_ok=True)
+        stamp = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
+        target = backups / ('fcc-os-before-migration-' + stamp + '.db')
+        with sqlite3.connect(target) as destination:
+            source.backup(destination)
+        target.chmod(0o600)
+        owner = database.stat()
+        os.chown(target, owner.st_uid, owner.st_gid)
 
 def main():
     runtime = pathlib.Path('/run/fcc-os')
@@ -135,6 +175,11 @@ def main():
         result.update(mode=mode, role=role)
         if role == 'server':
             (runtime / 'headless').touch()
+        if mode == 'install':
+            # The installer owns the screen. Mark the session headless so the
+            # kiosk and the startup page stay off, and start no household server.
+            (runtime / 'headless').touch()
+            raise ValueError('The FCC OS installer is running. FCC has not started.')
         if mode == 'recovery':
             raise ValueError('Recovery mode: FCC is stopped. No disks are formatted or repaired automatically. Export/restore tools are pending hardware validation.')
         data = pathlib.Path('/var/lib/fcc')

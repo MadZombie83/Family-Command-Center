@@ -1,0 +1,8 @@
+[Unit]
+Description=Grow the FCC OS household data partition
+After=fcc-os-storage.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/fcc-os/bin/grow-data.sh
+TimeoutStartSec=120

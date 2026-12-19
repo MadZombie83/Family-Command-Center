@@ -23,10 +23,34 @@ are refused. The isolated image builder sees only its ISO and disposable VM disk
 
 The Phase 1 prototype is not consumer-ready. Network/role/accessibility setup,
 authenticated system maintenance, display-only navigation hardening, update
-signatures, complete backup/migration UI, encrypted persistence creation,
-persistence expansion and permanent installation remain follow-ups. Do not use
+signatures, complete backup/migration UI, encrypted persistence creation and
+persistence expansion remain follow-ups. The disk installer is a prototype: it
+is checked in virtual machines only and erases the disk it is given. Do not use
 the prototype as the only copy of a real household. No physical Pi, touch, USB,
 Secure Boot or Ventoy compatibility is implied by VM results.
+
+## Disk install (prototype)
+
+The boot menu entry "Install FCC OS to a disk - erases the disk" starts the
+installer. It lists the internal disks (never the boot stick or the boot
+medium), asks for the disk number, then asks you to type `ERASE`. It makes a
+GPT disk with a 1 MiB BIOS boot partition, a 512 MiB FAT EFI partition, an ext4
+system partition (about half the disk, 6–24 GiB) and an ext4 household data
+partition that uses the rest of the disk. Disks under 12 GB are not offered. It copies the system from the boot
+medium, writes `/etc/fstab`, builds the initramfs, installs GRUB for BIOS and
+UEFI and writes the boot menu.
+
+A system started from that disk has no `boot=live` on its command line, so the
+storage guard runs in `installed` mode: `/var/lib/fcc` is its own data
+partition and household data can use all of it. The live stick is unchanged:
+persistent and temporary live modes work as before.
+
+Settings → Household storage shows the data partition's free and total space.
+When the disk has free space after that partition (for example after the disk
+is copied to a bigger one), **Grow storage** grows the partition and its ext4
+filesystem online. The server asks polkit to start one unit, `fcc-os-grow`,
+which runs `/usr/lib/fcc-os/bin/grow-data.sh` as root; the script refuses to run
+on a live USB session.
 
 ## Platform layout
 
@@ -176,13 +200,14 @@ connection is accepted but never answered. QEMU user networking accepts the host
 side even when the guest refuses it, so only a guest reset proves FCC is not
 listening; a timeout is ambiguous and fails closed.
 
-`--mode recovery` boots the "Install FCC OS" menu entry instead. It also requires
+`--mode recovery` boots the "Install FCC OS to a disk" menu entry instead. It also requires
 a login prompt and no FCC, and it accepts an optional `--persistence-image`. The
 harness copies that image into the output directory and replays its ext4 journal
 there with `e2fsck`, so the journal is clean before the run being tested; it then
 attaches only the copy and requires `householdUnchanged: true`, the household
-database inside the copy is byte-identical afterwards. This is the entry the
-boot-mode section says deliberately installs nothing.
+database inside the copy is byte-identical afterwards. The entry now starts
+the real installer on its text console; the harness gives it no target disk and
+no unattended answer flags, so it waits at its prompt and installs nothing.
 
 Raw image bytes can change even when nothing is installed: the observed image
 still had an un-replayed ext4 journal (its database inode reported 4 KB while
@@ -338,9 +363,10 @@ library; it is committed so the harness and the theme cannot drift apart.
 ## Boot modes and roles
 
 The candidate boot menu contains persistent live, temporary live, installer and
-recovery choices. **The installer choice deliberately enters recovery:** no disk
-installer is implemented or run. Installed mode is reserved for a confirmed
-future installer or expert provisioning onto an authorized Linux system.
+recovery choices. The installer choice starts the prototype disk installer
+described under "Disk install (prototype)" above; recovery remains a separate
+prototype entry that stops FCC without changing disks. Installed mode belongs
+to a system booted from a disk installed by that installer.
 
 - Persistent: requires mounted writable Linux household/settings volumes; never
   silently starts a fresh household when persistence is missing. With no

@@ -188,6 +188,36 @@ test('the OS boot keeps the FCC artwork on screen with plymouth',async()=>{
   const session=await readFile(new URL('../bin/browser-session.sh',live),'utf8');
   assert.equal(session.includes('--disable-gpu'),true);
   assert.equal(session.includes('--disable-gpu-compositing'),true);
+  // The install entry starts the disk installer, not a placeholder message.
+  assert.equal(remaster.includes("['Install FCC OS to a disk - erases the disk',"),true);
+  assert.equal(remaster.includes('fcc.mode=install'),true);
+  const installer=await readFile(new URL('../bin/installer.sh',live),'utf8');
+  for(const token of ['sfdisk','mkfs.vfat','mkfs.ext4','unsquashfs','grub-install --target=i386-pc','grub-install --target=x86_64-efi','update-initramfs','update-grub','read -r answer <"$TTY"']){
+    assert.equal(installer.includes(token),true,`the installer is missing ${token}`);
+  }
+  // The live stick must not be a candidate: its disk is found and skipped.
+  assert.equal(installer.includes('live_disk'),true);
+  assert.equal(installer.includes('iso9660'),true);
+  const installerUnit=await readFile(new URL('../systemd/fcc-os-installer.service',live),'utf8');
+  assert.equal(installerUnit.includes('ConditionKernelCommandLine=fcc.mode=install'),true);
+  for(const name of ['dosfstools','efibootmgr','grub-common','grub2-common','grub-pc-bin','grub-efi-amd64-bin']){
+    assert.equal(packages.split('\n').includes(name),true,`packages.list is missing ${name}`);
+  }
+  // Household data is its own partition so it can grow into free disk space.
+  assert.equal(installer.includes('name="FCC data"'),true);
+  assert.equal(installer.includes('UUID=$data_uuid /var/lib/fcc ext4 defaults 0 2'),true);
+  assert.equal(installer.includes('mkfs.ext4 -q -F -L fcc-data'),true);
+  for(const token of ['removable','= usb']){
+    assert.equal(installer.includes(token),true,`the installer is missing the internal-disk check ${token}`);
+  }
+  const grow=await readFile(new URL('../bin/grow-data.sh',live),'utf8');
+  for(const token of ['sfdisk -q --no-reread --force -N','partx -u','resize2fs','boot=live','not the last partition','blockdev --getsz']){
+    assert.equal(grow.includes(token),true,`grow-data.sh is missing ${token}`);
+  }
+  const growUnit=await readFile(new URL('../systemd/fcc-os-grow.service',live),'utf8');
+  assert.equal(growUnit.includes('/usr/lib/fcc-os/bin/grow-data.sh'),true);
+  const polkit=await readFile(new URL('../polkit/50-fcc-os-power.rules',live),'utf8');
+  assert.equal(polkit.includes("action.lookup('unit') === 'fcc-os-grow.service'"),true);
   const harness=await readFile(new URL('boot-harness.mjs',import.meta.url),'utf8');
   assert.equal(harness.includes('MENU_MAX_DIFFERENCE'),true);
   assert.equal(harness.includes('menuLikeFrames'),true);

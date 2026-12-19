@@ -43,7 +43,7 @@ const OVMF_VARS=['/usr/share/OVMF/OVMF_VARS_4M.fd','/usr/share/OVMF/OVMF_VARS.fd
 const VALUE_FLAGS=new Set(['firmware','mode','iso','persistence-image','persistence-bus','output','database-path','expect-db-sha256','expect-iso-sha256','refusal-settle-ms','timeout-ms','memory-mib','ovmf-vars']);
 const FLAG_FLAGS=new Set(['expect-startup-refusal']);
 const SHA256=/^[0-9a-f]{64}$/i;
-export const MENU_ENTRIES=Object.freeze({persistent:'Persistent live mode',temporary:'Temporary live mode - local changes are not saved',recovery:'Install FCC OS - not available in this prototype'});
+export const MENU_ENTRIES=Object.freeze({persistent:'Persistent live mode',temporary:'Temporary live mode - local changes are not saved',recovery:'Install FCC OS to a disk - erases the disk'});
 const MENU_DOWNS=Object.freeze({persistent:0,temporary:1,recovery:2});
 
 const usage=`Usage:

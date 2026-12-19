@@ -21,3 +21,10 @@ squashfs-tools
 e2fsprogs
 cryptsetup
 nftables
+# Disk installer: partition tables, FAT boot partition and both boot loaders.
+dosfstools
+efibootmgr
+grub-common
+grub2-common
+grub-pc-bin
+grub-efi-amd64-bin

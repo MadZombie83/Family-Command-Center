@@ -28,7 +28,7 @@ const common='boot=live components noeject noswap console=ttyS0,115200n8 quiet s
 const entries=[
   ['Persistent live mode',`${common} persistence persistence-label=fcc-persistence persistence-storage=filesystem fcc.mode=persistent`],
   ['Temporary live mode - local changes are not saved',`${common} nopersistence fcc.mode=temporary`],
-  ['Install FCC OS - not available in this prototype',`${common} nopersistence fcc.mode=recovery`],
+  ['Install FCC OS to a disk - erases the disk',`${common} nopersistence fcc.mode=install`],
   ['Recovery and maintenance - prototype',`${common} nopersistence fcc.mode=recovery`],
 ];
 // Graphics stay alongside the text console: the boot harness selects entries

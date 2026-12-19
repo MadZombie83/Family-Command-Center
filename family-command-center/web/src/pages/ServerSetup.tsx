@@ -53,6 +53,79 @@ interface InstallationResponse {
   supervisor: SupervisorStatus;
 }
 
+interface StorageGrowth {
+  supported: boolean;
+  reason?: string;
+  device: string;
+  totalBytes: number;
+  freeBytes: number;
+  growableBytes: number;
+  local: boolean;
+}
+
+function gigabytes(bytes: number): string {
+  return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+}
+
+function StoragePanel() {
+  const { notify } = useApp();
+  const [storage, setStorage] = useState<StorageGrowth | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = () => {
+    setError(null);
+    void api.get<StorageGrowth>('/api/installation/storage')
+      .then(setStorage)
+      .catch((err: Error) => { setStorage(null); setError(err.message || 'Household storage could not be read.'); });
+  };
+  useEffect(load, []);
+  const growable = Boolean(storage?.supported && (storage.growableBytes ?? 0) >= 16 * 1024 * 1024);
+  return (
+    <Panel title="Household storage" subtitle="Space on the computer's disk for photos, backups and every household record" icon="server" accent="blue">
+      {error ? (
+        <>
+          <p className="field__hint">{error}</p>
+          <button className="btn btn--sm" style={{ marginTop: 8 }} onClick={load} data-focusable>Check again</button>
+        </>
+      ) : !storage ? <p className="field__hint">Checking household storage…</p> : !storage.supported ? (
+        <p className="field__hint">{storage.reason ?? 'Storage growth is not available.'}</p>
+      ) : (
+        <>
+          <div className="setting-row__desc">
+            Free: <strong>{gigabytes(storage.freeBytes)}</strong> of <strong>{gigabytes(storage.totalBytes)}</strong>.{' '}
+            {growable
+              ? `There is ${gigabytes(storage.growableBytes)} of unused disk space after household storage.`
+              : 'There is no unused disk space after household storage.'}
+          </div>
+          {storage.local ? (
+            <div className="row gap-8" style={{ marginTop: 10 }}>
+              <button
+                className="btn btn--primary"
+                disabled={Boolean(busy) || !growable}
+                onClick={() => {
+                  if (!window.confirm('Grow household storage to use the unused disk space?')) return;
+                  setBusy(true);
+                  void api.post<{ message?: string }>('/api/installation/storage/grow')
+                    .then((result) => { notify(result.message ?? 'Household storage grew.', 'success'); load(); })
+                    .catch((error: Error) => notify(error.message, 'error'))
+                    .finally(() => setBusy(false));
+                }}
+                data-focusable
+              >
+                <Icon name="server" size={15} /> {busy ? 'Growing…' : 'Grow storage'}
+              </button>
+            </div>
+          ) : (
+            <p className="field__hint" style={{ marginTop: 10 }}>
+              Open FCC at localhost on the computer running the server to grow household storage.
+            </p>
+          )}
+        </>
+      )}
+    </Panel>
+  );
+}
+
 interface FormState {
   httpsEnabled: boolean;
   domain: string;
@@ -469,6 +542,8 @@ export function ServerSetupPage() {
             </button>
           </div>
         </Panel> : null}
+
+        {bootstrap?.appliance ? <StoragePanel /> : null}
 
         <section id="shared-https">
           <Panel title="Shared HTTPS" subtitle="Connect apps on the same computer through one Caddy" icon="server" accent="purple">

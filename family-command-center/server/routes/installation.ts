@@ -1,10 +1,12 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, readFileSync, realpathSync, statfsSync, statSync } from 'node:fs';
+import path from 'node:path';
 import { detectCarribrary, readSharedSites, saveSharedSites, validateSharedSite } from '../shared-sites.js';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AppConfig } from '../config.js';
 import { assertSameOrigin, requireAuth, requirePermission } from '../auth/guards.js';
-import { requireLocalSetup } from '../auth/request-boundary.js';
+import { requestBoundary, requireLocalSetup } from '../auth/request-boundary.js';
 import { ApiError } from '../lib/http.js';
 import { getSupervisorStatus, supervisorAction, supervisorConfigured } from '../lib/supervisor-control.js';
 import {
@@ -45,6 +47,55 @@ function admin() {
   };
 }
 
+interface StorageStatus {
+  supported: boolean;
+  reason?: string;
+  device: string;
+  totalBytes: number;
+  freeBytes: number;
+  growableBytes: number;
+  local: boolean;
+}
+
+/** Report the installed household partition and the free disk space after it. */
+function storageStatus(config: AppConfig, local: boolean): StorageStatus {
+  const unsupported = (reason: string): StorageStatus => ({ supported: false, reason, device: '', totalBytes: 0, freeBytes: 0, growableBytes: 0, local });
+  if (!config.appliance) return unsupported('This server is not running on FCC OS.');
+  let cmdline = '';
+  try { cmdline = readFileSync('/proc/cmdline', 'utf8'); } catch { return unsupported('The boot options could not be read.'); }
+  if (cmdline.split(/\s+/).includes('boot=live')) return unsupported('The live USB session keeps data in its persistence file. Install FCC OS to a disk to have storage that can grow.');
+  if (!existsSync('/var/lib/fcc')) return unsupported('Household storage was not found.');
+  let stats;
+  try { stats = statfsSync('/var/lib/fcc', { bigint: true }); } catch { return unsupported('Household storage could not be read.'); }
+  const totalBytes = Number(stats.blocks * stats.bsize);
+  const freeBytes = Number(stats.bavail * stats.bsize);
+  const mounted = spawnSync('findmnt', ['-no', 'SOURCE', '--target', '/var/lib/fcc'], { encoding: 'utf8' });
+  const source = mounted.status === 0 ? (mounted.stdout.trim().split('\n')[0] ?? '') : '';
+  if (!source.startsWith('/dev/')) return { supported: true, local, device: '', totalBytes, freeBytes, growableBytes: 0 };
+  let resolved = source;
+  try { resolved = realpathSync(source); } catch { return { supported: true, local, device: source, totalBytes, freeBytes, growableBytes: 0 }; }
+  const name = path.basename(resolved);
+  // Only a disk partition can grow into free space at the end of its disk.
+  if (!existsSync(`/sys/class/block/${name}/partition`)) return { supported: true, local, device: resolved, totalBytes, freeBytes, growableBytes: 0 };
+  const part = spawnSync('lsblk', ['-dn', '-o', 'PKNAME', resolved], { encoding: 'utf8' });
+  const disk = part.status === 0 ? (part.stdout.trim().split('\n')[0] ?? '') : '';
+  if (!disk) return { supported: true, local, device: resolved, totalBytes, freeBytes, growableBytes: 0 };
+  // The data partition must be the last one on its disk. Growing any other
+  // partition would run over the partitions that follow it.
+  const disks = spawnSync('lsblk', ['-nrno', 'NAME', `/dev/${disk}`], { encoding: 'utf8' });
+  const partitions = disks.status === 0 ? disks.stdout.trim().split('\n').filter(Boolean) : [];
+  if (partitions[partitions.length - 1] !== name) return { supported: true, local, device: resolved, totalBytes, freeBytes, growableBytes: 0 };
+  let growableBytes = 0;
+  try {
+    const start = Number(readFileSync(`/sys/class/block/${name}/start`, 'utf8').trim());
+    const size = Number(readFileSync(`/sys/class/block/${name}/size`, 'utf8').trim());
+    const diskSize = Number(readFileSync(`/sys/block/${disk}/size`, 'utf8').trim());
+    // Keep 1 MiB free at the end of the disk for the backup partition table.
+    growableBytes = Math.max(0, (diskSize - start - size - 2048) * 512);
+  } catch { growableBytes = 0; }
+  return { supported: true, local, device: resolved, totalBytes, freeBytes, growableBytes };
+}
+
 export default async function installationRoutes(app: FastifyInstance, config: AppConfig): Promise<void> {
   const adminFor = admin();
   const startupSites = config.httpsDomain ? JSON.stringify(readSharedSites(config)) : "[]";
@@ -55,6 +106,53 @@ export default async function installationRoutes(app: FastifyInstance, config: A
       installation: getInstallationView(config),
       supervisor: await getSupervisorStatus(config),
     };
+  });
+
+  app.get('/api/installation/storage', async (request) => {
+    adminFor(request);
+    return storageStatus(config, requestBoundary(request).kind === 'local');
+  });
+
+  app.post('/api/installation/storage/grow', async (request) => {
+    assertSameOrigin(request, config.allowedOrigins);
+    adminFor(request);
+    requireLocalSetup(request);
+    const status = storageStatus(config, true);
+    if (!status.supported) throw ApiError.badRequest(status.reason ?? 'Storage growth is not available.');
+    if (status.growableBytes < 16 * 1024 * 1024) {
+      throw ApiError.badRequest('There is no free disk space after the household storage partition to grow into.');
+    }
+    // The appliance helper is the only privileged part: systemd runs it as root
+    // and polkit allows the server account to start that one unit.
+    const resultPath = '/run/fcc-os/storage-grow.json';
+    const startedAt = Date.now();
+    const started = await new Promise<{ ok: boolean; reason?: string }>((resolve) => {
+      const child = spawn('systemctl', ['start', 'fcc-os-grow.service'], { stdio: 'ignore' });
+      const timer = setTimeout(() => {
+        child.kill();
+        resolve({ ok: false, reason: 'The storage grow request timed out.' });
+      }, 120000);
+      child.once('error', (error) => {
+        clearTimeout(timer);
+        resolve({ ok: false, reason: error.message });
+      });
+      child.once('exit', (code, signal) => {
+        clearTimeout(timer);
+        resolve({ ok: code === 0, reason: code === 0 ? undefined : `systemctl exited with ${code ?? signal}.` });
+      });
+    });
+    // Read only a report written by this request: an old result file must not
+    // hide a failure that happened before the helper could write a new one.
+    let report: { ok?: boolean; message?: string } = {};
+    try {
+      if (statSync(resultPath).mtimeMs >= startedAt - 1000) {
+        report = JSON.parse(readFileSync(resultPath, 'utf8'));
+      }
+    } catch { report = {}; }
+    if (!started.ok || report.ok !== true) {
+      throw new ApiError(502, 'grow_failed', report.message ?? started.reason ?? 'The household storage did not grow.');
+    }
+    return { ok: true, message: report.message ?? 'Household storage grew.', storage: storageStatus(config, true) };
   });
 
   app.get('/api/installation/supervisor', async (request) => {
