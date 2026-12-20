@@ -97,6 +97,9 @@ const TOPICS: HelpTopic[] = [
       'raspberry',
       'fcc os',
       'iso',
+      'split iso',
+      'rejoin',
+      'checksum',
       'image',
       'card',
       'tv',
@@ -273,9 +276,17 @@ const TOPICS: HelpTopic[] = [
       {
         heading: 'PC that boots into FCC OS',
         steps: [
-          'Download FCC-OS-Live-amd64.iso for a DVD or virtual machine, or FCC-OS-PC-amd64.img for a USB stick or disk. Write the image with dd, Etcher or a similar image writer.',
+          'Download FCC-OS-Live-1.0.0-amd64.iso.part-aa and FCC-OS-Live-1.0.0-amd64.iso.part-ab from the 1.0.0 downloads release (https://github.com/MadZombie83/Family-Command-Center-Downloads/releases/tag/v1.0.0), and download FCC-OS-Live-1.0.0-amd64.iso.sha256. The live ISO is split into two parts under 2 GiB each.',
+          'Join the two parts and check the result with the commands below. FCC-OS-Live-1.0.0-amd64.iso.REJOIN.txt has the macOS and Windows commands.',
+          'Write FCC-OS-Live-1.0.0-amd64.iso to a DVD or virtual machine, or write FCC-OS-PC-amd64.img to a USB stick or disk. Use dd, Etcher or a similar image writer.',
           'Boot the PC from the image. The menu offers persistent live, temporary live and recovery. Persistent live needs a separate fcc-persistence volume; the FCC OS release README and tools/create-persistence.mjs explain how to make one.',
-          'Read the FCC OS release README for the persistence image, roles and boot checks. There is no consumer disk installer yet.',
+          'Read the FCC OS release README for the persistence image, roles and boot checks.',
+        ],
+        commands: [
+          {
+            label: 'Join and check the ISO',
+            value: 'cat FCC-OS-Live-1.0.0-amd64.iso.part-aa FCC-OS-Live-1.0.0-amd64.iso.part-ab > FCC-OS-Live-1.0.0-amd64.iso\nsha256sum -c FCC-OS-Live-1.0.0-amd64.iso.sha256',
+          },
         ],
         note: 'FCC OS is an engineering prototype, not a consumer-ready operating system. Persistent mode refuses to start without its saved storage, temporary mode saves nothing, and the image must not hold the only copy of a real household.',
       },

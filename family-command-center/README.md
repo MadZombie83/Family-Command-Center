@@ -111,7 +111,8 @@ bash install-raspberry-pi.sh
 
 # PC that boots straight into FCC OS: write the image to a USB stick or disk
 sudo dd if=FCC-OS-PC-amd64.img of=/dev/sdX bs=4M status=progress oflag=sync
-# The same bytes are FCC-OS-Live-amd64.iso for a virtual machine or a disc
+# For a virtual machine or a disc, rejoin the split ISO parts
+# (see docs/INSTALL.md#release-packages)
 
 # Linux desktop: double-click the AppImage, or install the .deb
 

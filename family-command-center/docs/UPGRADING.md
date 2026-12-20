@@ -195,9 +195,11 @@ the first-run setup and run `fcc-install`, then restore the backup. See
 
 ## FCC OS
 
-FCC OS is a live appliance image, not an in-place package upgrade. Write the new
-`FCC-OS-Live-amd64.iso` or `FCC-OS-PC-amd64.img` and boot it with the same
-persistence volume. Follow
+FCC OS is a live appliance image, not an in-place package upgrade. Get the new
+ISO or `FCC-OS-PC-amd64.img`, write it and boot it with the same persistence
+volume. The 1.0.0 downloads release splits the live ISO into two parts under
+2 GiB each; rejoin them and check the result as shown in
+[`INSTALL.md`](INSTALL.md#release-packages). Follow
 [`platform/fcc-os/README.md`](../platform/fcc-os/README.md); the prototype is
 not ready to be the only copy of a household.
 

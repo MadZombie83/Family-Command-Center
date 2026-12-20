@@ -113,6 +113,12 @@ fetch packages.
    other image writers. The bytes are the same: the Debian boot record is
    isohybrid, so one image boots from CD, USB stick or disk.
 
+   The [1.0.0 downloads release](https://github.com/MadZombie83/Family-Command-Center-Downloads/releases/tag/v1.0.0)
+   splits the live ISO into `FCC-OS-Live-1.0.0-amd64.iso.part-aa` and
+   `FCC-OS-Live-1.0.0-amd64.iso.part-ab`. Rejoin and check them as shown in
+   [`docs/INSTALL.md`](../../docs/INSTALL.md#release-packages) to get
+   `FCC-OS-Live-1.0.0-amd64.iso`.
+
 The prototype iteration is pinned to the FCC package selected at build time.
 It does not silently absorb concurrent application edits. Production builds need
 pinned package repositories/SOURCE_DATE_EPOCH, license/source provenance,
