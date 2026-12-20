@@ -1,7 +1,7 @@
 # Family Command Center support
 
-FCC is currently a development source project. No GitHub preview/stable release
-or installer downloads have been published yet. Support from Chezburber Studios
+FCC 1.0.0 is available as a public preview. Download the server, phone, TV and
+FCC OS packages from [GitHub Releases](https://github.com/MadZombie83/Family-Command-Center/releases). Support from Chezburber Studios
 is provided as available; no response-time guarantee is offered.
 
 For source setup use the [application README](family-command-center/README.md),

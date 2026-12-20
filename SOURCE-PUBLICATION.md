@@ -52,3 +52,7 @@ existing release packages. The snapshot includes the server-side kiosk lock and
 Family Frame photo upload and photo picker changes present in the packaged
 application. Packaging outputs, household data and private local history are
 excluded from the source tree.
+
+## Public repository and unified downloads — December 20, 2026
+
+Family Command Center is now a public repository and the single published home for its source, release notes and downloads. The 1.0.0 preview release in [GitHub Releases](https://github.com/MadZombie83/Family-Command-Center/releases) holds every package, checksum and the split FCC OS live ISO parts. The separate Family-Command-Center-Downloads repository was retired after its downloads moved here. The repository keeps the Carribrary-style layout and the FCC Source-Available Proprietary License, version 1.0.

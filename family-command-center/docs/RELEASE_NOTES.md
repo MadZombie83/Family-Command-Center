@@ -29,7 +29,7 @@ Built December 17, 2026. Shared household appearance across every screen, cleanu
   kiosk draws in software so old graphics chips do not flicker.
 - **Download the split FCC OS ISO.** The live ISO is split into two parts under
   2 GiB on the
-  [1.0.0 downloads release](https://github.com/MadZombie83/Family-Command-Center-Downloads/releases/tag/v1.0.0):
+  [1.0.0 release](https://github.com/MadZombie83/Family-Command-Center/releases/tag/v1.0.0):
   `FCC-OS-Live-1.0.0-amd64.iso.part-aa` and
   `FCC-OS-Live-1.0.0-amd64.iso.part-ab`. Download both parts and
   `FCC-OS-Live-1.0.0-amd64.iso.sha256`, then rejoin and check them:

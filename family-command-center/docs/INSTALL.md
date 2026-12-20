@@ -52,7 +52,7 @@ from an older version. The Raspberry Pi card image is built separately with
 
 FCC OS is an engineering prototype, not a consumer-ready installer. The live
 ISO is split into two parts under 2 GiB on the
-[1.0.0 downloads release](https://github.com/MadZombie83/Family-Command-Center-Downloads/releases/tag/v1.0.0).
+[1.0.0 release](https://github.com/MadZombie83/Family-Command-Center/releases/tag/v1.0.0).
 Download `FCC-OS-Live-1.0.0-amd64.iso.part-aa`,
 `FCC-OS-Live-1.0.0-amd64.iso.part-ab` and
 `FCC-OS-Live-1.0.0-amd64.iso.sha256`, then rejoin the parts and check the

@@ -276,7 +276,7 @@ const TOPICS: HelpTopic[] = [
       {
         heading: 'PC that boots into FCC OS',
         steps: [
-          'Download FCC-OS-Live-1.0.0-amd64.iso.part-aa and FCC-OS-Live-1.0.0-amd64.iso.part-ab from the 1.0.0 downloads release (https://github.com/MadZombie83/Family-Command-Center-Downloads/releases/tag/v1.0.0), and download FCC-OS-Live-1.0.0-amd64.iso.sha256. The live ISO is split into two parts under 2 GiB each.',
+          'Download FCC-OS-Live-1.0.0-amd64.iso.part-aa and FCC-OS-Live-1.0.0-amd64.iso.part-ab from the 1.0.0 release (https://github.com/MadZombie83/Family-Command-Center/releases/tag/v1.0.0), and download FCC-OS-Live-1.0.0-amd64.iso.sha256. The live ISO is split into two parts under 2 GiB each.',
           'Join the two parts and check the result with the commands below. FCC-OS-Live-1.0.0-amd64.iso.REJOIN.txt has the macOS and Windows commands.',
           'Write FCC-OS-Live-1.0.0-amd64.iso to a DVD or virtual machine, or write FCC-OS-PC-amd64.img to a USB stick or disk. Use dd, Etcher or a similar image writer.',
           'Boot the PC from the image. The menu offers persistent live, temporary live and recovery. Persistent live needs a separate fcc-persistence volume; the FCC OS release README and tools/create-persistence.mjs explain how to make one.',
