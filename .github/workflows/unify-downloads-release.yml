@@ -1,0 +1,147 @@
+name: Unify downloads release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Update download links and repository notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          def replace_once(path, old, new):
+              p = Path(path)
+              text = p.read_text(encoding="utf-8")
+              count = text.count(old)
+              if count != 1:
+                  raise SystemExit(f"expected one match in {path}, got {count}")
+              p.write_text(text.replace(old, new), encoding="utf-8")
+              print(f"Updated {path}")
+
+          old_link = "https://github.com/MadZombie83/Family-Command-Center-Downloads/releases/tag/v1.0.0"
+          new_link = "https://github.com/MadZombie83/Family-Command-Center/releases/tag/v1.0.0"
+          replace_once("family-command-center/docs/INSTALL.md", f"[1.0.0 downloads release]({old_link})", f"[1.0.0 release]({new_link})")
+          replace_once("family-command-center/docs/RELEASE_NOTES.md", f"[1.0.0 downloads release]({old_link})", f"[1.0.0 release]({new_link})")
+          replace_once("family-command-center/platform/fcc-os/README.md", f"[1.0.0 downloads release]({old_link})", f"[1.0.0 release]({new_link})")
+          replace_once("family-command-center/web/src/pages/Help.tsx", f"from the 1.0.0 downloads release ({old_link})", f"from the 1.0.0 release ({new_link})")
+          replace_once("family-command-center/docs/UPGRADING.md", "The 1.0.0 downloads release splits the live ISO into two parts under", "The 1.0.0 release splits the live ISO into two parts under")
+
+          support = Path("SUPPORT.md")
+          support_text = support.read_text(encoding="utf-8")
+          support_new, count = re.subn(
+              r"FCC is currently a development source project\. No GitHub preview/stable release\nor installer downloads have been published yet\.",
+              "FCC 1.0.0 is available as a public preview. Download the server, phone, TV and\nFCC OS packages from [GitHub Releases](https://github.com/MadZombie83/Family-Command-Center/releases).",
+              support_text,
+              count=1,
+          )
+          if count != 1:
+              raise SystemExit(f"expected one SUPPORT.md status paragraph, got {count}")
+          support.write_text(support_new, encoding="utf-8")
+          print("Updated SUPPORT.md")
+
+          record = Path("SOURCE-PUBLICATION.md")
+          record_text = record.read_text(encoding="utf-8")
+          marker = "## Public repository and unified downloads \u2014 December 20, 2026"
+          if marker not in record_text:
+              record_text = record_text.rstrip() + "\n\n" + marker + "\n\nFamily Command Center is now a public repository and the single published home for its source, release notes and downloads. The 1.0.0 preview release in [GitHub Releases](https://github.com/MadZombie83/Family-Command-Center/releases) holds every package, checksum and the split FCC OS live ISO parts. The separate Family-Command-Center-Downloads repository was retired after its downloads moved here. The repository keeps the Carribrary-style layout and the FCC Source-Available Proprietary License, version 1.0.\n"
+              record.write_text(record_text, encoding="utf-8")
+              print("Updated SOURCE-PUBLICATION.md")
+          PY
+          if grep -rn "Family-Command-Center-Downloads" family-command-center/docs family-command-center/platform/fcc-os/README.md family-command-center/web/src/pages/Help.tsx family-command-center/README.md README.md SUPPORT.md; then
+            echo "Stale downloads repository references remain"
+            exit 1
+          fi
+          git diff --check
+          git diff --stat
+
+      - name: Download and verify split ISO assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/iso-assets
+          cd /tmp/iso-assets
+          base="https://github.com/MadZombie83/Family-Command-Center-Downloads/releases/download/v1.0.0"
+          for f in \
+            FCC-OS-Live-1.0.0-amd64.iso.part-aa \
+            FCC-OS-Live-1.0.0-amd64.iso.part-ab \
+            FCC-OS-Live-1.0.0-amd64.iso.sha256 \
+            FCC-OS-Live-1.0.0-amd64.iso.REJOIN.txt; do
+            curl -fL --retry 5 --retry-delay 5 --retry-all-errors -o "$f" "$base/$f"
+          done
+          sha256sum -c <<'EOF'
+          ca36d24db843597d58fb5196fb5c0d8700618091776917c0211709adfab8953b  FCC-OS-Live-1.0.0-amd64.iso.part-aa
+          3669f68b6becf8b60d9183bc3543891d6c3f09158841bb74556849fa40525a76  FCC-OS-Live-1.0.0-amd64.iso.part-ab
+          8f6753d36eabb2aa9756cd99cd919a664cfbc4309ce0b2b3b59ba13e214936bc  FCC-OS-Live-1.0.0-amd64.iso.sha256
+          b849faf1fe9d7eb3872341811c383f82ade4ed6b9cc6a65f64727787394e725c  FCC-OS-Live-1.0.0-amd64.iso.REJOIN.txt
+          EOF
+          cat FCC-OS-Live-1.0.0-amd64.iso.part-aa FCC-OS-Live-1.0.0-amd64.iso.part-ab | sha256sum | grep -q '^3c19574b9cfb6b93249b53de76e0959224f63759acb48ea31db75b798e7121cd  -$'
+          grep -q 'ca36d24db843597d58fb5196fb5c0d8700618091776917c0211709adfab8953b  FCC-OS-Live-1.0.0-amd64.iso.part-aa' FCC-OS-Live-1.0.0-amd64.iso.sha256
+          grep -q '3669f68b6becf8b60d9183bc3543891d6c3f09158841bb74556849fa40525a76  FCC-OS-Live-1.0.0-amd64.iso.part-ab' FCC-OS-Live-1.0.0-amd64.iso.sha256
+          grep -q '3c19574b9cfb6b93249b53de76e0959224f63759acb48ea31db75b798e7121cd  FCC-OS-Live-1.0.0-amd64.iso' FCC-OS-Live-1.0.0-amd64.iso.sha256
+          grep -q '3c19574b9cfb6b93249b53de76e0959224f63759acb48ea31db75b798e7121cd' FCC-OS-Live-1.0.0-amd64.iso.REJOIN.txt
+          ls -l
+
+      - name: Upload split ISO assets to 1.0.0 release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload v1.0.0 \
+            /tmp/iso-assets/FCC-OS-Live-1.0.0-amd64.iso.part-aa \
+            /tmp/iso-assets/FCC-OS-Live-1.0.0-amd64.iso.part-ab \
+            /tmp/iso-assets/FCC-OS-Live-1.0.0-amd64.iso.sha256 \
+            /tmp/iso-assets/FCC-OS-Live-1.0.0-amd64.iso.REJOIN.txt \
+            --clobber
+          gh release view v1.0.0 --json assets --jq '.assets[].name' | sort > /tmp/release-assets.txt
+          cat /tmp/release-assets.txt
+          for name in \
+            family-command-center-1.0.0-amd64.deb \
+            family-command-center-1.0.0-android.apk \
+            family-command-center-1.0.0-google-tv.apk \
+            family-command-center-1.0.0-linux.tar.gz \
+            family-command-center-1.0.0-macos-universal.zip \
+            family-command-center-1.0.0-raspberry-pi-arm64.tar.gz \
+            family-command-center-1.0.0-roku.zip \
+            family-command-center-1.0.0-tizen.wgt \
+            family-command-center-1.0.0-windows-setup.exe \
+            family-command-center-1.0.0-windows.zip \
+            family-command-center-1.0.0-x86_64.AppImage \
+            family-command-center-1.0.0-x86_64.flatpak \
+            FCC-OS-Live-1.0.0-amd64.iso.part-aa \
+            FCC-OS-Live-1.0.0-amd64.iso.part-ab \
+            FCC-OS-Live-1.0.0-amd64.iso.REJOIN.txt \
+            FCC-OS-Live-1.0.0-amd64.iso.sha256 \
+            SHA256SUMS; do
+            grep -qxF "$name" /tmp/release-assets.txt || { echo "Missing release asset: $name"; exit 1; }
+          done
+          test "$(wc -l < /tmp/release-assets.txt)" -eq 17
+
+      - name: Commit docs updates and remove this temporary workflow
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -f .github/workflows/unify-downloads-release.yml
+          git config user.name "MadZombie83"
+          git config user.email "MadZombie83@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+            exit 0
+          fi
+          git commit -m "docs: point 1.0.0 downloads to the single repository release"
+          git push origin HEAD:main
