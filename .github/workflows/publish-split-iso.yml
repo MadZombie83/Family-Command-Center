@@ -1,0 +1,90 @@
+name: Publish split ISO docs
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply split ISO doc updates
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          def replace_once(path, old, new):
+              p = Path(path)
+              text = p.read_text()
+              count = text.count(old)
+              if count != 1:
+                  raise SystemExit(f"expected one match in {path}, got {count}")
+              p.write_text(text.replace(old, new))
+              print(f"Updated {path}")
+
+          replace_once(
+              "family-command-center/README.md",
+              "# The same bytes are FCC-OS-Live-amd64.iso for a virtual machine or a disc\n",
+              "# For a virtual machine or a disc, rejoin the split ISO parts\n# (see docs/INSTALL.md#release-packages)\n",
+          )
+
+          replace_once(
+              "family-command-center/docs/UPGRADING.md",
+              "FCC OS is a live appliance image, not an in-place package upgrade. Write the new\n`FCC-OS-Live-amd64.iso` or `FCC-OS-PC-amd64.img` and boot it with the same\npersistence volume. Follow\n",
+              "FCC OS is a live appliance image, not an in-place package upgrade. Get the new\nISO or `FCC-OS-PC-amd64.img`, write it and boot it with the same persistence\nvolume. The 1.0.0 downloads release splits the live ISO into two parts under\n2 GiB each; rejoin them and check the result as shown in\n[`INSTALL.md`](INSTALL.md#release-packages). Follow\n",
+          )
+
+          replace_once(
+              "family-command-center/platform/fcc-os/README.md",
+              "   other image writers. The bytes are the same: the Debian boot record is\n   isohybrid, so one image boots from CD, USB stick or disk.\n\nThe prototype iteration is pinned",
+              "   other image writers. The bytes are the same: the Debian boot record is\n   isohybrid, so one image boots from CD, USB stick or disk.\n\n   The [1.0.0 downloads release](https://github.com/MadZombie83/Family-Command-Center-Downloads/releases/tag/v1.0.0)\n   splits the live ISO into `FCC-OS-Live-1.0.0-amd64.iso.part-aa` and\n   `FCC-OS-Live-1.0.0-amd64.iso.part-ab`. Rejoin and check them as shown in\n   [`docs/INSTALL.md`](../../docs/INSTALL.md#release-packages) to get\n   `FCC-OS-Live-1.0.0-amd64.iso`.\n\nThe prototype iteration is pinned",
+          )
+
+          replace_once(
+              "family-command-center/web/src/pages/Help.tsx",
+              "      'fcc os',\n      'iso',\n      'image',\n",
+              "      'fcc os',\n      'iso',\n      'split iso',\n      'rejoin',\n      'checksum',\n      'image',\n",
+          )
+
+          help_old = (
+              "          'Download FCC-OS-Live-amd64.iso for a DVD or virtual machine, or FCC-OS-PC-amd64.img for a USB stick or disk. Write the image with dd, Etcher or a similar image writer.',\n"
+              "          'Boot the PC from the image. The menu offers persistent live, temporary live and recovery. Persistent live needs a separate fcc-persistence volume; the FCC OS release README and tools/create-persistence.mjs explain how to make one.',\n"
+              "          'Read the FCC OS release README for the persistence image, roles and boot checks. There is no consumer disk installer yet.',\n"
+              "        ],\n"
+              "        note:"
+          )
+          help_new = (
+              "          'Download FCC-OS-Live-1.0.0-amd64.iso.part-aa and FCC-OS-Live-1.0.0-amd64.iso.part-ab from the 1.0.0 downloads release (https://github.com/MadZombie83/Family-Command-Center-Downloads/releases/tag/v1.0.0), and download FCC-OS-Live-1.0.0-amd64.iso.sha256. The live ISO is split into two parts under 2 GiB each.',\n"
+              "          'Join the two parts and check the result with the commands below. FCC-OS-Live-1.0.0-amd64.iso.REJOIN.txt has the macOS and Windows commands.',\n"
+              "          'Write FCC-OS-Live-1.0.0-amd64.iso to a DVD or virtual machine, or write FCC-OS-PC-amd64.img to a USB stick or disk. Use dd, Etcher or a similar image writer.',\n"
+              "          'Boot the PC from the image. The menu offers persistent live, temporary live and recovery. Persistent live needs a separate fcc-persistence volume; the FCC OS release README and tools/create-persistence.mjs explain how to make one.',\n"
+              "          'Read the FCC OS release README for the persistence image, roles and boot checks.',\n"
+              "        ],\n"
+              "        commands: [\n"
+              "          {\n"
+              "            label: 'Join and check the ISO',\n"
+              "            value: 'cat FCC-OS-Live-1.0.0-amd64.iso.part-aa FCC-OS-Live-1.0.0-amd64.iso.part-ab > FCC-OS-Live-1.0.0-amd64.iso" + chr(92) + "nsha256sum -c FCC-OS-Live-1.0.0-amd64.iso.sha256',\n"
+              "          },\n"
+              "        ],\n"
+              "        note:"
+          )
+          replace_once("family-command-center/web/src/pages/Help.tsx", help_old, help_new)
+          PY
+          git diff --check
+          git diff --stat
+          git config user.name "MadZombie83"
+          git config user.email "MadZombie83@users.noreply.github.com"
+          git add family-command-center/README.md family-command-center/docs/UPGRADING.md family-command-center/platform/fcc-os/README.md family-command-center/web/src/pages/Help.tsx
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+            exit 0
+          fi
+          git commit -m "docs: publish split FCC OS ISO steps in docs, README and Help"
+          git push origin HEAD:main
