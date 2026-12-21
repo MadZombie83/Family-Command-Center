@@ -1,0 +1,36 @@
+# Gitleaks configuration — Family Command Center
+# Base: Chezburber Studios gitleaks base configuration (default rules enabled).
+# All allowlists below are documented false positives with evidence; see
+# docs/security/findings-register.md (SEC-FCC-004, SEC-FCC-005).
+title = "Chezburber Studios Gitleaks configuration — Family Command Center"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Tooling dirs plus exact verified false-positive lines"
+paths = [
+  '''^\.security-tools/''',
+  '''^security-reports/''',
+  '''^node_modules/''',
+  '''^dist/''',
+  '''^build/''',
+  '''^release/''',
+  '''\.lock$''',
+]
+regexTarget = "line"
+regexes = [
+  # SEC-FCC-004: Go module checksums in the FCC OS licensing inventory show as
+  # "h1:<base64>" fields. These are public module content hashes, not secrets.
+  '''h1:[A-Za-z0-9+/]{43}=''',
+  # SEC-FCC-004: Debian package path for the "passwd" package in the FCC OS
+  # licensing inventory (a package name, not a password value).
+  '''pool/main/s/shadow/passwd_1%3a4\.17\.4-2_amd64\.deb''',
+  '''passwd_1:4\.17\.4-2_amd64\.deb''',
+  '''installed:passwd''',
+  # SEC-FCC-004: Debian package inventory column listing "installed:passwd".
+  '''installed:login\.defs;installed:passwd''',
+  # SEC-FCC-005: localStorage cache-key names, not credentials.
+  '''const CACHE_KEY = 'fcc\.branding\.v1';''',
+  '''const BLUR_CACHE_KEY = 'fcc\.appearance\.blur\.v2';''',
+]
