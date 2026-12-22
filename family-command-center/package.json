@@ -36,7 +36,8 @@
     "fire-tablet:build": "node scripts/build-android.mjs --fire-tablet",
     "fire-tv:build": "node scripts/build-android.mjs --fire-tv",
     "amazon:build": "node scripts/build-amazon.mjs",
-    "roku:build": "node scripts/build-roku.mjs"
+    "roku:build": "node scripts/build-roku.mjs",
+    "fuzz": "tsx --test tests/fuzz/*.fuzz.test.ts"
   },
   "dependencies": {
     "@fastify/static": "^10.1.11",
@@ -59,6 +60,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "fast-check": "5.0.1",
     "jsdom": "^31.0.1",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
