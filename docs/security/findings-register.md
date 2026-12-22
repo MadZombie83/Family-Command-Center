@@ -1,6 +1,6 @@
 # Security findings register — Family-Command-Center 1.0.0
 
-Generated: 2026-12-21. Source of truth: `docs/security/findings-register.json` in the shared
+Generated: 2026-12-22. Source of truth: `docs/security/findings-register.json` in the shared
 `chezburber-security` repository (rendered per repository by `scripts/security/render-registers.mjs`).
 
 Open + closed findings: 10 (1 medium, 9 low).
