@@ -7,6 +7,7 @@ import { App } from './App.js';
 import { AppProvider } from './lib/store.js';
 import { BrandingProvider } from './lib/branding.js';
 import { applyTheme, loadAppearance } from './lib/appearance.js';
+import { installErrorCapture } from './lib/bug-report.js';
 // Open-licensed families bundled locally (SIL OFL): no network, no CDN.
 import '@fontsource-variable/inter/wght.css';
 import '@fontsource-variable/source-serif-4/wght.css';
@@ -42,6 +43,10 @@ document.documentElement.dataset.mode = isTv ? 'tv' : 'web';
 applyTheme(loadAppearance().theme);
 if (tvLocked || explicitTv || explicitKiosk) localStorage.setItem('fcc.mode', 'tv');
 else if (explicitWeb || !tvEnvironment) localStorage.setItem('fcc.mode', 'web');
+
+// Remember the last few error messages (message only, redacted) so a bug
+// report can include them without keeping logs or reading app data.
+installErrorCapture();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

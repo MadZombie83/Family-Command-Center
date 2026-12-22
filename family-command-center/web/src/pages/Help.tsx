@@ -5,6 +5,7 @@ import { Icon, type IconName } from '../components/Icon.js';
 import { BrandMark } from '../components/ui.js';
 import { useBranding } from '../lib/branding.js';
 import { useApp } from '../lib/store.js';
+import { BugReportButton } from '../components/BugReportButton.js';
 
 interface HelpSection {
   heading: string;
@@ -1318,6 +1319,7 @@ export function HelpPage() {
         <div className="help-header__links">
           <Link to="/about">About</Link>
           <Link to="/settings">Settings</Link>
+          <BugReportButton className="help-report-button" icon={false} />
           <Link to="/">Open the app</Link>
         </div>
       </header>

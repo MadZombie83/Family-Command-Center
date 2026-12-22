@@ -11,6 +11,7 @@ import { longDate, todayIn } from '../lib/format.js';
 import { useDeviceNotifications } from '../lib/device-notifications.js';
 import { isModuleActive, isModuleAvailable, moduleDefinition, visibleNavigationModules, type ModuleId } from '../../../shared/modules.js';
 import { viewerModuleTarget } from '../lib/modules.js';
+import { BugReportButton } from './BugReportButton.js';
 
 export function ModuleGate({ moduleId, children }: { moduleId: ModuleId; children: React.ReactNode }) {
   const { settings, bootstrap, can } = useApp();
@@ -234,6 +235,9 @@ export function Sidebar() {
           <NavLink to="/about">About</NavLink>
           <NavLink to="/privacy">Privacy</NavLink>
           <NavLink to="/terms">Terms</NavLink>
+        </div>
+        <div className="sidebar__report">
+          <BugReportButton />
         </div>
         {rebranded && branding.showAttribution ? <span className="sidebar__credit">Built on {PRODUCT_NAME}</span> : null}
       </div>
