@@ -1414,6 +1414,14 @@
   box-shadow: var(--shadow-float);
   animation: modal-in 180ms ease both;
 }
+/* Keep dialog modals inside the viewport: the header and footer stay visible,
+   and only the body scrolls when space is short (for example on a phone). */
+.modal:not(.studio-preview) {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 6vh - 16px);
+  max-height: calc(100dvh - 6vh - 16px);
+}
 @keyframes modal-in {
   from {
     opacity: 0;
@@ -1430,6 +1438,7 @@
   gap: 10px;
   padding: 16px 18px;
   border-bottom: 1px solid var(--surface-2);
+  flex: 0 0 auto;
 }
 .modal__title {
   font-size: 18px;
@@ -1440,6 +1449,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-height: 0;
   max-height: 66vh;
   overflow-y: auto;
 }
@@ -1451,6 +1461,7 @@
   border-top: 1px solid var(--surface-2);
   background: var(--surface-1);
   border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  flex: 0 0 auto;
 }
 @media (max-width: 480px) {
   .modal__foot {
@@ -1543,4 +1554,53 @@
     opacity: 0;
     transform: translateY(6px);
   }
+}
+
+/* ------------------------------- bug report ------------------------------- */
+
+.bug-report__preview {
+  min-height: 170px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.bug-report__note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.bug-report__status {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--accent);
+}
+
+.sidebar__report {
+  margin-top: 9px;
+}
+
+.sidebar__report .btn {
+  width: 100%;
+  justify-content: center;
+}
+
+.help-header__links .help-report-button {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.help-header__links .help-report-button:hover {
+  color: var(--accent);
 }
