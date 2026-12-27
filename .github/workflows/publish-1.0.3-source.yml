@@ -1,0 +1,46 @@
+name: Publish 1.0.3 source
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Replace source with verified 1.0.3 archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fL --retry 5 --retry-delay 5 --retry-all-errors -o /tmp/fcc-source.tar.gz \
+            "https://github.com/MadZombie83/Family-Command-Center/releases/download/v1.0.3/family-command-center-1.0.3-source.tar.gz"
+          echo "7a5688a8448988ea871ad9ffd3ca5f0384b891835ccb97a7e9a3edcafd61aa9a  /tmp/fcc-source.tar.gz" | sha256sum -c -
+          rm -rf family-command-center
+          tar -xzf /tmp/fcc-source.tar.gz -C .
+          grep -q '"version": "1.0.3"' family-command-center/package.json
+          test ! -e family-command-center/docs/superpowers
+          git diff --check
+
+      - name: Commit source release and retire workflow
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -f .github/workflows/publish-1.0.3-source.yml
+          git config user.name "MadZombie83"
+          git config user.email "146579229+MadZombie83@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No source changes to commit"
+          else
+            git commit -m "release: publish 1.0.3 safety patch source and docs"
+            git push origin HEAD:main
+          fi
+          git tag -f v1.0.3 HEAD
+          git push origin refs/tags/v1.0.3 --force
