@@ -219,6 +219,11 @@ async function renderReading() {
 test('the reading row names its fields, progress and help', async () => {
   const { scope: row, element } = await renderReading();
   assert.ok(row.getByRole('heading', { level: 3, name: TITLE }));
+  const openCarribrary = document.querySelector('a[href="https://library.example"]') as HTMLAnchorElement | null;
+  assert.ok(openCarribrary, 'My Reading links to the configured Carribrary address');
+  assert.match(openCarribrary.textContent ?? '', /Open Carribrary/);
+  assert.equal(openCarribrary.target, '_blank');
+  assert.match(openCarribrary.rel, /noopener/);
 
   const cover = element.querySelector('img.reading-cover');
   assert.ok(cover, 'the Carribrary cover is shown beside the title');

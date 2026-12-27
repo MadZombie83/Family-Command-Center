@@ -25,12 +25,14 @@ import { api, ApiError } from '../lib/api.js';
 import { confirmTvDelete, tvDeletePlan } from '../lib/tv-delete.js';
 import { androidBridge } from '../lib/native.js';
 import { DeviceNotifications } from '../components/DeviceNotifications.js';
+import { normalizeBackupSchedule, type BackupSchedule } from '../../../shared/backup.js';
 
 interface SettingsResponse {
   household: { id: string; name: string; timezone: string };
   settings: {
     reminderLeadMinutes: number[];
     quietHours: { start: string; end: string; enabled: boolean };
+    backupSchedule: BackupSchedule;
     tvFinancePrivacy: boolean;
     tvReadOnly: boolean;
     kioskStudio?: import('../../../shared/kiosk-studio.js').KioskStudio;
@@ -81,6 +83,15 @@ interface ConnectionsResponse {
 
 interface DiagnosticsResponse {
   counts?: { assignments?: number; bills?: number; trips?: number };
+  backup?: {
+    schedule: BackupSchedule;
+    lastAttemptAt: string | null;
+    lastSuccessAt: string | null;
+    lastScheduledAt: string | null;
+    lastSource: 'manual' | 'scheduled' | null;
+    lastError: string | null;
+    fileCount: number;
+  };
   weather?: {
     enabled: boolean;
     configuredProvider: WeatherProviderSetting;
@@ -127,6 +138,11 @@ const DEVICE_LABELS: Record<string, string> = {
   tablet: 'Tablet',
 };
 
+/** Hide the private calendar token while keeping the URL shape readable. */
+function maskFeedAddress(url: string): string {
+  return url.replace(/(\/api\/feed\/)[^/]+(\/calendar\.ics)/, '$1••••••••$2');
+}
+
 export function SettingsPage() {
   const { me, profiles, can, mutate, notify, refresh, logout, timezone, household, readOnly, brandingName, settings: householdSettings } = useApp();
   const isAdmin = can('manage_household');
@@ -150,7 +166,12 @@ export function SettingsPage() {
 
   const [section, setSection] = useState<Section>(() => {
     const requested = new URLSearchParams(window.location.search).get('section');
-    return requested === 'modules' && can('manage_household') ? 'modules' : 'profiles';
+    const sections: Section[] = ['profiles', 'modules', 'household', 'notifications', 'connections', 'data', 'display', 'devices', 'studio', 'frame'];
+    if (requested && sections.includes(requested as Section)) {
+      if (requested === 'modules' && !can('manage_household')) return 'profiles';
+      return requested as Section;
+    }
+    return 'profiles';
   });
   const [diagnostics, setDiagnostics] = useState<DiagnosticsResponse | null>(null);
   const [pairCode, setPairCode] = useState('');
@@ -164,6 +185,7 @@ export function SettingsPage() {
   );
   const [feedDraft, setFeedDraft] = useState({ name: '', url: '' });
   const [feedBusy, setFeedBusy] = useState<string | null>(null);
+  const [showFeedUrl, setShowFeedUrl] = useState(false);
   const calendarActive = isModuleActive(householdSettings, 'calendar');
   const { data: feedData, refresh: refreshFeeds } = useResource<{ feeds: CalendarFeed[] }>(
     calendarActive ? '/api/calendar/feeds' : null,
@@ -204,6 +226,14 @@ export function SettingsPage() {
   const [pinForm, setPinForm] = useState({ current: '', next: '' });
   const [newProfile, setNewProfile] = useState({ ...DEFAULT_PROFILE_FORM });
 
+  const refreshDiagnostics = async () => {
+    try {
+      setDiagnostics(await api.get<DiagnosticsResponse>('/api/admin/diagnostics'));
+    } catch {
+      /* diagnostics stay as they were until the next successful request */
+    }
+  };
+
   useEffect(() => {
     if (section !== 'data' || !isAdmin) return;
     let current = true;
@@ -212,6 +242,10 @@ export function SettingsPage() {
       .catch(() => undefined);
     return () => { current = false; };
   }, [section, isAdmin]);
+
+  useEffect(() => {
+    if (section !== 'connections') setShowFeedUrl(false);
+  }, [section]);
 
   const runDiagnostics = async () => {
     try {
@@ -251,6 +285,8 @@ export function SettingsPage() {
     if (!data?.feed.path) return null;
     return `${window.location.origin}${data.feed.path}`;
   }, [data]);
+  const backupSchedule = normalizeBackupSchedule(settings?.backupSchedule);
+  const backupInfo = diagnostics?.backup;
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -596,19 +632,26 @@ export function SettingsPage() {
   };
 
   const downloadBackup = async () => {
-    const response = await fetch('/api/admin/backup', { method: 'POST', credentials: 'same-origin' });
-    if (!response.ok) {
+    try {
+      const response = await fetch('/api/admin/backup', { method: 'POST', credentials: 'same-origin' });
+      if (!response.ok) {
+        notify('Backup failed', 'error');
+        await refreshDiagnostics();
+        return;
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `family-command-center-${new Date().toISOString().slice(0, 10)}.db`;
+      link.click();
+      URL.revokeObjectURL(url);
+      notify('Backup downloaded — keep a copy off this computer', 'success');
+      await refreshDiagnostics();
+    } catch {
       notify('Backup failed', 'error');
-      return;
+      await refreshDiagnostics();
     }
-    const blob = await response.blob();
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `family-command-center-${new Date().toISOString().slice(0, 10)}.db`;
-    link.click();
-    URL.revokeObjectURL(url);
-    notify('Backup downloaded — keep a copy off this computer', 'success');
   };
 
   return (
@@ -1183,6 +1226,8 @@ export function SettingsPage() {
 
           {section === 'notifications' ? (
             <Panel title="Notifications" subtitle="Local reminders, no cloud required" icon="bell" accent="purple">
+              <DeviceNotifications />
+              <div className="section-title">Quiet hours and tests</div>
               <div className="setting-row">
                 <div className="setting-row__text">
                   <div className="setting-row__title">Quiet hours</div>
@@ -1434,6 +1479,12 @@ export function SettingsPage() {
 
           {section === 'connections' ? (
             <Panel title="Connections & integrations" subtitle="Optional — the household works without any of them" icon="wifi" accent="amber">
+              <div className="banner" role="note" style={{ marginBottom: 10 }}>
+                <Icon name="lock" size={15} />
+                <span>
+                  <strong>Treat this screen as sensitive.</strong> It shows private calendar addresses, account details and connection fields. Use it where others cannot see the screen, and do not share screenshots.
+                </span>
+              </div>
               <ReaderLinkSettings />
               {feedUrl ? (
                 <div className="connector">
@@ -1442,13 +1493,28 @@ export function SettingsPage() {
                   </span>
                   <div style={{ minWidth: 0 }}>
                     <div className="setting-row__title">Calendar feed (ICS)</div>
-                    <div className="setting-row__desc ellipsis" style={{ maxWidth: 420 }}>
-                      {feedUrl}
+                    <div
+                      className="setting-row__desc ellipsis"
+                      style={{ maxWidth: 420 }}
+                      aria-label={showFeedUrl ? 'Private calendar feed address' : 'Hidden private calendar feed address'}
+                    >
+                      {showFeedUrl ? feedUrl : maskFeedAddress(feedUrl)}
                     </div>
                   </div>
                   <div className="spacer" />
                   <button
                     className="btn btn--sm"
+                    type="button"
+                    aria-pressed={showFeedUrl}
+                    onClick={() => setShowFeedUrl((shown) => !shown)}
+                    data-focusable
+                  >
+                    <Icon name="lock" size={14} /> {showFeedUrl ? 'Hide address' : 'Show address'}
+                  </button>
+                  <button
+                    className="btn btn--sm"
+                    type="button"
+                    title="Copy the private feed address"
                     onClick={() => {
                       void navigator.clipboard?.writeText(feedUrl);
                       notify('Feed address copied', 'success');
@@ -2059,12 +2125,73 @@ export function SettingsPage() {
                 <div className="setting-row__text">
                   <div className="setting-row__title">Download a backup</div>
                   <div className="setting-row__desc">
-                    Consistent SQLite snapshot {data?.server ? `(${Math.round(data.server.databaseBytes / 1024)} KB)` : ''}
+                    Consistent SQLite snapshot {data?.server ? `(${Math.round(data.server.databaseBytes / 1024)} KB)` : ''} — new snapshots exclude the Web Push private key.
                   </div>
                 </div>
                 <button className="btn btn--sm btn--primary" onClick={() => void downloadBackup()} disabled={!isAdmin} data-focusable>
                   <Icon name="download" size={14} /> Backup now
                 </button>
+              </div>
+              <div className="setting-row">
+                <div className="setting-row__text">
+                  <div className="setting-row__title">Automatic backups</div>
+                  <div className="setting-row__desc">
+                    Save a snapshot on this server on a schedule. Restore stays a command-line step.
+                  </div>
+                </div>
+                <div className="setting-row__control">
+                  <Toggle
+                    checked={backupSchedule.enabled}
+                    onChange={(next) => void saveSetting({ backupSchedule: { ...backupSchedule, enabled: next } }).then(() => refreshDiagnostics())}
+                    label="Automatic backups"
+                  />
+                </div>
+              </div>
+              <div className="form-grid" style={{ marginTop: 8 }}>
+                <Field label="Backup frequency">
+                  <select
+                    className="select"
+                    value={backupSchedule.intervalDays}
+                    disabled={!backupSchedule.enabled}
+                    onChange={(event) => void saveSetting({ backupSchedule: { ...backupSchedule, intervalDays: Number(event.target.value) } }).then(() => refreshDiagnostics())}
+                  >
+                    <option value={1}>Every day</option>
+                    <option value={3}>Every 3 days</option>
+                    <option value={7}>Every week</option>
+                  </select>
+                </Field>
+                <Field label="Backups to keep" hint="Older snapshots in the backup folder are removed beyond this count.">
+                  <select
+                    className="select"
+                    value={backupSchedule.keep}
+                    disabled={!backupSchedule.enabled}
+                    onChange={(event) => void saveSetting({ backupSchedule: { ...backupSchedule, keep: Number(event.target.value) } }).then(() => refreshDiagnostics())}
+                  >
+                    {[7, 14, 30, 60].includes(backupSchedule.keep) ? null : <option value={backupSchedule.keep}>{backupSchedule.keep}</option>}
+                    {[7, 14, 30, 60].map((count) => <option key={count} value={count}>{count}</option>)}
+                  </select>
+                </Field>
+              </div>
+              <div className="setting-row" data-backup-status>
+                <div className="setting-row__text">
+                  <div className="setting-row__title">Backup status</div>
+                  <div className="setting-row__desc">
+                    {backupInfo?.lastSuccessAt
+                      ? `Last backup: ${timeLabel(backupInfo.lastSuccessAt, timezone)} (${timeAgo(backupInfo.lastSuccessAt)})${backupInfo.lastSource ? ` · ${backupInfo.lastSource}` : ''}.`
+                      : 'No backup has run yet.'}
+                    {' '}
+                    {backupSchedule.enabled
+                      ? `Automatic backups: on (every ${backupSchedule.intervalDays === 1 ? 'day' : `${backupSchedule.intervalDays} days`}).`
+                      : 'Automatic backups: off.'}
+                    {backupInfo ? ` ${backupInfo.fileCount} snapshot${backupInfo.fileCount === 1 ? '' : 's'} in the backup folder.` : ''}
+                  </div>
+                  {backupInfo?.lastError ? (
+                    <div className="banner banner--warn" role="alert" style={{ marginTop: 8 }}>
+                      <Icon name="alert" size={15} />
+                      <span><strong>Last backup failed:</strong> {backupInfo.lastError}</span>
+                    </div>
+                  ) : null}
+                </div>
               </div>
               <div className="setting-row">
                 <div className="setting-row__text">
@@ -2157,7 +2284,7 @@ export function SettingsPage() {
           </Panel>
 
           <Panel title="This device" subtitle="Local preferences" icon="sun" accent="blue">
-            <DeviceNotifications />
+            {section !== 'notifications' ? <DeviceNotifications /> : null}
             {androidBridge() ? (
               <div className="setting-row">
                 <div className="setting-row__text">

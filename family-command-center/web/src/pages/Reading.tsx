@@ -360,9 +360,16 @@ export function ReadingPage() {
         icon="book"
         actions={
           linked ? (
-            <button className="btn btn--sm" onClick={() => void withCachedData.refresh()} data-focusable>
-              <Icon name="refresh" size={14} /> Refresh
-            </button>
+            <>
+              {data?.serverUrl ? (
+                <a className="btn btn--sm" href={data.serverUrl} target="_blank" rel="noopener noreferrer" data-focusable>
+                  <Icon name="arrowRight" size={14} /> Open Carribrary
+                </a>
+              ) : null}
+              <button className="btn btn--sm" onClick={() => void withCachedData.refresh()} data-focusable>
+                <Icon name="refresh" size={14} /> Refresh
+              </button>
+            </>
           ) : undefined
         }
       />

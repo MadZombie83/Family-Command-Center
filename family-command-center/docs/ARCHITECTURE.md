@@ -467,9 +467,11 @@ owed. The remaining approved phases are:
   offline cache) and cross-household guest invitations with RSVP are implemented.
   Write-capable Google Calendar, Microsoft 365 and CalDAV connections are also
   implemented, with encrypted credentials and server-enforced add-only child
-  permissions. Browser Web Push delivery is implemented in 1.0.2 (VAPID keys
-  and subscriptions in SQLite, background reminder and alert scheduler). Still
-  open: email delivery, native closed-app push for Android and TV, and optional
+  permissions. Browser Web Push delivery is implemented in 1.0.2 and refined in
+  1.0.3 (VAPID private key in `data/push-vapid.json` outside snapshots,
+  subscriptions in SQLite, Notifications-panel status and device list,
+  background reminder and alert scheduler, automatic backups with retention).
+  Still open: email delivery, native closed-app push for Android and TV, and optional
   smart-assistant adapters.
 - **Phase 6 hardening:** implemented — security headers/CSP and cookie flags,
   accessibility pass (skip link, landmarks, headings, reduced motion), installer

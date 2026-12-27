@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { startServer, setupHousehold, login } from './helpers.js';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { get, run } from '../server/db.js';
 import { createNotification } from '../server/services/notifications.js';
 import {
@@ -38,8 +40,15 @@ test('push VAPID keys are local, saved once, and subscriptions end with the sess
   assert.match(first.publicKey, /^[A-Za-z0-9_-]{80,}$/);
   const second = await admin.json<{ publicKey: string }>(await admin.get('/api/push/config'));
   assert.equal(second.publicKey, first.publicKey, 'the household keeps one VAPID key pair');
+  // The private key lives in an owner-only file, not in SQLite, so database
+  // snapshots cannot carry it.
   const stored = get<{ value: string }>("SELECT value FROM meta WHERE key = 'push_vapid_keys'");
-  assert.ok(stored?.value.includes('"privateKey"'), 'private key stays on the server');
+  assert.equal(stored, undefined, 'the VAPID key row is not kept in the database');
+  const keyFile = path.join(server.dir, 'push-vapid.json');
+  assert.ok(existsSync(keyFile), 'the VAPID key file is created beside the database');
+  const fileKeys = JSON.parse(readFileSync(keyFile, 'utf8')) as { publicKey: string; privateKey: string };
+  assert.equal(fileKeys.publicKey, first.publicKey);
+  assert.ok(fileKeys.privateKey, 'private key stays on the server');
   assert.match((await admin.get('/api/push/config')).headers.get('cache-control') ?? '', /no-store/);
 
   // Subscription stores against the signed-in profile and session.
@@ -62,9 +71,31 @@ test('push VAPID keys are local, saved once, and subscriptions end with the sess
   const tv = await login(server, adminId, 'correct-horse-battery', 'tv');
   assert.equal((await subscribe(tv.client, 'https://push.example.test/tv')).status, 403);
 
+  // A browser can see only its own profile's subscriptions without endpoint or keys.
+  const listed = await admin.json<{ subscriptions: { id: string; label: string; current: boolean; lastSuccessAt: string | null }[] }>(
+    await admin.get('/api/push/subscriptions'),
+  );
+  assert.equal(listed.subscriptions.length, 1);
+  assert.equal(listed.subscriptions[0].current, true);
+  assert.match(listed.subscriptions[0].label, /Browser/);
+  assert.equal(JSON.stringify(listed).includes('push.example.test'), false, 'endpoints are not listed');
+  assert.equal(JSON.stringify(listed).includes('p256dh'), false, 'browser keys are not listed');
+  assert.equal((await tv.client.get('/api/push/subscriptions')).status, 403, 'a shared TV cannot list phone subscriptions');
+
   // Signing out deletes the session and its subscription through the FK cascade.
   assert.equal((await admin.post('/api/auth/logout')).status, 200);
   assert.equal(get<{ c: number }>('SELECT COUNT(*) AS c FROM push_subscriptions')!.c, 0);
+
+  // Signing in again gives a new session. The browser keeps its PushSubscription
+  // and the app registers the same endpoint again, so closed-app push returns.
+  const signedInAgain = await login(server, adminId, 'correct-horse-battery');
+  assert.equal((await subscribe(signedInAgain.client, endpoint)).status, 200);
+  const renewed = get<{ profile_id: string; session_id: string }>(
+    'SELECT profile_id, session_id FROM push_subscriptions WHERE endpoint = ?',
+    endpoint,
+  )!;
+  assert.equal(renewed.profile_id, adminId);
+  assert.notEqual(renewed.session_id, row.session_id, 'the re-login replaces the old session link');
 });
 
 test('push delivery mirrors inbox permission rules, prefs, quiet hours and drops dead endpoints', async (t) => {

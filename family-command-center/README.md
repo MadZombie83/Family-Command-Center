@@ -16,7 +16,7 @@ laptops, and the living-room Samsung TV.
 The visual design follows the seven approved mockups in `Assets/` (dashboard,
 calendar, chores, groceries, bills, trips, settings).
 
-Current release: **1.0.2**.
+Current release: **1.0.3**.
 
 **Versioning:** every rebuild gets a new version. Patch releases are small fixes,
 minor releases add features, and major releases are rewrites. The version in
@@ -230,9 +230,9 @@ database and HTTPS settings are kept. See
   arrive while FCC is closed: the server creates the reminder or weather alert
   in the background and sends an encrypted payload through the browser maker's
   push service, with no FCC cloud account or subscription. The Android app and
-  TV clients do not receive closed-app push. Closed-app browser push has passed
-  automated and headless-browser delivery checks, not yet a real-phone
-  closed-app test.
+  TV clients do not receive closed-app push. Closed-app browser push passed
+  automated, headless-browser and real-phone checks (Samsung Galaxy S26 Plus,
+  Chrome, browser closed from recents).
 - TV pairing: scan the TV's QR with a signed-in parent's phone and approve it;
   a pairing code remains available as a fallback. Approved devices are listed
   and can be revoked from **Settings → Devices**.

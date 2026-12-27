@@ -1,6 +1,6 @@
 {
   "name": "family-command-center",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "type": "module",
   "description": "Self-hosted family organization system: web, PWA and Samsung Tizen TV.",
@@ -22,6 +22,7 @@
     "test:browser:tizen": "node --import tsx tests/browser/tizen-display.mjs",
     "test:browser:scene-packs": "node --import tsx tests/browser/scene-packs.mjs",
     "test:browser:push": "node --import tsx tests/browser/push-notifications.mjs",
+    "test:browser:safety": "node --import tsx tests/browser/settings-safety.mjs",
     "tizen:build": "node scripts/build-tizen.mjs",
     "android:build": "node scripts/build-android.mjs",
     "windows:exe": "node scripts/build-windows-exe.mjs",

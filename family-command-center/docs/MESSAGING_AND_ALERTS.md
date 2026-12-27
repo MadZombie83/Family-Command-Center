@@ -107,12 +107,16 @@ per place per refresh, at most every five minutes, cached in SQLite.
   send timing but not the alert text. There is no FCC cloud account or push
   server. The Android app and TV clients receive nothing while closed; on an
   open device a new Severe/Extreme alert can become a system notification when
-  notifications are allowed. Browser push has passed automated tests and a
-  headless-browser service-worker delivery check, but not yet a real-phone test
-  with the app closed. The VAPID contact is the project support address by
+  notifications are allowed. Browser push passed automated tests, a
+  headless-browser service-worker delivery check, and a real-phone closed-app
+  test on a Samsung Galaxy S26 Plus (SM-S947U) with Chrome closed from recents
+  against Droid 1.0.2 on December 27, 2026. The VAPID contact is the project support address by
   default; set `FCC_PUSH_SUBJECT` or `pushSubject` in the config file to your
-  own `mailto:` address or public `https:` URL. Keep a weather radio for real
-  emergencies.
+  own `mailto:` address or public `https:` URL. The VAPID private key is kept in
+  `data/push-vapid.json`, outside database backups. In 1.0.3, Settings →
+  Notifications shows push status and the subscribed-devices list, and a browser
+  re-registers its existing subscription after the user signs in again. Keep a
+  weather radio for real emergencies.
 - **Not a replacement for local officials.** The page says so, and relays
   instructions verbatim rather than paraphrasing.
 - The alert-driven sky is decorative. Only NWS tornado, flood and wildfire

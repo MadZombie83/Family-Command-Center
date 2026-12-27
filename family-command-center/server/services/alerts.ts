@@ -10,7 +10,7 @@ import type {
   AlertsSnapshot,
   HouseholdAlert,
 } from '../../shared/alerts.js';
-import { normalizeSeverity, severityRank } from '../../shared/alerts.js';
+import { normalizeSeverity, severityRank, summarizeAlertArea } from '../../shared/alerts.js';
 import { bumpRev } from './household.js';
 import { createNotification } from './notifications.js';
 
@@ -397,7 +397,8 @@ export function getAlertsSnapshot(householdId: string, now = Date.now()): Alerts
       certainty: row.certainty,
       urgency: row.urgency,
       category: row.category,
-      area: row.area,
+      area: summarizeAlertArea(row.area),
+      areaFull: row.area,
       senderName: row.sender_name,
       effective: row.effective,
       expires: row.expires,

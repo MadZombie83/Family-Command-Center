@@ -174,7 +174,7 @@ function formFrom(data: InstallationView | null): FormState {
 type SharedSite = { name: string; hostname: string; port: number; kind: 'other' | 'carribrary' };
 const emptySite: SharedSite = { name: '', hostname: '', port: 0, kind: 'other' };
 
-function HostSharedHttps({ carribrarySetup, restart }: { carribrarySetup: string; restart: () => Promise<void> }) {
+function HostSharedHttps({ carribrarySetup, restart, managerReady }: { carribrarySetup: string; restart: () => Promise<void>; managerReady: boolean }) {
   const { data, refresh } = useResource<{ sites: SharedSite[]; httpPort: number; httpsPort: number; restartRequired: boolean }>('/api/installation/shared-sites', []);
   const [draft, setDraft] = useState<SharedSite>(emptySite);
   const [confirmed, setConfirmed] = useState(false);
@@ -205,6 +205,7 @@ function HostSharedHttps({ carribrarySetup, restart }: { carribrarySetup: string
   return <div className="settings-form">
     <h3>Host another app</h3>
     <p>FCC already handles public HTTPS. Add another app on this PC with its own hostname. Use your existing router rules{data ? ` (80 → ${data.httpPort}, 443 → ${data.httpsPort})` : ''}.</p>
+    {!managerReady ? <div className="banner" role="status" style={{ marginTop: 10 }}><Icon name="lock" size={16} /><span>The server manager is not connected. You can save routes below, but start Family Command Center from its tray icon to restart it.</span></div> : null}
     {data?.sites.length ? <ul>{data.sites.map(site => <li key={site.hostname}>
       <a href={`https://${site.hostname}`} target="_blank" rel="noopener noreferrer">{site.name}</a> · {site.hostname}
       {' '}<button className="btn btn--sm" disabled={busy} onClick={() => {
@@ -235,7 +236,7 @@ function HostSharedHttps({ carribrarySetup, restart }: { carribrarySetup: string
     <div className="row gap-8" style={{ flexWrap: 'wrap' }}>
       <button className="btn btn--primary" disabled={busy || !confirmed || !draft.name || !draft.hostname || !draft.port}
         onClick={() => void change({ site: draft, confirmPublic: confirmed })}>Add app</button>
-      {(pendingRestart || data?.restartRequired) && <button className="btn" disabled={busy} onClick={() => void restart()}>Restart FCC to apply</button>}
+      {(pendingRestart || data?.restartRequired) && <button className="btn" disabled={busy || !managerReady} title={!managerReady ? 'Start the connected server manager first' : undefined} onClick={() => void restart()}>Restart FCC to apply</button>}
     </div>
     <p role="status">{status}</p>
   </div>;
@@ -251,6 +252,7 @@ export function ServerSetupPage() {
   const [caddyCandidates, setCaddyCandidates] = useState<InstallationView['https']['caddyCandidates']>([]);
   const [stopped, setStopped] = useState(false);
   const [sharedDomain, setSharedDomain] = useState('');
+  const [revealCredentials, setRevealCredentials] = useState(false);
   const localSetup = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
   const carribrarySetup = `http://${localSetup ? window.location.hostname : 'localhost'}:4173/?shared-https=1`;
   const installation = data?.installation ?? null;
@@ -258,6 +260,7 @@ export function ServerSetupPage() {
     if (window.location.hash === '#shared-https') document.getElementById('shared-https')?.scrollIntoView();
   }, [installation]);
   const supervisor = data?.supervisor;
+  const managerReady = Boolean(supervisor?.available);
 
   useEffect(() => {
     if (installation) {
@@ -424,6 +427,13 @@ export function ServerSetupPage() {
         }
       />
 
+      <div className="banner banner--warn" role="note" style={{ marginBottom: 14 }}>
+        <Icon name="lock" size={17} />
+        <span>
+          <strong>Treat this screen as sensitive.</strong> It shows server paths, network addresses and credential fields. Use it on the household computer and do not share screenshots.
+        </span>
+      </div>
+
       <div className="banner" style={{ marginBottom: 14 }}>
         <Icon name="help" size={17} />
         <span>
@@ -529,6 +539,7 @@ export function ServerSetupPage() {
           refresh={refresh}
           notify={notify}
           localSetup={localSetup}
+          managerReady={managerReady}
         />
 
         {bootstrap?.appliance ? <Panel title="Power" subtitle="Shut the computer down without its power button" icon="zap" accent="amber">
@@ -560,7 +571,7 @@ export function ServerSetupPage() {
         <section id="shared-https">
           <Panel title="Shared HTTPS" subtitle="Connect apps on the same computer through one Caddy" icon="server" accent="purple">
             {localSetup ? (installation?.https.enabled
-              ? <HostSharedHttps carribrarySetup={carribrarySetup} restart={() => control('restart')} />
+              ? <HostSharedHttps carribrarySetup={carribrarySetup} restart={() => control('restart')} managerReady={managerReady} />
               : <>
               <h3>Join an existing HTTPS host</h3>
               <p>Give Family Command Center its own hostname and save it here. In the app running Caddy, add this address and FCC’s local web port 8123.</p>
@@ -569,12 +580,13 @@ export function ServerSetupPage() {
                   onChange={event => setSharedDomain(event.target.value)} autoComplete="off" />
               </Field>
               <div className="row gap-8" style={{ flexWrap: 'wrap' }}>
-                <button className="btn btn--primary" disabled={Boolean(busy) || !sharedDomain.trim()}
+                <button className="btn btn--primary" disabled={Boolean(busy) || !managerReady || !sharedDomain.trim()}
+                  title={!managerReady ? 'Start the connected server manager first' : undefined}
                   onClick={() => void saveShared(sharedDomain.trim())}>Save and restart FCC</button>
                 {installation?.https.sharedDomain && !busy && <a className="btn" href={carribrarySetup} target="_blank" rel="noopener noreferrer">Continue in Carribrary</a>}
               </div>
               {installation?.https.sharedDomain && <p>Saved address: <strong>https://{installation.https.sharedDomain}</strong></p>}
-              {installation?.https.sharedDomain && <button className="btn" disabled={Boolean(busy)} onClick={() => {
+              {installation?.https.sharedDomain && <button className="btn" disabled={Boolean(busy) || !managerReady} title={!managerReady ? 'Start the connected server manager first' : undefined} onClick={() => {
                 if (window.confirm('Disconnect the route in the HTTPS host first. Has that been done?')) void saveShared(null);
               }}>Leave shared HTTPS</button>}
             </>) : <p>Open Server setup at localhost on the computer running Family Command Center.</p>}
@@ -771,7 +783,7 @@ export function ServerSetupPage() {
             {caddyMessage ? <div className="banner" style={{ marginTop: 10 }}><Icon name="check" size={16} /><span>{caddyMessage}</span></div> : null}
 
             <div className="row gap-8" style={{ marginTop: 14, flexWrap: 'wrap' }}>
-              <button className="btn btn--primary" onClick={() => void save('https')} disabled={Boolean(busy)} data-focusable>
+              <button className="btn btn--primary" onClick={() => void save('https')} disabled={Boolean(busy) || !managerReady} title={!managerReady ? 'Start the connected server manager first' : undefined} data-focusable>
                 <Icon name="check" size={15} /> {busy === 'https' ? 'Saving…' : 'Save and restart'}
               </button>
               <button
@@ -793,7 +805,13 @@ export function ServerSetupPage() {
           </div>
         </Panel>}
 
-        <Panel title="Calendar provider credentials" subtitle="Paste the client values here instead of editing config.json" icon="calendar" accent="purple">
+        <Panel
+          title="Calendar provider credentials"
+          subtitle="Paste the client values here instead of editing config.json"
+          icon="calendar"
+          accent="purple"
+          action={<button className="panel__action" type="button" onClick={() => setRevealCredentials((shown) => !shown)} aria-pressed={revealCredentials} data-focusable><Icon name="lock" size={13} /> {revealCredentials ? 'Hide saved values' : 'Show saved values'}</button>}
+        >
           <div className="setting-row__desc">
             Create an OAuth web client in Google Cloud or Microsoft Entra using the redirect URLs shown in{' '}
             <Link to="/settings">Settings → Connections</Link>. Paste the client ID and secret below. The values are
@@ -803,7 +821,7 @@ export function ServerSetupPage() {
           <div className="section-title">Google Calendar</div>
           <div className="form-grid">
             <Field label="Google client ID" hint="Ends in .apps.googleusercontent.com">
-              <input className="input" value={form.googleClientId} onChange={(event) => update('googleClientId', event.target.value)} placeholder="123…apps.googleusercontent.com" autoComplete="off" />
+              <input className="input" type={revealCredentials ? 'text' : 'password'} value={form.googleClientId} onChange={(event) => update('googleClientId', event.target.value)} placeholder="123…apps.googleusercontent.com" autoComplete="off" />
             </Field>
             <Field label="Google client secret" hint={installation?.google.hasSecret ? 'Saved — leave blank to keep it' : 'From the OAuth client'}>
               <input className="input" type="password" value={form.googleClientSecret} onChange={(event) => update('googleClientSecret', event.target.value)} placeholder={installation?.google.hasSecret ? '•••••••• saved' : 'Paste the client secret'} autoComplete="new-password" />
@@ -824,7 +842,7 @@ export function ServerSetupPage() {
           <div className="section-title">Microsoft 365 / Outlook</div>
           <div className="form-grid">
             <Field label="Microsoft application (client) ID">
-              <input className="input" value={form.microsoftClientId} onChange={(event) => update('microsoftClientId', event.target.value)} placeholder="00000000-0000-0000-0000-000000000000" autoComplete="off" />
+              <input className="input" type={revealCredentials ? 'text' : 'password'} value={form.microsoftClientId} onChange={(event) => update('microsoftClientId', event.target.value)} placeholder="00000000-0000-0000-0000-000000000000" autoComplete="off" />
             </Field>
             <Field label="Microsoft client secret" hint={installation?.microsoft.hasSecret ? 'Saved — leave blank to keep it' : 'Copy the secret Value, not the Secret ID'}>
               <input className="input" type="password" value={form.microsoftClientSecret} onChange={(event) => update('microsoftClientSecret', event.target.value)} placeholder={installation?.microsoft.hasSecret ? '•••••••• saved' : 'Paste the client secret'} autoComplete="new-password" />

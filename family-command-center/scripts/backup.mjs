@@ -50,6 +50,18 @@ try {
 } finally {
   db.close();
 }
+// Never leave the push private key in a snapshot, even when backing up an
+// older database before the server has migrated it to data/push-vapid.json.
+try {
+  const snapshot = new DatabaseSync(target);
+  try {
+    snapshot.prepare("DELETE FROM meta WHERE key = 'push_vapid_keys'").run();
+  } finally {
+    snapshot.close();
+  }
+} catch {
+  /* an unusual database without the meta table has no key row */
+}
 if (process.platform !== 'win32') {
   try {
     chmodSync(target, 0o600);

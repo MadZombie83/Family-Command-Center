@@ -2,7 +2,7 @@
 
 November 23, 2026 — FCC 0.8.0 source
 
-## Current status (1.0.2, December 27, 2026)
+## Current status (1.0.3, December 27, 2026)
 
 This plan keeps its November 23, 2026 (0.8.0) baseline. Since then:
 

@@ -70,6 +70,8 @@ try {
     }),
   });
   assert.equal(setup.status, 200, await setup.clone().text());
+  const setupBody = await setup.json();
+  const adminId = setupBody.bootstrap.me.id;
   const cookie = setup.headers.get('set-cookie').split(';')[0];
 
   const browserDir = path.join(dir, 'chrome');
@@ -272,6 +274,7 @@ try {
   assert.equal(get('SELECT COUNT(*) AS c FROM push_subscriptions').c, 1, 'reload keeps one subscription');
   await navigate(base + '/settings?section=notifications');
   await waitFor(group + `!==null && ${group}.textContent.includes('Closed-app push is on')`, 'push card after section change');
+  await waitFor(`document.querySelector('[aria-label="Subscribed devices"]') !== null && document.querySelector('[aria-label="Subscribed devices"]').textContent.includes('This device')`, 'Notifications panel shows the device list');
   await evaluate(group + `.scrollIntoView({ block: 'center' })`);
   await delay(250);
   const shot = await call('Page.captureScreenshot', { format: 'png' });
@@ -279,18 +282,38 @@ try {
   const screenshotPath = path.join(root, '.temp/verification/push-browser-settings.png');
   const { writeFileSync } = await import('node:fs');
   writeFileSync(screenshotPath, Buffer.from(shot.data, 'base64'));
+  const oldSession = get('SELECT session_id FROM push_subscriptions').session_id;
   await evaluate(`fetch('/api/auth/logout', { method: 'POST' }).then(() => true)`);
   assert.equal(get('SELECT COUNT(*) AS c FROM push_subscriptions').c, 0, 'logout removes the subscription');
+
+  // Signing in again on the same browser restores closed-app push: the app
+  // registers the browser's existing endpoint against the new session.
+  const loginBody = await evaluate(`fetch('/api/auth/login', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ profileId: ${JSON.stringify(adminId)}, secret: 'browser-testing-password' }),
+  }).then((response) => response.json())`);
+  assert.equal(loginBody.ok, true, 'sign-in after logout succeeded');
+  await navigate(base + '/settings?section=notifications');
+  await waitFor('navigator.serviceWorker && navigator.serviceWorker.ready.then(r => !!r.active)', 'service worker after sign-in');
+  await waitFor('window.__fccPushTest && window.__fccPushTest.subscribeCalls === 1', 'push sync after sign-in');
+  const renewed = get('SELECT profile_id, session_id FROM push_subscriptions WHERE endpoint = ?', 'https://push.example.test/browser-1');
+  assert.equal(renewed.profile_id, adminId, 'push returns for the signed-in profile');
+  assert.notEqual(renewed.session_id, oldSession, 'the browser re-registers against the new session');
+  await waitFor(group + `!==null && ${group}.textContent.includes('Closed-app push is on')`, 'push card after sign-in');
+  pushes.length = 0;
+  await evaluate(`fetch('/api/push/test', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).then(() => true)`);
+  for (let index = 0; index < 60 && !pushes.some((push) => push.payload.kind === 'test'); index += 1) await delay(100);
+  assert.ok(pushes.some((push) => push.payload.kind === 'test'), 'a test push works after sign-in');
   assert.deepEqual(exceptions, []);
   console.log(JSON.stringify({
     result: 'passed',
     screenshot: screenshotPath,
     checks: [
       'browser registers with the server VAPID key and stores one session subscription',
-      'Settings shows closed-app push is on and sends a push test',
+      'Settings Notifications panel shows closed-app push is on, subscribed devices and sends a push test',
       'a server notification becomes an encrypted push payload with link',
       'the service worker displays the delivered push with title, body and click link',
-      'reload keeps one subscription; logout deletes it',
+      'reload keeps one subscription; logout deletes it; sign-in re-registers it against the new session',
     ],
   }));
 } finally {

@@ -69,8 +69,21 @@ address and can be set with `FCC_PUSH_SUBJECT` or `pushSubject`.
 
 The 1.0.2 preview release holds the Linux, Windows, macOS, Raspberry Pi, Android,
 Google TV, Roku and Tizen packages plus SHA-256 checksums. No FCC OS ISO is part
-of this build. Browser push passed automated and headless-browser checks, but it
-is not yet verified on a real phone with the app closed. The Android app and TV
-clients do not receive closed-app push. Runtime databases, household data,
-signing material, built packages and private local history remain excluded
-from the source tree.
+of this build. Browser push passed automated, headless-browser and real-phone
+closed-app checks (Samsung Galaxy S26 Plus / Chrome, browser closed from
+recents, Droid 1.0.2, December 27, 2026). The Android app and TV clients do not
+receive closed-app push. Runtime databases, household data, signing material,
+built packages and private local history remain excluded from the source tree.
+
+## 1.0.3 safety patch — December 27, 2026
+
+Updated the application source and documentation for 1.0.3. The patch masks
+private feed and credential values on screen, moves the Web Push VAPID private
+key to `data/push-vapid.json` and excludes it from new snapshots while old
+snapshots still restore, puts push status and subscribed devices in
+Notifications, summarizes multi-zone alert banners, adds an Open Carribrary
+link without SSO, and adds scheduled backups with retention and failure status.
+The 1.0.3 preview release holds the same package set and SHA-256 checksums as
+1.0.2; no FCC OS ISO is included. Typecheck, 457 tests (456 pass, 1 skipped),
+build and headless Chrome safety/push checks passed. The 1.0.3 UI changes were
+not re-tested on a real phone.

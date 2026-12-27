@@ -737,7 +737,7 @@ const TOPICS: HelpTopic[] = [
           'What leaves the house: the alert is encrypted for that browser and passed to the browser maker’s push service (Google, Mozilla or Apple). That service sees the device endpoint and when a message is sent, but not the alert text. There is no FCC cloud account, no subscription and no FCC push server.',
           'The household server checks reminders and official weather alerts in the background while it is running, so a closed browser tab is not needed for browser push.',
           'The Android app and TV clients do not receive closed-app push. A TV shows alerts only inside the running app, and the Android app shows notifications only while FCC is open.',
-          'Closed-app browser push has passed automated tests and a headless-browser delivery check, but it has not yet been verified on a real phone with the app closed. Keep a weather radio for real emergencies.',
+          'Closed-app browser push has passed automated tests, a headless-browser delivery check and a real-phone test with Chrome closed on a Samsung Galaxy S26 Plus. Keep a weather radio for real emergencies.',
           'Family messages and official weather alerts share this delivery path, so their limits are the same as chores and bills.',
           'Quiet hours hold non-urgent reminders overnight; emergency messages, official weather alerts and test alerts override them.',
         ],
@@ -1149,8 +1149,9 @@ const TOPICS: HelpTopic[] = [
       {
         heading: 'Back up',
         steps: [
-          'An administrator opens Settings → Data & backups and chooses Backup now.',
-          'Keep the downloaded database somewhere other than the server computer.',
+          'An administrator opens Settings → Data & backups and chooses Backup now, or turns on automatic backups there. Automatic backups run on the server on a schedule, keep only the chosen number of snapshots, and show the last backup time or failure on the same page.',
+          'Keep downloaded or automatic snapshots somewhere other than the server computer. Treat every snapshot as sensitive household data; it contains password hashes and private calendar addresses.',
+          'New snapshots exclude the Web Push private key. The server keeps that key in data/push-vapid.json; keep it private and copy it with data/ when moving computers if existing browser push should keep working.',
           'Back up the calendar credential key (data/integration.key) or remember FCC_SECRET if you use calendar connections.',
           'Export everything (JSON) for a human-readable copy without password hashes.',
         ],
@@ -1158,7 +1159,8 @@ const TOPICS: HelpTopic[] = [
       {
         heading: 'Restore or move',
         bullets: [
-          'Stop the server, replace the database file with the backup, then start the server again. Migrations run automatically.',
+          'Stop the server, replace the database file with the backup, then start the server again. Migrations run automatically. Restore stays a command-line step; there is no restore button in the app.',
+          'Existing old snapshots still restore. A restored database without push-vapid.json gets a new push key and clears old browser subscriptions; turn push on again in each browser.',
           'A restored database without its credential key cannot decrypt provider tokens; reconnect the calendars if necessary.',
           'The Windows uninstaller asks whether to delete household data. The default is No, which keeps the database for a future reinstall.',
         ],

@@ -6,6 +6,7 @@ import { ApiError } from '../lib/http.js';
 import {
   dispatchTestPush,
   getVapidKeys,
+  listPushSubscriptions,
   removePushSubscription,
   savePushSubscription,
 } from '../services/push.js';
@@ -42,6 +43,17 @@ export default async function pushRoutes(app: FastifyInstance, config: AppConfig
     requireAuth(request);
     reply.header('Cache-Control', 'private, no-store');
     return { publicKey: getVapidKeys().publicKey };
+  });
+
+  app.get('/api/push/subscriptions', async (request) => {
+    const ctx = phoneOrComputer(request);
+    return {
+      subscriptions: listPushSubscriptions({
+        householdId: ctx.household.id,
+        profileId: ctx.profile.id,
+        sessionId: ctx.sessionId,
+      }),
+    };
   });
 
   app.post('/api/push/subscribe', async (request) => {

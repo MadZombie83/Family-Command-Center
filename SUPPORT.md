@@ -1,6 +1,6 @@
 # Family Command Center support
 
-FCC 1.0.2 is available as a public preview. Download the server, phone, TV and
+FCC 1.0.3 is available as a public preview. Download the server, phone, TV and
 FCC OS packages from [GitHub Releases](https://github.com/MadZombie83/Family-Command-Center/releases).
 Support from Chezburber Studios is provided as available; no response-time
 guarantee is offered.

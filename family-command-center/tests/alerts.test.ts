@@ -107,6 +107,22 @@ test('an NWS outage before a zone is known stays stale, not no alerts, even with
   assert.match(snapshot.error ?? '', /unreachable|NWS/i);
 });
 
+test('multi-zone NWS alerts keep a short banner area and the full area for details', async (t) => {
+  const server = await startServer();
+  t.after(() => server.close());
+  const { admin } = await setupHousehold(server);
+  const householdId = get<{ id: string }>('SELECT id FROM household')!.id;
+  t.after(() => setAlertsFetcher(null));
+  setAlertsFetcher(nws([feature({ areaDesc: 'Boulder County; Larimer County; Weld County' })]));
+  const created = await admin.post('/api/alerts/locations', { label: 'Home', latitude: 40.03, longitude: -105.25 });
+  assert.equal(created.status, 201, await created.clone().text());
+  await refreshAlerts(householdId, { fetcher: nws([feature({ areaDesc: 'Boulder County; Larimer County; Weld County' })]) });
+  const snapshot = await admin.json<AlertsSnapshot>(await admin.get('/api/alerts'));
+  assert.equal(snapshot.alerts.length, 1);
+  assert.equal(snapshot.alerts[0].area, 'Boulder County +2 more');
+  assert.equal(snapshot.alerts[0].areaFull, 'Boulder County; Larimer County; Weld County');
+});
+
 test('only an official Severe or Extreme hazard warning selects an ambient scene', () => {
   const now = Date.parse('2026-12-02T12:00:00Z');
   assert.equal(alertHazard([], now), null);

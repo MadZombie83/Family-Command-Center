@@ -5,7 +5,7 @@ phase on November 17, 2026. It builds on the checkout's existing installation,
 calendar, desktop, TV and Shared HTTPS work. Production Windows deployment and
 external cellular verification remain pending.
 
-## Current status (1.0.2, December 27, 2026)
+## Current status (1.0.3, December 27, 2026)
 
 This remains the November 17 public-access review. The route boundary and
 invitation lifecycle below are unchanged. FCC runs on the household Windows

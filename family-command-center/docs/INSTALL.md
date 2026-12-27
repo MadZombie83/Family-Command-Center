@@ -9,10 +9,10 @@ way.
 
 ## Release packages
 
-Current release: **1.0.2**.
+Current release: **1.0.3**.
 
 `npm run package` produces ready-to-install artifacts in `release/<version>/`
-(for example `release/1.0.2/`). Each version writes its own folder, so an older
+(for example `release/1.0.3/`). Each version writes its own folder, so an older
 release and its `SHA256SUMS` stay available when a newer one is built. The table
 also lists the Raspberry Pi card image and FCC OS images, which are built
 separately as noted below:

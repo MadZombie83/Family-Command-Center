@@ -8,12 +8,14 @@ Keep the household server on your own computer; phones, browsers and TVs connect
 
 [Features](FEATURES.md) · [Screenshots](SCREENSHOTS.md) · [Support](SUPPORT.md) · [Security](SECURITY.md)
 
-## Release 1.0.2
+## Release 1.0.3
 
-Current source version: **1.0.2**. Get the server packages, Android and Google TV
+Current source version: **1.0.3**. Get the server packages, Android and Google TV
 APKs, Roku ZIP, Tizen widget, and SHA-256 checksums from [GitHub Releases](https://github.com/MadZombie83/Family-Command-Center/releases).
-This preview adds self-hosted browser Web Push for closed browsers, with no FCC
-cloud account, plus a background reminder and weather-alert scheduler.
+This patch keeps secrets masked on screen, moves the Web Push private key out of
+database backups, shows push status and subscribed devices in Notifications,
+keeps multi-zone weather banners to one line, adds an **Open Carribrary** link,
+and adds scheduled automatic backups with retention and failure status.
 Platform-specific installation instructions are in the [installation guide](family-command-center/docs/INSTALL.md).
 
 [![FCC household overview with sample data](docs/screenshots/household-overview.png)](SCREENSHOTS.md)
@@ -64,8 +66,9 @@ client with a smaller feature set. FCC OS remains an engineering prototype;
 installation, recovery, physical hardware and persistence acceptance are tracked
 separately. Android discovery and all TV clients require appropriate server builds.
 Browser Web Push can notify a closed browser over HTTPS without an FCC cloud
-account, but it has not yet been verified on a real phone with the app closed.
-The Android app and TV clients do not receive closed-app push. Reelcipe recipes
+account. A real-phone closed-app test passed on a Samsung Galaxy S26 Plus with
+Chrome closed from recents. The Android app and TV clients do not receive
+closed-app push. Reelcipe recipes
 sync both ways, while meal editing remains in FCC.
 
 FCC can link private reading progress to [Carribrary](https://github.com/MadZombie83/Carribrary)

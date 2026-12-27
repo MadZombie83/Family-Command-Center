@@ -22,6 +22,7 @@ export interface TestServer {
   app: FastifyInstance;
   base: string;
   dir: string;
+  config: AppConfig;
   close: () => Promise<void>;
 }
 
@@ -70,6 +71,7 @@ export async function startServer(options: {
     app,
     base,
     dir,
+    config,
     close: async () => {
       await app.close();
     },

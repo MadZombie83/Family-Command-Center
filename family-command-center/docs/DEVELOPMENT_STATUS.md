@@ -4,13 +4,18 @@ Source handoff received November 23, 2026 (target 0.7.0+). Release packaging is
 left to the owner: this file records what exists, what was built, and what is
 next so an interrupted session can resume without re-inspecting everything.
 
-## Current status (1.0.2, December 27, 2026)
+## Current status (1.0.3, December 27, 2026)
 
-This is still the November 23 messaging and alerts handoff. FCC 1.0.2 adds
-self-hosted browser Web Push for closed apps, a background reminder and NWS
-alert scheduler, and updated honest-limit copy: closed-app push is browser-only,
-passes automated and headless-browser checks, and still needs a real-phone
-closed-app test before the standing limit flips. FCC 1.0.1 added opt-in LAN
+This is still the November 23 messaging and alerts handoff. FCC 1.0.3 is a
+safety and surfacing patch: secrets are masked in Connections and Server setup,
+the VAPID private key moved to `data/push-vapid.json` and is excluded from new
+snapshots, push status and subscribed devices live in Notifications, multi-zone
+alert banners stay one line, My Reading links to Carribrary, and automatic
+backups have retention and failure status. FCC 1.0.2 added self-hosted browser
+Web Push for closed apps, a background reminder and NWS alert scheduler, and
+updated honest-limit copy: closed-app push is browser-only, passed automated,
+headless-browser and real-phone closed-app checks on a Samsung Galaxy S26 Plus,
+and still has no Android/TV closed-app push. FCC 1.0.1 added opt-in LAN
 HTTPS, Family Frame upload and storage controls, Kiosk Studio text scaling,
 shared spending totals across Bills, dashboard and kiosk, scene pack removal and
 security hardening; 1.0.0 added all-device household appearance,
@@ -24,7 +29,7 @@ TV, Tizen, Roku and the FCC OS images ship from this source. The open items in
 "Not in the codebase yet" are still open.
 
 Last updated **December 3, 2026** for the content below; current status checked
-**December 27, 2026** for 1.0.2.
+**December 27, 2026** for 1.0.3.
 See [MESSAGING_AND_ALERTS.md](MESSAGING_AND_ALERTS.md) for the data model,
 permission rules, lifecycle guarantees and verification. Visual refinement (verified before the 0.9.9 version bump; V-00 to V-04 partial,
 with screenshots and checks) is recorded in
@@ -45,7 +50,7 @@ no gate marked PASS).
 | Roles | `admin`, `parent`, `child`, `guest` in `shared/types.ts`; a permission table in `shared/permissions.ts` with per-role defaults and explicit per-profile grants. Server-side `requirePermission` guards every route; UI hiding is never the control |
 | Devices | Phone QR approval plus pairing codes (`server/routes/pairing.ts`, `device-connect.ts`), revocable device grants, TV profiles, optional child PINs and the no-PIN read-only Family overview |
 | Live sync | Server-Sent Events at `/api/sync/stream`; scope names (`chores`, `bills`, `settings`, …) drive `useResource` refreshes |
-| Notifications | `notifications` table, `server/services/notifications.ts` generates chore/bill/event reminders (quiet hours respected), `GET /api/notifications`, read/read-all, an `admin/test-notification` endpoint. 0.8.0 added open-device delivery. 1.0.2 adds self-hosted Web Push (`server/services/push.ts`, `server/routes/push.ts`, migration 34 `push_subscriptions`, local VAPID keys in `meta`, service worker `push`/`notificationclick` handlers) and `server/services/notification-scheduler.ts` background reminders and NWS alert refreshes |
+| Notifications | `notifications` table, `server/services/notifications.ts` generates chore/bill/event reminders (quiet hours respected), `GET /api/notifications`, read/read-all, an `admin/test-notification` endpoint. 0.8.0 added open-device delivery. 1.0.2 adds self-hosted Web Push (`server/services/push.ts`, `server/routes/push.ts`, migration 34 `push_subscriptions`, VAPID key in `data/push-vapid.json` with legacy migration from `meta`, service worker `push`/`notificationclick` handlers) and `server/services/notification-scheduler.ts` background reminders and NWS alert refreshes |
 | Calendars | Google and Microsoft OAuth connections, subscribed ICS feeds, guest invitations for one event, all-day support, per-profile visibility |
 | Routine modules | Chores and rewards, groceries, cookbook and meal planner, bills with a finance unlock, trips |
 | Weather | Automatic NWS (US) / MET Norway (worldwide), provider-specific shared SQLite cache with random refresh, NWS-to-MET fallback, optional Open-Meteo commercial key, local solar phase, 16 local countryside images, ten WMO conditions, wind/precipitation/daylight, an icon badge and an animated sky from the supplied weather pack; protected original and household landscape scene packs stored in SQLite, with template download, ZIP import, editable copies, per-scene replacement and removal (an in-use pack returns the background to the original pack) |
@@ -151,7 +156,7 @@ upgrade check, then publishing after owner approval.
 
 ## State record — December 27, 2026
 
-The project moved to `/mnt/ProjectDev/Family Command Center`, and
+The project moved to `/path/to/family-command-center`, and
 `/path/to/user/Family Command Center` is now a symlink to that path. The old
 copy on the home disk was deleted. From the symlink path on the 1.0.1 working
 tree (HEAD `dab9d17`): `pwd -P` resolves to the new path, `package.json` is
@@ -161,6 +166,25 @@ Carribrary check), 0 fail. `sha256sum -c SHA256SUMS` in `release/1.0.1/` passed
 for all 13 entries (12 packages and the ISO). The 1.0.1 build is a release
 candidate record only; it is not signed and no fresh-install/upgrade run is
 recorded. The remaining release next steps stay as above.
+
+### 1.0.3 safety and surfacing state — December 27, 2026
+
+FCC 1.0.3 masks the private ICS feed address and saved provider client IDs,
+disables manager-dependent Server setup actions while the desktop manager is
+disconnected, and adds sensitive-screen notes. The VAPID private key moved from
+SQLite `meta` to the owner-only file `data/push-vapid.json`; legacy rows migrate
+on start, new snapshots exclude the key, and old snapshots still restore. Push
+status, test send and the subscribed-devices list are in Settings → Notifications;
+re-login re-registers the browser subscription against the new session. The
+alert banner uses the server-summarized zone list and the Alerts page shows the
+full area. My Reading links to Carribrary without SSO. Scheduled backups run
+from household settings with retention and last success/failure status in Data
+& backups; restore remains command-line only. Checks: `npm run typecheck` passed;
+`npm test` ran 457 tests with 456 pass, 1 skipped and 0 fail; `npm run build`
+passed; `tests/browser/push-notifications.mjs` and
+`tests/browser/settings-safety.mjs` passed in headless Chrome. All 1.0.3
+packages are in `release/1.0.3/` with `SHA256SUMS`; no FCC OS ISO is included.
+These UI changes were not re-tested on a real phone in this pass.
 
 ### 1.0.2 Web Push state — December 27, 2026
 
@@ -183,8 +207,16 @@ that Apple rejects; an operator can set `FCC_PUSH_SUBJECT` or `pushSubject` to
 an `https:` URL or `mailto:` address. `npm run package` built
 12 artifacts in `release/1.0.2/` and `sha256sum -c SHA256SUMS` passed for all
 12. No FCC OS ISO is in `release/1.0.2/`; that build stays separate. Real-phone
-closed-app push is not verified, so the standing honest limit stays unflipped;
-the Android and TV apps have no closed-app push.
+closed-app browser push is verified. On December 27, 2026, with Droid updated
+to 1.0.2 and a Samsung Galaxy S26 Plus (SM-S947U) on Android Chrome using
+`https://hilsbosfcc.duckdns.org`, Derrick's browser allowed notifications and
+registered Web Push (FCM). Chrome was closed from recents (no Chrome task
+remained); the server then dispatched a test push and the phone showed the
+Chrome notification `Family Command Center` / `Push notifications are working
+on this device.` within about 4 seconds. The Droid database recorded
+`last_success_at` at 05:41:10 UTC with `failure_count` 0. The standing limit for
+browser closed-app push is lifted; the Android app and TV apps still have no
+closed-app push.
 
 Phone bottom menu: the 1.0.1 source and packages include the 6-item bottom tab
 bar and place the weather data credit above it at phone widths, with a browser
@@ -234,8 +266,9 @@ are on 1.0.1.
 - Browser Web Push works over HTTPS with a supporting service-worker browser;
   the encrypted payload passes through the browser maker's push service, which
   sees the endpoint and timing but not the text. There is no FCC cloud account.
-  Automated and headless-browser checks pass; real-phone verification with the
-  app closed is still pending, so the standing honest limit stays unflipped.
+  Automated, headless-browser and real-phone checks pass (Samsung Galaxy S26
+  Plus, Chrome closed from recents, Droid 1.0.2); the standing limit for
+  browser closed-app push is lifted.
 - Android and TV apps have no closed-app push; notifications arrive only while
   FCC is open on those devices.
 - Android notifications depend on the runtime permission; the app reports the

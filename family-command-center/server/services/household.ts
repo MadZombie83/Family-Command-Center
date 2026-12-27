@@ -3,6 +3,7 @@ import { defaultKioskStudio } from '../../shared/kiosk-studio.js';
 import { defaultModuleState, defaultModuleVisibility, normalizeModuleState, normalizeModuleVisibility } from '../../shared/modules.js';
 import { get, run, parseJson, tx } from '../db.js';
 import type { HouseholdSettings } from '../../shared/types.js';
+import { DEFAULT_BACKUP_SCHEDULE } from '../../shared/backup.js';
 import { ApiError } from '../lib/http.js';
 
 export interface HouseholdRow {
@@ -20,6 +21,7 @@ export function defaultSettings(): HouseholdSettings {
     displayEffects:{...DEFAULT_EFFECTS},
     reminderLeadMinutes: [60, 10],
     quietHours: { start: '21:30', end: '07:00', enabled: false },
+    backupSchedule: { ...DEFAULT_BACKUP_SCHEDULE },
     tvFinancePrivacy: true,
     tvReadOnly: true,
     // Kiosk Studio is the kiosk, so every household starts with its pages.

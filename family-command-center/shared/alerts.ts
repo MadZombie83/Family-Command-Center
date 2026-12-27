@@ -32,7 +32,10 @@ export interface HouseholdAlert {
   certainty: string;
   urgency: string;
   category: string;
+  /** First NWS zone plus "+N more" when the alert covers several zones. */
   area: string;
+  /** Full NWS area description for the alert details page. */
+  areaFull?: string;
   senderName: string;
   effective: string | null;
   expires: string | null;
@@ -85,4 +88,14 @@ export function worstAlert(alerts: HouseholdAlert[]): HouseholdAlert | null {
 
 export function severityLabel(severity: AlertSeverity): string {
   return severity === 'Unknown' ? 'Unrated' : severity;
+}
+
+/**
+ * Keep the one-line alert banner short: the first NWS zone plus a count of the
+ * other zones. The details page uses the full area description.
+ */
+export function summarizeAlertArea(area: string | null | undefined): string {
+  const zones = (area ?? '').split(';').map((part) => part.trim()).filter(Boolean);
+  if (!zones.length) return '';
+  return zones.length === 1 ? zones[0] : `${zones[0]} +${zones.length - 1} more`;
 }

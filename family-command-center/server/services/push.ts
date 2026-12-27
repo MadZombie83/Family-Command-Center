@@ -10,6 +10,8 @@
  * text in readable form.
  */
 import webpush from 'web-push';
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { all, get, run } from '../db.js';
 import { newId } from '../lib/ids.js';
 import { nowIso, zonedParts } from '../lib/time.js';
@@ -19,7 +21,17 @@ import type { Profile } from '../../shared/types.js';
 import { listProfiles } from './profiles.js';
 
 const VAPID_META_KEY = 'push_vapid_keys';
+let vapidKeyFile: string | null = null;
 let pushSubject = DEFAULT_PUSH_SUBJECT;
+
+/**
+ * Store the VAPID key pair in an owner-only file beside the database, not in
+ * SQLite. Database snapshots then never carry the push private key. Existing
+ * databases and old backups still migrate their key row into this file.
+ */
+export function setPushKeyFile(file: string | null): void {
+  vapidKeyFile = file;
+}
 const URGENT_KINDS = new Set(['emergency_message', 'weather_alert', 'test']);
 
 /** Apply the configured VAPID contact from the server config. */
@@ -81,26 +93,94 @@ export function setPushSenderForTests(next: PushSender | null): void {
   sender = next ?? defaultSender;
 }
 
-/** Read or create the household's VAPID key pair. It never leaves the server. */
-export function getVapidKeys(): { publicKey: string; privateKey: string } {
-  const row = get<{ value: string }>('SELECT value FROM meta WHERE key = ?', VAPID_META_KEY);
-  if (row) {
-    try {
-      const parsed = JSON.parse(row.value) as { publicKey?: unknown; privateKey?: unknown };
-      if (typeof parsed.publicKey === 'string' && parsed.publicKey && typeof parsed.privateKey === 'string' && parsed.privateKey) {
-        return { publicKey: parsed.publicKey, privateKey: parsed.privateKey };
-      }
-    } catch {
-      /* regenerate a damaged key row below */
+type VapidKeys = { publicKey: string; privateKey: string };
+
+function parseVapidKeys(raw: string): VapidKeys | null {
+  try {
+    const parsed = JSON.parse(raw) as { publicKey?: unknown; privateKey?: unknown };
+    if (typeof parsed.publicKey === 'string' && parsed.publicKey && typeof parsed.privateKey === 'string' && parsed.privateKey) {
+      return { publicKey: parsed.publicKey, privateKey: parsed.privateKey };
     }
+  } catch {
+    /* damaged key data */
   }
-  const keys = webpush.generateVAPIDKeys();
-  run(
-    `INSERT INTO meta (key, value) VALUES (?, ?)
-     ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-    VAPID_META_KEY,
-    JSON.stringify(keys),
-  );
+  return null;
+}
+
+function keyFilePath(): string {
+  if (!vapidKeyFile) throw new Error('Push key storage is not configured.');
+  return vapidKeyFile;
+}
+
+function readKeyFile(file: string): VapidKeys | null {
+  try {
+    if (!existsSync(file)) return null;
+    return parseVapidKeys(readFileSync(file, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+function writeKeyFile(file: string, keys: VapidKeys): void {
+  mkdirSync(path.dirname(file), { recursive: true });
+  const temp = `${file}.${process.pid}.tmp`;
+  writeFileSync(temp, JSON.stringify(keys), { mode: 0o600 });
+  try {
+    chmodSync(temp, 0o600);
+  } catch {
+    /* Windows does not use POSIX modes */
+  }
+  renameSync(temp, file);
+  try {
+    chmodSync(file, 0o600);
+  } catch {
+    /* Windows does not use POSIX modes */
+  }
+}
+
+function legacyKeyFromMeta(): VapidKeys | null {
+  const row = get<{ value: string }>('SELECT value FROM meta WHERE key = ?', VAPID_META_KEY);
+  return row ? parseVapidKeys(row.value) : null;
+}
+
+function deleteLegacyKeyRow(): void {
+  run('DELETE FROM meta WHERE key = ?', VAPID_META_KEY);
+}
+
+/** Move a key stored by an older version (or an old backup) into the key file. */
+export function migrateLegacyPushKey(): boolean {
+  if (!vapidKeyFile) return false;
+  let keys = readKeyFile(vapidKeyFile);
+  const legacy = legacyKeyFromMeta();
+  if (!keys && legacy) {
+    keys = legacy;
+    writeKeyFile(vapidKeyFile, keys);
+  }
+  if (legacy) deleteLegacyKeyRow();
+  // Restoring a new snapshot into a clean folder leaves subscriptions but no
+  // key file. They can never work with the new key, so clear them on start.
+  if (!keys && !legacy) {
+    const count = get<{ c: number }>('SELECT COUNT(*) AS c FROM push_subscriptions')?.c ?? 0;
+    if (count > 0) run('DELETE FROM push_subscriptions');
+  }
+  return Boolean(keys);
+}
+
+/** Read or create the household's VAPID key pair. It never leaves the server. */
+export function getVapidKeys(): VapidKeys {
+  const file = keyFilePath();
+  let keys = readKeyFile(file);
+  if (!keys) {
+    const legacy = legacyKeyFromMeta();
+    if (legacy) {
+      keys = legacy;
+    } else {
+      keys = webpush.generateVAPIDKeys();
+    }
+    writeKeyFile(file, keys);
+  }
+  const legacyRow = get<{ key: string }>('SELECT key FROM meta WHERE key = ?', VAPID_META_KEY);
+  if (legacyRow) deleteLegacyKeyRow();
   return keys;
 }
 
@@ -158,6 +238,57 @@ export function removePushSubscription(input: { sessionId: string; endpoint: str
     input.sessionId,
     input.endpoint,
   ).changes;
+}
+
+export interface PushSubscriptionView {
+  id: string;
+  label: string;
+  current: boolean;
+  createdAt: string;
+  lastSuccessAt: string | null;
+  failureCount: number;
+}
+
+function browserLabel(userAgent: string): string {
+  const ua = userAgent || '';
+  const browser = /Edg\//.test(ua) ? 'Edge'
+    : /Firefox\//.test(ua) ? 'Firefox'
+    : /Chrome\//.test(ua) || /CriOS\//.test(ua) ? 'Chrome'
+    : /Safari\//.test(ua) ? 'Safari'
+    : 'Browser';
+  const system = /Android/i.test(ua) ? 'Android'
+    : /iPhone|iPad|iPod/i.test(ua) ? 'iPhone or iPad'
+    : /Windows/i.test(ua) ? 'Windows'
+    : /Mac OS X|Macintosh/i.test(ua) ? 'Mac'
+    : /Linux/i.test(ua) ? 'Linux'
+    : '';
+  return system ? `${browser} on ${system}` : browser;
+}
+
+/** List this profile's active push subscriptions without endpoints or keys. */
+export function listPushSubscriptions(input: {
+  householdId: string;
+  profileId: string;
+  sessionId: string;
+}): PushSubscriptionView[] {
+  const rows = all<PushSubscriptionRecord>(
+    `SELECT s.* FROM push_subscriptions s
+       JOIN sessions ss ON ss.id = s.session_id
+      WHERE s.household_id = ? AND s.profile_id = ? AND ss.expires_at > ?`,
+    input.householdId,
+    input.profileId,
+    nowIso(),
+  );
+  return rows
+    .map((row) => ({
+      id: row.id,
+      label: browserLabel(row.user_agent),
+      current: row.session_id === input.sessionId,
+      createdAt: row.created_at,
+      lastSuccessAt: row.last_success_at,
+      failureCount: row.failure_count,
+    }))
+    .sort((a, b) => Number(b.current) - Number(a.current) || b.createdAt.localeCompare(a.createdAt));
 }
 
 export function inQuietHours(

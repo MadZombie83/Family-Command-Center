@@ -27,8 +27,8 @@ Hardware validation and package availability are separate from source features.
 | Appearance | Six themes, custom colors, image fit/position, backgrounds, tint/blur/panel opacity, branding and shared TV appearance |
 | Decorations | Sixteen seasonal/celebration effects with previews, scheduling, timing/size/opacity controls and reduced-motion/low-power handling |
 | Reading | Consent-based Carribrary connected reading, with private reader-scoped progress and optional permitted reading fields |
-| Offline/notifications | Cached screens, safe queued changes, in-app reminders, quiet hours, permitted foreground device notifications and self-hosted browser Web Push over HTTPS for closed browsers; Android and TV closed-app push is not included and a real-phone closed-app test is still pending |
-| Administration | Database snapshots, restore checks, JSON export, diagnostics, provider/HTTPS setup and desktop server controls |
+| Offline/notifications | Cached screens, safe queued changes, in-app reminders, quiet hours, permitted foreground device notifications and self-hosted browser Web Push over HTTPS for closed browsers, verified on a real Galaxy S26 Plus with Chrome closed from recents; Notifications shows push status and subscribed devices; Android and TV closed-app push is not included |
+| Administration | Database snapshots, scheduled automatic backups with retention and failure status, restore checks, JSON export, diagnostics, provider/HTTPS setup with masked credentials and desktop server controls |
 | Platforms | Web/PWA, Android, Tizen, Windows/Linux/macOS server packaging, ARM64 Pi server archive, Google TV/Fire TV and Fire tablet build flavors, initial Roku client and FCC OS prototype |
 
 Important limits: Roku does not have full web/animation parity; physical TV/USB/Pi

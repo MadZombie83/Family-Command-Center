@@ -1,3 +1,16 @@
+# 1.0.3
+
+Built December 27, 2026. Safety and surfacing fixes for version 1.0.2. Packages are in `release/1.0.3/`; an FCC OS ISO is not part of this build.
+
+- **Secrets stay masked on screen.** Settings → Connections masks the private ICS feed address until **Show address** is tapped. Settings → Server setup masks saved Google/Microsoft client IDs behind **Show saved values**, never fills saved secrets into fields, disables start/stop/restart actions that need the desktop manager while it is disconnected, and keeps credential saving available. Both screens carry a sensitive-screen note.
+- **Push private key stays out of backups.** The Web Push VAPID private key now lives in the owner-only file `data/push-vapid.json`, outside SQLite and outside database snapshots. Existing database key rows move into that file on start. New snapshots and JSON exports omit the key; old snapshots still restore and migrate on start. `docs/BACKUP.md` lists what a leaked snapshot exposes and does not expose, including calendar credentials that still need `data/integration.key` or `FCC_SECRET`.
+- **Push status is visible.** Device push status, **Turn on closed-app push**, test send and a **Subscribed devices** list are in Settings → Notifications. Each row shows browser and device labels and whether it is this device. Re-login re-registers the existing browser subscription against the new session; logout still deletes it. `GET /api/push/subscriptions` is profile-scoped.
+- **Weather alert banner stays one line.** Multi-zone NWS areas are summarized server-side as the first zone plus “+N more”. The Alerts page keeps the full zone list. Long banner text ellipsizes instead of wrapping.
+- **My Reading link.** A linked My Reading page has an **Open Carribrary** link to the configured Carribrary address. Carribrary accounts stay separate; there is no SSO.
+- **Automatic backups with status.** The server runs scheduled backups from household settings (default: daily, keep 14) while it is running. Settings → Data & backups shows automatic backup controls, retention, last backup time and source, snapshot count and the error text from a failed attempt. Manual download and CLI backup use the same snapshot format. There is still no in-app restore.
+- **Verification.** Typecheck and build passed; `npm test` ran 457 tests with 456 pass, 1 skipped and 0 fail. Browser checks passed for closed-app push (including logout, re-login and test push), masked secrets, disabled manager actions, backup status and a multi-zone one-line banner. These 1.0.3 UI changes were checked in desktop Chrome; no new real-phone run was made for this pass. The earlier Samsung Galaxy S26 Plus closed-app push test still applies to the push foundation.
+- **Also included.** All 1.0.2 Web Push and 1.0.1 changes are included. The Android app and TV clients still do not receive closed-app push.
+
 # 1.0.2
 
 Built December 27, 2026. Self-hosted browser Web Push for closed apps, with a background server scheduler and no FCC cloud account. Packages are in `release/1.0.2/`; an FCC OS ISO is not part of this build.
@@ -27,12 +40,14 @@ Built December 27, 2026. Self-hosted browser Web Push for closed apps, with a ba
 - **Quiet hours with urgent exceptions.** Non-urgent reminders are held during
   quiet hours. Emergency messages, official weather alerts and test pushes
   override quiet hours and use high urgency.
-- **Browser only, and verification still open.** The Android app and TV clients
-  do not receive closed-app push; they show notifications only while FCC is
-  open. Closed-app browser push passes automated tests and a headless Chrome
-  service-worker delivery check, but it has not been verified on a real phone
-  with the app closed. The standing honest limit stays unflipped until that
-  real-phone check passes. Keep a weather radio for real emergencies.
+- **Browser only, with a real-phone check passed.** The Android app and TV
+  clients do not receive closed-app push; they show notifications only while
+  FCC is open. Closed-app browser push passed automated tests, a headless
+  Chrome service-worker delivery check and a real-phone closed-app test on a
+  Samsung Galaxy S26 Plus (SM-S947U) on December 27, 2026, with Chrome closed
+  from recents while the Droid server was on 1.0.2. The standing honest limit
+  for browser closed-app push is lifted. Keep a weather radio for real
+  emergencies.
 - **Notices and docs.** `web-push` (MPL-2.0) and its dependency licences are
   recorded in `THIRD_PARTY_NOTICES.md` and the packaged licence texts. Help,
   README, architecture and messaging/alert docs describe the limits and what

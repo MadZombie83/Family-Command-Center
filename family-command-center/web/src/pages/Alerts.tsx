@@ -171,7 +171,7 @@ function AlertCard({ alert, timezone, use24Hour }: { alert: HouseholdAlert; time
       </div>
       <p>{alert.headline}</p>
       <div className="alert-card__meta">
-        {alert.area ? <span>{alert.area}</span> : null}
+        {alert.areaFull || alert.area ? <span>{alert.areaFull || alert.area}</span> : null}
         {alert.expires ? <span>Until {timeLabel(alert.expires, timezone, use24Hour)}</span> : null}
         {alert.urgency ? <span>{alert.urgency}</span> : null}
       </div>

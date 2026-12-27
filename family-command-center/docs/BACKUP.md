@@ -27,7 +27,16 @@ snapshot is never half-written.
 
 Snapshots are pruned oldest-first beyond `--keep` (default 14).
 
-**Scheduling one daily**, without any extra software:
+**Automatic backups are built in.** While the server runs, it checks once a
+minute and saves a snapshot to the backup folder when one is due. The default is
+one snapshot every day, keeping the newest 14. An administrator changes this in
+**Settings → Data & backups → Automatic backups** (on/off, frequency and how
+many snapshots to keep). The same page shows the last backup time, the last
+source (manual or scheduled), the number of snapshots kept, and the error text
+if the last attempt failed. A failed attempt waits up to an hour before retrying.
+Restore is still a command-line step; there is no in-app restore.
+
+The command-line schedule remains available if you prefer it:
 
 ```bash
 crontab -e
@@ -39,8 +48,37 @@ Also copy snapshots somewhere that is not the server's own disk — an external
 drive, a NAS share, or a synced folder. A backup on the same failing disk is not
 a backup.
 
-You can also download a snapshot from a browser: **Settings → Data & backup →
-Download backup** (administrator only).
+You can also download a snapshot from a browser: **Settings → Data & backups →
+Download a backup** (administrator only).
+
+### What a snapshot exposes and what it does not
+
+Treat every snapshot as sensitive household data, like a copy of the database.
+A leaked snapshot can expose:
+
+- household records: calendar, chores, groceries, bills, trips, messages and photos;
+- profile names, PIN and password hashes (attackable offline, never plain text);
+- active session token hashes, push subscription endpoints and browser keys;
+- private subscribed-calendar addresses, which can contain their own secret tokens;
+- calendar provider credentials, but only in encrypted form. They need the separate
+  owner-only `data/integration.key` file (or the operator's `FCC_SECRET`) to decrypt;
+- guest invite and pairing token hashes (the raw tokens are not stored).
+
+New snapshots **do not include the Web Push VAPID private key**. The server keeps
+that key in an owner-only file, `data/push-vapid.json`, outside the database and
+outside the backup folder. Keep that file private too. Snapshots made before
+this change may still contain the old key row in `meta`; keep older snapshots
+private for the same reason. Restoring an old snapshot still works: on start,
+FCC moves its key row into `data/push-vapid.json` and removes it from the database.
+If a new snapshot is restored into a clean data folder without `push-vapid.json`,
+FCC creates a new push key and clears the old subscriptions; each browser turns
+closed-app push on again on its next visit. Copy `data/push-vapid.json` separately
+when moving to a new computer if you want existing browser push subscriptions to
+keep working. `data/integration.key` stays outside snapshots too; a restored
+database without it cannot decrypt provider tokens, so reconnect those calendars.
+Caddy and LAN HTTPS private keys are separate files and are not in a snapshot.
+The portable JSON export also excludes password, PIN and session hashes, push
+endpoints, provider credentials and the VAPID key.
 
 ## Restore
 
@@ -97,7 +135,10 @@ drop-in restore format; use a snapshot for that.
 ## Moving to a new computer
 
 1. On the old machine: `npm run backup`.
-2. Copy the whole project folder **and** `data/` to the new machine.
+2. Copy the whole project folder **and** `data/` to the new machine. `data/`
+   includes `push-vapid.json` and `integration.key`, which snapshots deliberately
+   exclude; if you move only a snapshot, expect to turn browser push on again and
+   reconnect calendar accounts.
 3. Install Node 22.5+ there, run `npm install && npm run build`.
 4. `npm start`, and check the same LAN address works.
 
@@ -130,7 +171,7 @@ running setup again.
 | `calendar_feeds`, `calendar_feed_events` | Subscribed read-only calendars and their imported events |
 | `event_invites` | Guest links and their answers (tokens stored hashed) |
 | `scene_packs`, `scene_pack_images` | Uploaded landscape packs: names, attribution, permission notes, revision and the sanitized scene photos |
-| `schema_migrations`, `meta` | Schema version history and small bookkeeping keys |
+| `schema_migrations`, `meta` | Schema version history, small bookkeeping keys and backup status; the VAPID private key is kept in `data/push-vapid.json`, not here |
 
 Cookbook recipes/photos, reward catalogs, per-member goals and redemption history
 are included in database snapshots and portable JSON exports. Uploaded landscape

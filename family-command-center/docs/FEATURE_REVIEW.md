@@ -4,7 +4,7 @@ Reviewed November 18, 2026 against the current working checkout, including its
 uncommitted security, calendar, installation, desktop and TV changes. Status
 below distinguishes source/tests from platform verification.
 
-## Current status (1.0.2, December 27, 2026)
+## Current status (1.0.3, December 27, 2026)
 
 This review keeps its November 18 baseline. The table rows below are corrected
 only where the current source now has the feature:

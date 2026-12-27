@@ -3,6 +3,7 @@ import Fastify, { type FastifyInstance, type FastifyReply, LogController } from 
 import fastifyStatic from '@fastify/static';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { ZodError } from 'zod';
 import type { AppConfig } from './config.js';
 import { ApiError } from './lib/http.js';
@@ -21,7 +22,7 @@ import { KIOSK_PREVIEW_QUERY } from '../shared/kiosk-studio.js';
 import { closeAll } from './realtime/hub.js';
 import { generateNotifications } from './services/notifications.js';
 import { APP_VERSION } from './version.js';
-import { setPushSubject } from './services/push.js';
+import { migrateLegacyPushKey, setPushKeyFile, setPushSubject } from './services/push.js';
 
 import setupRoutes from './routes/setup.js';
 import eventRoutes from './routes/events.js';
@@ -171,6 +172,8 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
   ensureDirs(config);
   openDatabase({ filename: options.databasePath ?? config.databasePath });
   migrate();
+  setPushKeyFile(path.join(config.dataDir, 'push-vapid.json'));
+  migrateLegacyPushKey();
 
   const sharedHttpsDomain = config.sharedHttpsDomain;
   const boundaryConfig = { ...config };

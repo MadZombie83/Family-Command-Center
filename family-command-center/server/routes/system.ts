@@ -15,12 +15,12 @@ import {
 } from '../../shared/modules.js';
 import { sessionStillActive } from '../auth/session.js';
 import type { FastifyInstance } from 'fastify';
-import { chmodSync, createReadStream, statSync, unlinkSync } from 'node:fs';
+import { createReadStream, statSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import type { AppConfig } from '../config.js';
 import { APP_VERSION } from '../version.js';
-import { all, exec, get, run } from '../db.js';
+import { all, get, run } from '../db.js';
 import { ApiError } from '../lib/http.js';
 import { isValidTimezone, localDate, nowIso } from '../lib/time.js';
 import { assertSameOrigin, financesLockedForDevice, requireAuth, requirePermission } from '../auth/guards.js';
@@ -38,7 +38,7 @@ import {
   generateNotifications,
 } from '../services/notifications.js';
 import { buildCalendar, feedToken, rotateFeedToken } from '../services/ics.js';
-import { newId } from '../lib/ids.js';
+import { backupDiagnostics, createBackupFile, recordBackupFailure, recordManualBackupSuccess } from '../services/backup.js';
 
 const settingsSchema = z.object({
   householdName: z.string().trim().min(1).max(80).optional(),
@@ -50,6 +50,13 @@ const settingsSchema = z.object({
       reminderLeadMinutes: z.array(z.number().int().min(0).max(10080)).max(6).optional(),
       quietHours: z
         .object({ start: z.string(), end: z.string(), enabled: z.boolean() })
+        .optional(),
+      backupSchedule: z
+        .object({
+          enabled: z.boolean(),
+          intervalDays: z.number().int().min(1).max(30),
+          keep: z.number().int().min(1).max(90),
+        })
         .optional(),
       tvFinancePrivacy: z.boolean().optional(),
       tvReadOnly: z.boolean().optional(),
@@ -337,14 +344,14 @@ export default async function systemRoutes(app: FastifyInstance, config: AppConf
     const ctx = requireAuth(request);
     requirePermission(ctx, 'manage_household');
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const target = path.join(config.backupDir, `family-command-center-${stamp}-${newId('bkp')}.db`);
-    const escaped = target.replace(/'/g, "''");
-    // VACUUM INTO writes a consistent snapshot file; it must not run inside a transaction.
-    exec(`VACUUM INTO '${escaped}'`);
+    let target: string;
     try {
-      chmodSync(target, 0o600);
-    } catch {
-      /* Windows does not use POSIX modes */
+      const file = createBackupFile(config, { source: 'manual' });
+      target = file.path;
+      recordManualBackupSuccess(file.now);
+    } catch (err) {
+      recordBackupFailure('manual', err instanceof Error ? err.message : 'Backup failed.');
+      throw err;
     }
     commit(['settings'], ctx.profile.id);
     // This download is temporary. Remove the snapshot after the response, so
@@ -458,6 +465,7 @@ export default async function systemRoutes(app: FastifyInstance, config: AppConf
         notifications: count('notifications'),
       },
       weather: weatherDiagnostics(settings.weather, ctx.household.timezone),
+      backup: backupDiagnostics(config),
       liveConnections: clientCount(),
       sessions: count('sessions'),
     };

@@ -26,6 +26,8 @@ export interface LocalHttpsCardProps {
   notify: (message: string, kind?: 'info' | 'error' | 'success') => void;
   /** Server setup writes and certificate reload are allowed at localhost only. */
   localSetup?: boolean;
+  /** Starting and restarting need the desktop server manager. */
+  managerReady?: boolean;
 }
 
 function daysUntil(iso: string): { date: Date; days: number; expired: boolean } | null {
@@ -44,7 +46,9 @@ export function LocalHttpsCard({
   refresh,
   notify,
   localSetup = true,
+  managerReady = true,
 }: LocalHttpsCardProps) {
+  const canEdit = localSetup && managerReady;
   const serverConfigured = Boolean(localHttps?.configured);
   const serverDomain = localHttps?.domain ?? '';
   const serverPort = String(localHttps?.port ?? 9443);
@@ -238,6 +242,12 @@ export function LocalHttpsCard({
             <span>Open Server setup at localhost on the computer running the server to change or reload LAN HTTPS.</span>
           </div>
         ) : null}
+        {localSetup && !managerReady ? (
+          <div className="banner" role="status" style={{ marginTop: 10 }}>
+            <Icon name="lock" size={16} />
+            <span>The server manager is not connected. Start Family Command Center from its tray icon to save LAN HTTPS changes that restart the server.</span>
+          </div>
+        ) : null}
         {error ? <div className="banner banner--danger" role="alert" style={{ marginTop: 10 }}>{error}</div> : null}
         {message ? <div className="banner banner--ok" role="status" style={{ marginTop: 10 }}>{message}</div> : null}
 
@@ -246,7 +256,7 @@ export function LocalHttpsCard({
             checked={enabled}
             onChange={setEnabled}
             label="Use LAN HTTPS"
-            disabled={Boolean(busy) || !localSetup}
+            disabled={Boolean(busy) || !canEdit}
           />
           <span className="field__hint" style={{ maxWidth: 620 }}>
             Keep this off unless phones need a trusted home-network address. LAN HTTPS needs a host name, a full-chain
@@ -260,7 +270,7 @@ export function LocalHttpsCard({
               className="input"
               value={domain}
               onChange={(event) => setDomain(event.target.value)}
-              disabled={!enabled || !localSetup}
+              disabled={!enabled || !canEdit}
               placeholder="fcc-lan.example.com"
               autoComplete="off"
               spellCheck={false}
@@ -272,7 +282,7 @@ export function LocalHttpsCard({
               inputMode="numeric"
               value={port}
               onChange={(event) => setPort(event.target.value)}
-              disabled={!enabled || !localSetup}
+              disabled={!enabled || !canEdit}
             />
           </Field>
           <Field label="Full-chain certificate file" hint="PEM full chain. Relative paths resolve from the data folder.">
@@ -280,7 +290,7 @@ export function LocalHttpsCard({
               className="input"
               value={certFile}
               onChange={(event) => setCertFile(event.target.value)}
-              disabled={!enabled || !localSetup}
+              disabled={!enabled || !canEdit}
               placeholder="/path/to/fullchain.pem"
               autoComplete="off"
               spellCheck={false}
@@ -291,7 +301,7 @@ export function LocalHttpsCard({
               className="input"
               value={keyFile}
               onChange={(event) => setKeyFile(event.target.value)}
-              disabled={!enabled || !localSetup}
+              disabled={!enabled || !canEdit}
               placeholder="/path/to/privkey.pem"
               autoComplete="off"
               spellCheck={false}
@@ -310,7 +320,7 @@ export function LocalHttpsCard({
         ) : null}
 
         <div className="row gap-8" style={{ marginTop: 14, flexWrap: 'wrap' }}>
-          <button className="btn btn--primary" onClick={() => void save()} disabled={Boolean(busy) || !localSetup} data-focusable>
+          <button className="btn btn--primary" onClick={() => void save()} disabled={Boolean(busy) || !canEdit} data-focusable>
             <Icon name="check" size={15} /> {busy === 'local-https' ? 'Saving…' : 'Save and restart'}
           </button>
           <button

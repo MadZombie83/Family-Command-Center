@@ -3,6 +3,7 @@ import { buildApp } from './app.js';
 import { caddyStatus, localHttpsStatus, startCaddy, startLocalHttps, type CaddyProcess, type LocalHttpsProcess } from './caddy.js';
 import { startFeedScheduler } from './services/calendar-feeds.js';
 import { startNotificationScheduler } from './services/notification-scheduler.js';
+import { startBackupScheduler } from './services/backup.js';
 import { syncDueConnections } from './services/calendar-connections.js';
 import { get } from './db.js';
 import { startLanDiscovery } from './services/lan-discovery.js';
@@ -16,6 +17,7 @@ let stopDiscovery = async () => {};
 app.addHook('onClose', async () => { await stopDiscovery(); });
 let caddy: CaddyProcess | null = null;
 let localHttps: LocalHttpsProcess | null = null;
+let stopBackupScheduler = () => {};
 const stopFeedScheduler = startFeedScheduler(app.log);
 const stopNotificationScheduler = startNotificationScheduler(app.log);
 const connectionTimer = setInterval(() => {
@@ -27,6 +29,7 @@ connectionTimer.unref?.();
 try {
   await app.listen({ host: config.host, port: config.port });
   stopDiscovery = startLanDiscovery(config, app.log);
+  stopBackupScheduler = startBackupScheduler(config, app.log);
   caddy = await startCaddy(config, app.log);
   localHttps = await startLocalHttps(config, app.log);
   const status = caddyStatus(config);
@@ -64,6 +67,7 @@ const shutdown = async (signal: string) => {
   app.log.info(`${signal} received, shutting down`);
   stopFeedScheduler();
   stopNotificationScheduler();
+  stopBackupScheduler();
   clearInterval(connectionTimer);
   try {
     await localHttps?.stop();

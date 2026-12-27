@@ -63,6 +63,8 @@ export interface HouseholdSettings {
   reminderLeadMinutes: number[];
   /** Quiet hours suppress non-critical notifications: "21:00" – "07:00". */
   quietHours: { start: string; end: string; enabled: boolean };
+  /** Automatic server-side database backup schedule and retention. */
+  backupSchedule: import('./backup.js').BackupSchedule;
   /** Require a parent PIN to reveal financial data on shared screens (TV). */
   tvFinancePrivacy: boolean;
   /** Keep TV sessions view-only; household changes belong on a phone or computer. */

@@ -6,9 +6,11 @@ Do not publish exploit details, live credentials, private household links or
 personal records in an issue. Never send signing keys, passwords or full backups.
 
 Reports are reviewed as available; no response-time guarantee or paid bounty is
-offered. No stable/preview release line is currently published. Revoke exposed
-credentials or device grants through the relevant service; removing a public
-post does not invalidate a credential or erase copies.
+offered. Public preview builds are published in GitHub Releases. Treat database
+snapshots as sensitive household data; new snapshots exclude the Web Push VAPID
+private key (`data/push-vapid.json`), but old snapshots may contain it. Revoke
+exposed credentials or device grants through the relevant service; removing a
+public post does not invalidate a credential or erase copies.
 
 ## Source review
 
