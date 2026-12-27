@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { AppConfig } from '../config.js';
 import { requireAuth, assertSameOrigin } from '../auth/guards.js';
@@ -10,6 +11,7 @@ import { ApiError } from '../lib/http.js';
 import { commit } from '../http/helpers.js';
 import { getSettings } from '../services/household.js';
 import { run } from '../db.js';
+import { noteAttempt } from '../lib/rate-limit.js';
 import {
   FRAME_MAX_PHOTO_BYTES_CAP,
   FRAME_PHOTO_BUNDLE_TYPE,
@@ -26,6 +28,7 @@ import {
   deleteScreen,
   deviceSettings,
   frameStorageView,
+  guestUploadLink,
   guestView,
   isKioskLocked,
   listAlbums,
@@ -71,30 +74,37 @@ const idSchema = z.object({ id: z.string().min(1).max(80) });
 const screenKeySchema = z.object({ key: z.string().trim().min(1).max(80) });
 const tokenSchema = z.object({ token: z.string().min(20).max(80) });
 
-/** Albums are household management, not a child's, guest's or family TV's toy. */
-function manager(request: Parameters<typeof requireAuth>[0]) {
+type FrameManagerAccess = 'household' | 'tv-albums' | 'tv-self';
+
+/** Albums are household management, not a child's, guest's or TV's toy. */
+function manager(
+  request: Parameters<typeof requireAuth>[0],
+  access: FrameManagerAccess = 'household',
+) {
   const ctx = requireAuth(request);
   // The shared family session keeps the approving parent's role, so the role
   // alone cannot authorize album management. The route policy already refuses
   // it; this keeps a future frame route from bypassing that decision.
   if (ctx.tvFamilyMode) throw ApiError.forbidden(FAMILY_READ_ONLY_MESSAGE);
+  if (ctx.tvViewerMode && access !== 'tv-self') {
+    throw ApiError.forbidden('This TV profile can only view Family Frame.');
+  }
+  if (ctx.device === 'tv' && access === 'household') {
+    throw ApiError.forbidden('Manage Family Frame from a signed-in phone or computer.');
+  }
   if (ctx.profile.role !== 'admin' && ctx.profile.role !== 'parent') {
     throw ApiError.forbidden('Only a parent can change the family albums.');
   }
   return ctx;
 }
 
-// A guest has no session. Limit the damage a leaked link can do.
-const guestHits = new Map<string, { count: number; resetAt: number }>();
-function tooManyGuestUploads(key: string): boolean {
-  const now = Date.now();
-  const entry = guestHits.get(key);
-  if (!entry || entry.resetAt < now) {
-    guestHits.set(key, { count: 1, resetAt: now + 60 * 60_000 });
-    return false;
-  }
-  entry.count += 1;
-  return entry.count > 60;
+// A guest has no session. Count uploads in the database, keyed by the
+// validated link and client address, so invalid tokens cannot grow the table.
+const GUEST_UPLOAD_LIMIT = 60;
+const GUEST_UPLOAD_WINDOW_MS = 60 * 60_000;
+function guestUploadKey(ip: string, token: string): string {
+  const digest = createHash('sha256').update(token).digest('hex');
+  return `frame-upload:${ip || 'unknown'}:${digest}`;
 }
 
 interface ParsedPhotoUpload {
@@ -144,13 +154,13 @@ export default async function frameRoutes(app: FastifyInstance, config: AppConfi
   /* ------------------------------- household ------------------------------- */
 
   app.get('/api/frame/albums', async (request) => {
-    const ctx = manager(request);
+    const ctx = manager(request, 'tv-albums');
     return { albums: listAlbums(ctx.household.id) };
   });
 
   app.post('/api/frame/albums', async (request, reply) => {
     assertSameOrigin(request, config.allowedOrigins);
-    const ctx = manager(request);
+    const ctx = manager(request, 'tv-albums');
     // A locked TV may make the very first album, so a family can start the
     // frame from the television itself. Every later album needs a phone.
     const tvLocked = ctx.device === 'tv' && (getSettings().tvReadOnly || ctx.tvViewerMode);
@@ -257,7 +267,9 @@ export default async function frameRoutes(app: FastifyInstance, config: AppConfi
     const query = z.object({
       variant: z.enum(['original', 'display', 'thumbnail']).optional(),
     }).parse(request.query);
-    const file = photoFile(ctx.household.id, id, config, (query.variant ?? 'original') as FramePhotoVariant);
+    const file = photoFile(ctx.household.id, id, config, (query.variant ?? 'original') as FramePhotoVariant, {
+      approvedOnly: ctx.device === 'tv' || ctx.tvViewerMode || ctx.tvFamilyMode,
+    });
     reply.header('Cache-Control', 'private, max-age=86400');
     reply.header('Cross-Origin-Resource-Policy', 'same-origin');
     return reply.type(file.contentType).send(file.bytes);
@@ -336,7 +348,7 @@ export default async function frameRoutes(app: FastifyInstance, config: AppConfi
 
   app.put('/api/frame/device', async (request) => {
     assertSameOrigin(request, config.allowedOrigins);
-    const ctx = manager(request);
+    const ctx = manager(request, 'tv-self');
     const body = deviceSchema.parse(request.body);
     // A TV may change its own album and name, but the household decides
     // whether that screen accepts remote or touch input. Allowing a TV session
@@ -385,13 +397,15 @@ export default async function frameRoutes(app: FastifyInstance, config: AppConfi
   app.post('/api/frame/invite/:token/photos', uploadLimit, async (request, reply) => {
     assertSameOrigin(request, config.allowedOrigins);
     const { token } = tokenSchema.parse(request.params);
+    // Check that the link exists before counting, so a random token is just 404.
+    const link = guestUploadLink(token);
     const ip = requestBoundary(request).clientIp;
-    if (tooManyGuestUploads(`${ip}:${token.slice(0, 8)}`)) {
+    if (!noteAttempt(guestUploadKey(ip, token), GUEST_UPLOAD_LIMIT, GUEST_UPLOAD_WINDOW_MS)) {
       reply.code(429);
       return { error: 'rate_limited', message: 'Too many uploads. Try again in an hour.' };
     }
     const upload = rawImage(request);
-    const photo = addGuestPhoto(token, upload.bytes, config, {
+    const photo = addGuestPhoto(link, upload.bytes, config, {
       displayBytes: upload.displayBytes,
       thumbnailBytes: upload.thumbnailBytes,
     });

@@ -1,4 +1,5 @@
 import { MAX_BACKGROUND_DATA_URL } from '../../../shared/display.js';
+import { BUILTIN_SCENE_PACK } from '../../../shared/scene-packs.js';
 /**
  * Device appearance, with a server-managed household look for TVs and kiosks.
  *
@@ -300,6 +301,32 @@ export function saveAppearance(appearance: Appearance): void {
   } catch {
     throw new Error('This device has no room to save that appearance. Try a smaller background photo.');
   }
+}
+
+/**
+ * After an uploaded scene pack is removed, this device's saved look returns to
+ * the original pack if it still names the removed one. Other appearance
+ * adjustments stay the same. Returns the updated saved look, or null when the
+ * saved look did not use that pack. The caller updates the live preview.
+ */
+export function resetDeviceLookForRemovedPack(packId: string): Appearance | null {
+  if (!packId || packId === BUILTIN_SCENE_PACK) return null;
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
+  if (!raw) return null;
+  const saved = loadAppearance();
+  if (saved.background.kind !== 'weather' || saved.background.value !== packId) return null;
+  const next: Appearance = { ...saved, background: { ...saved.background, value: BUILTIN_SCENE_PACK } };
+  try {
+    saveAppearance(next);
+  } catch {
+    return null;
+  }
+  return next;
 }
 
 export function isDefaultAppearance(appearance: Appearance): boolean {

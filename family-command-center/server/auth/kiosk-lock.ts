@@ -3,25 +3,20 @@ import type { FastifyRequest } from 'fastify';
 import { requestBoundary } from './request-boundary.js';
 
 /**
- * A stable fingerprint for one browser on its current network path.
+ * A stable fingerprint for the device at a network address.
  *
- * A kiosk tablet can clear its site data and lose the screen key and session
- * cookie. The server uses this fingerprint to find the same locked tablet
- * again: the client address and the platform/browser name survive that reset,
- * while browser version numbers are removed so an update does not break the
- * lock. Other devices on the network normally have another address or browser
- * name, so they stay unlocked. A locked session saves this fingerprint too, so
- * a later network address change keeps the lock for that session.
+ * A kiosk tablet can clear its site data, lose the screen key and session
+ * cookie, and change its browser name or user agent. The client address is
+ * the part the browser cannot change, so the server uses only that address.
+ * A locked session also saves this fingerprint, so a later network address
+ * change keeps the lock for that session. Other devices on the home network
+ * have another address and stay unlocked.
  */
 export function kioskDeviceFingerprint(request: FastifyRequest): string {
   const boundary = requestBoundary(request);
-  const agent = String(request.headers['user-agent'] ?? '')
-    .toLowerCase()
-    .replace(/\d+(?:[._]\d+)*/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 300);
-  return createHash('sha256').update(`${boundary.clientIp}|${agent}`).digest('hex');
+  // The v2 prefix marks a network-only fingerprint. Older rows may hold a
+  // hash that also included the browser name.
+  return `v2:${createHash('sha256').update(boundary.clientIp).digest('hex')}`;
 }
 
 /**

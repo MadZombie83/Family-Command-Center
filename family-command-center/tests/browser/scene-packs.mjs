@@ -188,13 +188,45 @@ try {
   await waitFor(`document.body.innerText.includes('Published to TVs and kiosks')`);
   const applied=(await adminRequest('/api/bootstrap')).household.settings.displayAppearance;
   assert.equal(applied.background.value,pack.id);assert.equal(applied.background.fit,'contain');assert.equal(applied.panelOpacity,91);assert.equal(applied.tint,37);
+  // Removal stays visible outside Edit pack details and works while the pack is in use.
+  await evaluate(`localStorage.setItem('fcc.appearance.v2',${JSON.stringify(JSON.stringify({...look,background:{...look.background,value:pack.id}}))})`);
+  await evaluate('window.confirm = () => true');
+  assert.equal(await evaluate(`document.querySelector('.scene-packs__remove').disabled`),false,'an uploaded pack can be removed');
+  await click('Remove pack');
+  await waitFor(`document.body.innerText.includes('Pack removed')`);
+  await waitFor(`document.querySelector('.scene-packs select').value==='countryside-v1'`);
+  const afterRemoval=(await adminRequest('/api/bootstrap')).household.settings.displayAppearance;
+  assert.deepEqual(afterRemoval,{...applied,background:{...applied.background,value:'countryside-v1'}},'removing an in-use pack returns only the background to the original pack');
+  const remaining=(await adminRequest('/api/scene-packs')).packs;
+  assert.equal(remaining.length,2,'the removed pack is gone and the original pack stays');
+  assert.ok(!remaining.some(p=>p.id===pack.id));
+  const privateLook=JSON.parse(await evaluate(`localStorage.getItem('fcc.appearance.v2')`));
+  assert.equal(privateLook.background.value,'countryside-v1','the private device look also returns to the original pack');
+  assert.equal(privateLook.background.fit,'contain');
+  assert.equal(privateLook.tint,37);assert.equal(privateLook.panelOpacity,91);
+  await waitFor(`document.querySelector('.scene-packs__remove').disabled`);
+  await waitFor(`document.body.innerText.includes('The original pack is protected and cannot be removed')`);
+  // Remove the remaining unused uploaded pack from the installed pack list.
+  // The draft background stays on the original pack and no preview selection changes.
+  await evaluate(`document.querySelector('.scene-packs').scrollIntoView({block:'start'})`);
+  await waitFor(`!!document.querySelector('button[aria-label=${JSON.stringify('Remove '+imported.name)}]')`);
+  writeFileSync(path.join(dir,'scene-packs-installed-list.png'),Buffer.from((await call('Page.captureScreenshot',{format:'png'})).data,'base64'));
+  await evaluate(`document.querySelector('button[aria-label=${JSON.stringify('Remove '+imported.name)}]').click()`);
+  await waitFor(`!document.querySelector('button[aria-label=${JSON.stringify('Remove '+imported.name)}]')`);
+  assert.equal(await selectedValue(),'countryside-v1','removing an unused pack from the list does not make it the draft background');
+  const afterListRemoval=(await adminRequest('/api/scene-packs')).packs;
+  assert.equal(afterListRemoval.length,1,'the unused pack is gone and only the original pack stays');
+  const householdAfterList=(await adminRequest('/api/bootstrap')).household.settings.displayAppearance;
+  assert.deepEqual(householdAfterList,afterRemoval,'removing an unused pack leaves the household look unchanged');
+  const lookAfterList=JSON.parse(await evaluate(`localStorage.getItem('fcc.appearance.v2')`));
+  assert.equal(lookAfterList.background.value,'countryside-v1','the saved device look stays on the original pack');
   await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
   await waitFor(`innerWidth===390`);
   await evaluate(`document.querySelector('.scene-packs').scrollIntoView({block:'start'})`);await delay(250);
   assert.ok(await evaluate(`document.querySelector('.scene-pack-grid').getBoundingClientRect().right<=innerWidth+1`),'scene grid fits portrait');
   writeFileSync(path.join(dir,'scene-packs-portrait.png'),Buffer.from((await call('Page.captureScreenshot',{format:'png'})).data,'base64'));
   assert.deepEqual(exceptions,[]);
-  console.log(JSON.stringify({result:'passed',screenshots:dir,checks:['original pack is protected','original ZIP downloads through the UI','editable copy exposes 16 scene-photo inputs','individual WebP replacement updates revision and refreshes its thumbnail','ZIP upload previews a new pack','Apply selects the pack for shared TVs without changing fit/tint/panel opacity','portrait scene grid stays inside viewport']}));
+  console.log(JSON.stringify({result:'passed',screenshots:dir,checks:['original pack is protected','original ZIP downloads through the UI','editable copy exposes 16 scene-photo inputs','individual WebP replacement updates revision and refreshes its thumbnail','ZIP upload previews a new pack','Apply selects the pack for shared TVs without changing fit/tint/panel opacity','Remove pack deletes an in-use pack and returns household and device looks to the original pack','the removed pack is gone and the original pack stays protected','installed pack list removes an unused pack without changing the draft background','portrait scene grid stays inside viewport']}));
 }finally{
  ws?.close();if(chrome&&chrome.exitCode===null)chrome.kill('SIGTERM');
  await vite?.close();await app?.close();clearTimeout(watchdog);

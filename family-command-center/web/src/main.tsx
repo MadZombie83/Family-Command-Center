@@ -40,7 +40,7 @@ const isTv = tvLocked || explicitTv || explicitKiosk || (!explicitWeb && tvEnvir
 document.documentElement.dataset.mode = isTv ? 'tv' : 'web';
 // Before the first paint, so a light-themed phone never flashes the dark default.
 applyTheme(loadAppearance().theme);
-if (tvLocked || explicitTv || explicitKiosk) localStorage.setItem('fcc.mode', 'tv');
+if (tvLocked || explicitTv) localStorage.setItem('fcc.mode', 'tv');
 else if (explicitWeb || !tvEnvironment) localStorage.setItem('fcc.mode', 'web');
 
 createRoot(document.getElementById('root')!).render(

@@ -142,14 +142,23 @@ try {
   };
   const waitFor = async (expression) => {
     for (let index = 0; index < 150; index += 1) {
-      if (await evaluate(expression)) return;
+      try {
+        if (await evaluate(expression)) return;
+      } catch { /* the page may be navigating or reloading */ }
       await delay(100);
     }
     throw new Error('Timed out waiting for: ' + expression + '\n' + await evaluate('document.body.innerText'));
   };
   const navigate = async (url) => {
     await call('Page.navigate', { url });
-    await waitFor('document.readyState === "complete" && location.href === ' + JSON.stringify(url));
+    let ready = false;
+    for (let index = 0; index < 150 && !ready; index += 1) {
+      try {
+        ready = await evaluate('document.readyState === "complete" && location.href === ' + JSON.stringify(url));
+      } catch { /* the old document is still unloading */ }
+      if (!ready) await delay(100);
+    }
+    assert.ok(ready, 'navigation reached ' + url);
     await delay(200);
   };
 
@@ -189,6 +198,41 @@ try {
     },
   });
 
+  // Phone web view: the weather credit must sit above the bottom tab bar and
+  // stay inside the viewport, with page padding that clears both.
+  await call('Network.setCookie', { name: cookieName, value: cookieValue, url: base });
+  await call('Emulation.setDeviceMetricsOverride', { width: 360, height: 800, deviceScaleFactor: 2, mobile: true });
+  await navigate(base + '/');
+  await evaluate(`(() => {
+    sessionStorage.removeItem('fcc.tvShell');
+    localStorage.removeItem('fcc.mode');
+    localStorage.removeItem('fcc.kiosk');
+    localStorage.setItem('fcc.appearance.v2', JSON.stringify({
+      theme: { id: 'slate', auto: false, darkId: 'slate', lightId: 'warm' },
+      background: { kind: 'weather', value: 'countryside-v1' },
+      tint: 0, tintMode: 'dark', blur: 0, panelOpacity: 100, preset: 'clear',
+    }));
+  })()`);
+  await navigate(base + '/');
+  await waitFor(`document.querySelector('.weather-credit')!==null && document.querySelector('.mobile-tabs')!==null`);
+  const phoneBottom = await evaluate(`(() => {
+    const rect = (el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, right: r.right, bottom: r.bottom }; };
+    const credit = rect(document.querySelector('.weather-credit'));
+    const nav = rect(document.querySelector('.mobile-tabs'));
+    const main = getComputedStyle(document.querySelector('.app-main'));
+    return {
+      viewport: { w: innerWidth, h: innerHeight },
+      credit, nav,
+      creditAboveNav: credit.bottom <= nav.y + 0.5,
+      creditInsideViewport: credit.x >= -0.5 && credit.right <= innerWidth + 0.5,
+      mainPaddingBottom: parseFloat(main.paddingBottom),
+      documentWidth: document.documentElement.scrollWidth,
+    };
+  })()`);
+  assert.ok(phoneBottom.creditAboveNav, `weather credit ${JSON.stringify(phoneBottom.credit)} must sit above the bottom nav ${JSON.stringify(phoneBottom.nav)}`);
+  assert.ok(phoneBottom.creditInsideViewport, `weather credit stays inside the ${phoneBottom.viewport.w}px viewport`);
+  assert.equal(phoneBottom.documentWidth <= 361, true, 'phone weather credit adds no horizontal page overflow');
+  assert.ok(phoneBottom.mainPaddingBottom >= phoneBottom.nav.h + phoneBottom.credit.h, `page bottom padding ${phoneBottom.mainPaddingBottom} clears weather credit and bottom nav`);
   const capability = async (route, body, cookieValue) => {
     const response = await fetch(base + route, {
       method: 'POST',
@@ -278,6 +322,7 @@ try {
       'family display weather page labels the backup provider',
       'the API reading is MET with fallback=true',
       'reloading the TV reuses the valid cached forecast without another provider request',
+      'phone weather credit sits above the bottom tab bar, inside the viewport, with enough page bottom padding',
     ],
     nwsPointCalls,
     metCalls,

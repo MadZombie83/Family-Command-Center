@@ -1,3 +1,26 @@
+const TRUSTED_SHELLS = new Set(['tizen', 'google-tv']);
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+const TV_SHELL_KEY = 'fcc.tvShell';
+
+/**
+ * Accept only the launcher pages this TV can trust: the same origin as the
+ * household app, or a loopback address used by the packaged shell. A query
+ * parameter must never send the TV to an unrelated website.
+ */
+export function trustedShellUrl(value: string | null): string | null {
+  if (!value) return null;
+  let url: URL;
+  try {
+    url = new URL(value, window.location.href);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+  if (url.username || url.password) return null;
+  if (url.origin !== window.location.origin && !LOOPBACK_HOSTS.has(url.hostname.toLowerCase())) return null;
+  return url.href;
+}
+
 /**
  * Leave the TV app. Samsung TVs keep a widget's memory until it is explicitly
  * terminated, so this has to end the application rather than navigate. A page
@@ -21,9 +44,9 @@ export function exitTvApp(): void {
     /* fall through: a hosted page has no Tizen API */
   }
   // The packaged launcher is the only page that can close a Tizen app, so
-  // return there and let it exit. Its URL is reachable only over http(s).
-  const shell = new URLSearchParams(window.location.search).get('shellUrl');
-  if (shell && /^https?:\/\//i.test(shell)) {
+  // return there and let it exit. Only a known launcher page is accepted.
+  const shell = trustedShellUrl(new URLSearchParams(window.location.search).get('shellUrl'));
+  if (shell) {
     window.location.assign(shell);
     return;
   }
@@ -81,9 +104,21 @@ export function confirmExitTvApp(): void {
 export function isTvModeLocked(): boolean {
   if (/Tizen|FCCGoogleTV/i.test(navigator.userAgent)) return true;
   const params = new URLSearchParams(window.location.search);
-  if (['tizen', 'google-tv'].includes(params.get('shell') ?? '')) {
-    try { sessionStorage.setItem('fcc.tvShell', params.get('shell')!); } catch { /* UA remains a fallback on hardware */ }
+  if (params.get('tv') === '1') {
+    const shell = params.get('shell') ?? '';
+    if (!TRUSTED_SHELLS.has(shell)) return false;
+    // Keep the lock across SPA navigation, but only after the explicit TV
+    // address named an allowed shell.
+    try {
+      sessionStorage.setItem(TV_SHELL_KEY, shell);
+    } catch {
+      /* storage is unavailable: this page is still locked */
+    }
     return true;
   }
-  try { return ['tizen', 'google-tv'].includes(sessionStorage.getItem('fcc.tvShell') ?? ''); } catch { return false; }
+  try {
+    return TRUSTED_SHELLS.has(sessionStorage.getItem(TV_SHELL_KEY) ?? '');
+  } catch {
+    return false;
+  }
 }

@@ -468,6 +468,26 @@ test('TV sessions keep finances private until a parent unlocks them', async (t) 
   assert.ok(unlocked.bills.items[0]);
 });
 
+test('TV unlock attempts stay limited across new sign-ins and a restart', async (t) => {
+  const { first, restart } = await restartableServer(t, 'fcc-tv-unlock-');
+  const { body } = await setupHousehold(first);
+  const profileId = body.bootstrap.me.id;
+  const tv = await login(first, profileId, '1234', 'tv');
+
+  for (let index = 0; index < 8; index++) {
+    assert.equal((await tv.client.post('/api/auth/tv-unlock', { secret: '0000' })).status, 401, `failed try ${index + 1} is checked`);
+  }
+  assert.equal((await tv.client.post('/api/auth/tv-unlock', { secret: '0000' })).status, 429, 'the ninth try waits');
+
+  // Signing in again creates a new session but must keep the same limit.
+  const again = await login(first, profileId, '1234', 'tv');
+  assert.equal((await again.client.post('/api/auth/tv-unlock', { secret: '0000' })).status, 429, 'a new session does not reset the limit');
+
+  const second = await restart();
+  const restarted = await login(second, profileId, '1234', 'tv');
+  assert.equal((await restarted.client.post('/api/auth/tv-unlock', { secret: '0000' })).status, 429, 'a restart does not clear the count');
+});
+
 test('TV sessions are view-only by default, and the household can opt out', async (t) => {
   const server = await startServer();
   t.after(async () => server.close());
@@ -638,6 +658,25 @@ test('the sign-in attempt limit is kept in the database, so a restart still coun
 
   const second = await restart();
   assert.equal((await wrong(second)).status, 429, 'a restart does not clear the count');
+});
+
+test('credential changes are rate limited and a correct secret clears the count', async (t) => {
+  const server = await startServer();
+  t.after(() => server.close());
+  const { admin, body } = await setupHousehold(server);
+  const wrong = (who: typeof admin) => who.post('/api/auth/credentials', {
+    currentSecret: 'not-the-pin-or-password', pin: '2468',
+  });
+  assert.equal((await wrong(admin)).status, 401);
+  const correct = await admin.post('/api/auth/credentials', {
+    currentSecret: 'correct-horse-battery', pin: '2468',
+  });
+  assert.equal(correct.status, 200, await correct.clone().text());
+  const next = await login(server, body.bootstrap.me.id, '2468');
+  for (let index = 0; index < 8; index += 1) {
+    assert.equal((await wrong(next.client)).status, 401, `wrong credential try ${index + 1} is checked`);
+  }
+  assert.equal((await wrong(next.client)).status, 429, 'the ninth wrong credential try waits');
 });
 
 test('the invite request limit is kept in the database, so a restart still counts', async (t) => {
@@ -822,6 +861,12 @@ test('a subscribed calendar is imported read-only and survives an outage', async
   const child = await login(server, childProfile.profile.id, '2468');
   assert.equal((await child.client.get(`/api/events?${range}`)).status, 200);
   assert.equal((await child.client.post('/api/calendar/feeds', { name: 'Mine', url: address })).status, 403);
+  const childFeeds = await child.client.json<any>(await child.client.get('/api/calendar/feeds'));
+  assert.equal(childFeeds.feeds.length, 1);
+  assert.equal(childFeeds.feeds[0].url, '', 'a calendar feed address stays with calendar managers');
+  assert.equal(JSON.stringify(childFeeds).includes(address), false);
+  const adminFeeds = await admin.json<any>(await admin.get('/api/calendar/feeds'));
+  assert.equal(adminFeeds.feeds[0].url, address);
 
   // Only http(s) addresses are accepted.
   assert.equal((await admin.post('/api/calendar/feeds', { name: 'Local file', url: 'file:///etc/passwd' })).status, 400);
@@ -877,6 +922,8 @@ test('a guest link shows one event, records the answer, and can be revoked', asy
     (await child.client.post(`/api/events/${eventId}/invites`, { guestName: 'Gonzalez family' })).status,
     403,
   );
+  assert.equal((await child.client.get(`/api/events/${eventId}/invites`)).status, 403,
+    'a child cannot list guest names or RSVP answers');
 
   const invite = await admin.json<any>(
     await admin.post(`/api/events/${eventId}/invites`, {

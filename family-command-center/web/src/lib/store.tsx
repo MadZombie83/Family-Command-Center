@@ -10,6 +10,7 @@ import {
 } from 'react';
 import type { Household, PermissionKey, Profile } from '../../../shared/types.js';
 import { api, ApiError } from './api.js';
+import { isTvModeLocked } from './tv-mode.js';
 import {
   cacheResource,
   clearCaches,
@@ -289,9 +290,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
         secret,
         // A locked tablet signs back in as a tablet, not as a TV display. TV
         // mode comes from the server lock, so this must not create a TV row.
+        // A kiosk preview on an ordinary browser is not a TV either.
         device: bootstrap?.kioskLocked
           ? 'web'
-          : document.documentElement.dataset.mode === 'tv' ? 'tv' : 'web',
+          : document.documentElement.dataset.mode === 'tv'
+            && (isTvModeLocked()
+              || bootstrap?.device === 'tv'
+              || new URLSearchParams(window.location.search).get('tv') === '1'
+              || new URLSearchParams(window.location.search).get('mode') === 'tv')
+            ? 'tv'
+            : 'web',
       });
       await refresh();
     },

@@ -142,6 +142,11 @@ test('the mounted Page Manager preview opens the selected display at 1080p and p
   fireEvent.click(view.getByRole('button', { name: /Preview this page/ }));
 
   const dialog = view.getByRole('dialog');
+  assert.equal(
+    dialog.closest('.modal-backdrop')?.parentElement,
+    document.body,
+    'the preview dialog renders on document.body, above the Settings side panels',
+  );
   const frame = within(dialog).getByTitle('Kiosk page preview') as HTMLIFrameElement;
   assert.equal(
     frame.getAttribute('src'),

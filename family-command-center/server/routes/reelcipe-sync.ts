@@ -83,7 +83,7 @@ export default async function reelcipeSyncRoutes(app: FastifyInstance, config: A
   /** The phone redeems the QR it just scanned, or the six-digit fallback code. */
   app.post('/api/reelcipe/pair', { bodyLimit: 2048 }, async (request, reply) => {
     cors(request, reply);
-    pairLimit(request.ip || 'unknown');
+    pairLimit(requestBoundary(request).clientIp || 'unknown');
     const body = z.object({
       token: z.string().min(20).max(200).optional(),
       code: z.string().regex(/^\d{6}$/).optional(),

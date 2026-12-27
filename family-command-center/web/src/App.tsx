@@ -122,11 +122,20 @@ function AppScreens({ tv }: { tv: boolean }) {
     if (next) url.searchParams.set('kiosk', '1');
     else {
       url.searchParams.delete('kiosk');
-      // A direct ?kiosk=1 launch has no ?tv=1 in the address. Keep the TV
-      // layout when returning to the dashboard so a reload stays consistent.
-      if (tv) {
+      // Only a real TV keeps the TV address. A kiosk preview on a phone or
+      // computer returns to the normal web address and must not look like a TV
+      // session on the next sign-in.
+      const params = new URLSearchParams(window.location.search);
+      const realTv = isTvModeLocked()
+        || bootstrap?.device === 'tv'
+        || params.get('tv') === '1'
+        || params.get('mode') === 'tv';
+      if (realTv) {
         url.searchParams.delete('mode');
         url.searchParams.set('tv', '1');
+      } else {
+        url.searchParams.delete('tv');
+        url.searchParams.delete('mode');
       }
     }
     window.history.replaceState(window.history.state, '', url.toString());

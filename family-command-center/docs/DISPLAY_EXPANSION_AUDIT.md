@@ -2,7 +2,7 @@
 
 November 23, 2026 — FCC 0.8.0 source
 
-## Current status (1.0.0, December 17, 2026)
+## Current status (1.0.2, December 27, 2026)
 
 This plan keeps its November 23, 2026 (0.8.0) baseline. Since then:
 
@@ -20,6 +20,11 @@ This plan keeps its November 23, 2026 (0.8.0) baseline. Since then:
 - Appearance can publish the household look to all devices, and Settings →
   Family Frame → TV screens can delete a TV screen without deleting its albums or
   photos.
+- Kiosk Studio supports 75–200% text scaling per display, slide and panel, and
+  large text switches pages to scrolling layouts.
+- Family Frame uploads prepare display and thumbnail copies, detect duplicates
+  and enforce household photo storage limits. Managers can remove uploaded
+  scene packs, including a pack in use, without losing the original pack.
 
 The supplied roadmap and [Mango Display's feature page](https://mangodisplay.com/features/)
 are product references. FCC uses original UI, artwork and code. No Mango assets,
@@ -91,8 +96,10 @@ cache, unchanged fit/opacity, bounded decorations, reduced motion and low-power
 pause. Browser measurements establish a reference only; physical Samsung and
 Fire tablet responsiveness remains a device rollout check.
 
-No production deployment was part of this handoff. FCC 1.0.0 packages are
-built separately; the card and FCC OS images remain separate builds, and
-physical device checks remain open. See
+No production deployment was part of this handoff. The 1.0.0 packages are in
+`release/1.0.0/`, and the 1.0.1 packages plus `FCC-OS-Live-1.0.1-amd64.iso` are
+built in `release/1.0.1/` with matching `SHA256SUMS` (checked December 27,
+2026). The card and FCC OS images remain separate builds, and physical device
+checks remain open. See
 [TV profiles and visuals](TV_PROFILES_AND_VISUALS.md) for configuration and the
 owner's build handoff.

@@ -94,7 +94,7 @@ Every table carries the household id where relevant, and most rows carry
 | Groceries | `grocery_lists`, `grocery_items`, `inventory_items`, `meal_plans`, `meal_entries` | Multiple lists, categories, low-stock items, weekly plan |
 | Money | `bills`, `bill_payments`, `budgets`, `expenses` | Bills project occurrences; `autopay` is separate from "confirmed paid" |
 | Trips | `trips`, `trip_itinerary`, `trip_tasks`, `trip_packing`, `trip_meals`, `packing_templates` | Packing rows can own a chore assignment or a shopping item |
-| System | `notifications`, `idempotency`, `calendar_feeds`, `calendar_feed_events`, `schema_migrations` | Reminders, replay safety, subscribed calendars, schema history |
+| System | `notifications`, `push_subscriptions`, `idempotency`, `calendar_feeds`, `calendar_feed_events`, `schema_migrations` | Reminders, browser Web Push subscriptions tied to sessions, replay safety, subscribed calendars, schema history |
 | Branding | `branding` | A single row (`id = 1`) holding the installation's identity JSON and its revision. Deliberately outside every household table. |
 
 Three invariants worth stating explicitly:
@@ -195,6 +195,41 @@ rules above apply from the first request.
 `GET /api/devices` lists sessions with their device kind, profile and last
 activity; `DELETE /api/devices/:id` revokes one (administrators may revoke
 anyone's, other profiles only their own).
+
+## LAN HTTPS
+
+FCC can serve the app at a separate HTTPS address on the home network. This
+address is opt-in. It stays on the home network and is separate from public
+HTTPS.
+
+- **Configuration:** `localHttpsDomain`, `localHttpsPort` (default 9443),
+  `localHttpsCertFile` and `localHttpsKeyFile` select the listener. The
+  `FCC_LOCAL_HTTPS_*` environment variables override the config file. The host
+  name must be a bare DNS name and must differ from the public HTTPS host names.
+  The port must not collide with the Node server port or the public Caddy ports.
+- **Certificate checks:** before it starts the listener, FCC checks an
+  owner-supplied full-chain certificate and private key. The chain must validate
+  to the system trust store, the certificate must match the host name, the key
+  must match the certificate, and the certificate must not be expired.
+- **Listener:** a separate Caddy child process listens on one TCP port. It has
+  no HTTP redirect listener and no UDP listener. It proxies requests to the Node
+  server on loopback. If the files or Caddy are missing or invalid, Node and the
+  normal LAN HTTP listener still start, and Server setup shows the reason.
+- **Certificate reload and expiry:** a periodic check or the **Reload
+  certificate** button loads a valid replacement certificate without restarting
+  Node or public HTTPS. An invalid replacement is ignored while the current
+  certificate is valid. When the loaded certificate expires, only the LAN HTTPS
+  listener stops.
+- **Request boundary:** a forwarded request is classified as `lan` only when it
+  matches the configured LAN HTTPS origin, comes from the loopback proxy, and
+  has a single private or loopback client address in `X-Forwarded-For`. Other
+  forwarded requests are refused. `isHttpsRequest` sets Secure cookies and HSTS
+  for LAN HTTPS. Public-only checks keep using only the public origin.
+- **Server setup:** the LAN HTTPS card shows the current address, QR code,
+  certificate expiry and errors. It saves the LAN HTTPS fields, asks for a
+  restart, and reloads the certificate. Changes and reload are allowed only at
+  localhost on the server computer. The UI shows the private key file path, not
+  the private key contents.
 
 ## Subscribed calendars
 
@@ -396,7 +431,10 @@ because the household server has no cloud in front of it:
 - **Headers.** Every response carries `X-Content-Type-Options: nosniff`, a
   same-origin referrer policy, `X-Frame-Options: DENY`, a
   `frame-ancestors 'none'` CSP, a minimal `Permissions-Policy` and
-  `Cross-Origin-Opener-Policy: same-origin`. `script-src 'self'` holds because the
+  `Cross-Origin-Opener-Policy: same-origin`. The one exception is the Kiosk
+  Studio preview document (`/?kiosk=1&preview=1` on a local or LAN origin): it
+  sends `X-Frame-Options: SAMEORIGIN` and `frame-ancestors 'self'` so its
+  same-origin preview iframe can load. `script-src 'self'` holds because the
   theme boot file is emitted as `/theme-boot.js` rather than inlined; inline
   styles remain allowed because theme tokens are written as style attributes.
   HSTS is added only when the request arrived over HTTPS.
@@ -429,8 +467,10 @@ owed. The remaining approved phases are:
   offline cache) and cross-household guest invitations with RSVP are implemented.
   Write-capable Google Calendar, Microsoft 365 and CalDAV connections are also
   implemented, with encrypted credentials and server-enforced add-only child
-  permissions. Still open: email/push delivery and optional smart-assistant
-  adapters.
+  permissions. Browser Web Push delivery is implemented in 1.0.2 (VAPID keys
+  and subscriptions in SQLite, background reminder and alert scheduler). Still
+  open: email delivery, native closed-app push for Android and TV, and optional
+  smart-assistant adapters.
 - **Phase 6 hardening:** implemented — security headers/CSP and cookie flags,
   accessibility pass (skip link, landmarks, headings, reduced motion), installer
   script and a repeatable soak check. Still open: a formal third-party
@@ -438,4 +478,6 @@ owed. The remaining approved phases are:
 
 Each integration is designed to be optional: adapters write into the same
 `events` table, notifications gain delivery channels behind the existing
-`notifications` table, and nothing in the core path calls out to the network.
+`notifications` table (browser Web Push payloads are sent only to the
+configured browser push endpoint, encrypted for that browser), and nothing in
+the core path calls out to the network.

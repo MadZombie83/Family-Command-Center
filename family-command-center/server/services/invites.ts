@@ -58,9 +58,6 @@ export function createInvite(input: {
   guestName?: string | null;
   createdBy: string;
 }): { invite: EventInvite; token: string; path: string } {
-  const event = getEvent(input.eventId);
-  if (!event) throw ApiError.notFound('That event no longer exists');
-
   const token = newToken();
   const now = nowIso();
   const expiresAt = new Date(Date.now() + INVITE_DAYS * 86_400_000).toISOString();
@@ -102,8 +99,14 @@ export function inviteCountsByEvent(eventIds: string[]): Map<string, { total: nu
   return map;
 }
 
-export function revokeInvite(id: string): void {
-  const row = get<{ id: string }>('SELECT id FROM event_invites WHERE id = ?', id);
+export function revokeInvite(id: string, householdId: string): void {
+  const row = get<{ id: string }>(
+    `SELECT i.id FROM event_invites i
+       JOIN events e ON e.id = i.event_id
+      WHERE i.id = ? AND e.household_id = ?`,
+    id,
+    householdId,
+  );
   if (!row) throw ApiError.notFound('That invitation no longer exists');
   run('UPDATE event_invites SET revoked = 1 WHERE id = ?', id);
 }

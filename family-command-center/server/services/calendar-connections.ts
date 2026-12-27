@@ -1392,12 +1392,9 @@ export async function updateEventOnCalendar(
 
 /* A CalDAV item has its own URL, separate from the calendar collection. */
 async function deleteCaldavItem(href: string, row: ConnectionRow, config: AppConfig): Promise<void> {
-  const credentials = caldavCredentials(row, config);
-  const auth = Buffer.from(`${credentials.username}:${credentials.password}`).toString('base64');
-  const response = await fetch(href, {
+  const response = await caldavFetch(row, config, href, {
     method: 'DELETE',
-    headers: { authorization: `Basic ${auth}`, 'if-match': '*' },
-    signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),
+    headers: { 'if-match': '*' },
   });
   if (response.status !== 404 && response.status !== 410 && !response.ok) {
     throw new Error(`CalDAV server rejected the delete (${response.status})`);

@@ -28,7 +28,7 @@
  * Android SDK + JDK (the checkout's .tools copies are found automatically);
  * see scripts/build-android.mjs. The Tizen .wgt is unsigned.
  */
-import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, cpSync, createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -72,6 +72,15 @@ const run = (command, commandArgs, options = {}) => {
   }
   return result;
 };
+
+// Stream large artifacts (such as the multi-GB ISO) instead of buffering them.
+const sha256File = (file) => new Promise((resolve, reject) => {
+  const hash = createHash('sha256');
+  createReadStream(file)
+    .on('data', (chunk) => hash.update(chunk))
+    .on('end', () => resolve(hash.digest('hex')))
+    .on('error', reject);
+});
 
 if (!skipBuild) {
   console.log('==> Building the server and web client');
@@ -266,7 +275,15 @@ mkdirSync(windowsCaddyDir, { recursive: true });
 copyFileSync(windowsCaddy.binary, path.join(windowsCaddyDir, 'caddy.exe'));
 if (windowsCaddy.license) copyFileSync(windowsCaddy.license, path.join(windowsCaddyDir, 'LICENSE'));
 
-run('tar', ['-czf', path.join(releaseDir, linuxName), '-C', stageDir, '.']);
+// One top-level folder, so extracting does not spill into the current directory
+// and the instructions can say `cd family-command-center-<version>`.
+const linuxFolder = `family-command-center-${version}`;
+const linuxStageRoot = path.join(projectRoot, '.temp', 'linux-archive');
+const linuxStage = path.join(linuxStageRoot, linuxFolder);
+rmSync(linuxStageRoot, { recursive: true, force: true });
+mkdirSync(linuxStageRoot, { recursive: true });
+run('cp', ['-al', stageDir, linuxStage]);
+run('tar', ['-czf', path.join(releaseDir, linuxName), '-C', linuxStageRoot, linuxFolder]);
 run('zip', ['-qr', path.join(releaseDir, windowsName), '.'], { cwd: windowsStage });
 
 const artifacts = [path.join(releaseDir, linuxName), path.join(releaseDir, windowsName)];
@@ -356,7 +373,7 @@ if (existsSync(tizenWgt)) {
 
 const lines = [];
 for (const artifact of artifacts) {
-  const hash = createHash('sha256').update(readFileSync(artifact)).digest('hex');
+  const hash = await sha256File(artifact);
   lines.push(`${hash}  ${path.basename(artifact)}`);
 }
 writeFileSync(path.join(releaseDir, 'SHA256SUMS'), `${lines.join('\n')}\n`);

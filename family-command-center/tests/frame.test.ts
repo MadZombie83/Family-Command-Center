@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import type { InjectOptions } from 'fastify';
-import { client, login, setupHousehold, startServer, type TestServer } from './helpers.js';
+import { client, cookieFrom, injectClient, login, setupHousehold, startServer, type TestServer, type Client } from './helpers.js';
 import { hasImageMetadata } from '../server/lib/image-metadata.js';
 import {
   FRAME_DEFAULT_MAX_PHOTO_BYTES,
@@ -79,6 +79,7 @@ async function fixture() {
     dir,
     config: {
       webDistPath: web,
+      port: 8123,
       publicUrl: PUBLIC_ORIGIN,
       trustProxy: true,
       httpsDomain: 'fcc.example.test',
@@ -89,10 +90,20 @@ async function fixture() {
   return { server, dir, web, household, admin };
 }
 
-async function tabletSession(f: { server: TestServer; household: { body: { bootstrap: any } } }, userAgent = 'FamilyTablet/1.0') {
-  return (await login(f.server, f.household.body.bootstrap.me.id, '1234', 'web', {
-    'user-agent': userAgent,
-  })).client;
+const TABLET_ADDRESS = { remoteAddress: '192.168.1.50', authority: '192.168.1.50:8123' };
+
+async function tabletSession(
+  f: { server: TestServer; household: { body: { bootstrap: any } } },
+  userAgent = 'FamilyTablet/1.0',
+  remoteAddress = '192.168.1.50',
+): Promise<Client> {
+  const address = { remoteAddress, authority: `${remoteAddress}:8123` };
+  const anon = injectClient(f.server, { ...address, userAgent });
+  const res = await anon.post('/api/auth/login', {
+    profileId: f.household.body.bootstrap.me.id, secret: '1234', device: 'web',
+  });
+  if (res.status !== 200) throw new Error(`tablet login failed: ${res.status} ${await res.text()}`);
+  return injectClient(f.server, { ...address, userAgent, cookie: cookieFrom(res) });
 }
 
 function houseClient(server: TestServer, cookie: string) {
@@ -398,7 +409,7 @@ test('a manager deletes one TV screen, signs that TV out and keeps its photos an
   assert.equal(albumAfter.album.photoCount, 1, 'deleting a TV keeps its photos');
   assert.equal((await f.admin.del('/api/frame/devices/tv-hall')).status, 404, 'deleting the same TV again is not found');
 
-  const bedroomTablet = await tabletSession(f, 'BedroomTablet/1.0');
+  const bedroomTablet = await tabletSession(f, 'BedroomTablet/1.0', '192.168.1.51');
   const next = await bedroomTablet.put(
     '/api/frame/device',
     { key: 'tv-bedroom', kioskLocked: true },
@@ -574,6 +585,30 @@ test('an upload invite adds to one album, waits for approval and reads nothing',
   assert.equal((await guest(f.server, `/api/frame/invite/${'x'.repeat(43)}`)).statusCode, 404);
 });
 
+test('guest photo uploads are limited in the database only after the token is valid', async (t) => {
+  const f = await fixture();
+  t.after(() => f.server.close());
+  const album = (await (await f.admin.post('/api/frame/albums', { name: 'Guests' })).json()) as { id: string };
+  const invite = (await (await f.admin.post(`/api/frame/albums/${album.id}/invites`, { label: 'Guest' })).json()) as { token: string };
+
+  // Invalid, changing tokens are just 404 and never add limiter entries.
+  for (let index = 0; index < 70; index += 1) {
+    const token = 'x'.repeat(40) + String(index).padStart(3, '0');
+    const response = await guestUpload(f.server, token, jpeg);
+    assert.equal(response.statusCode, 404, `invalid token ${index + 1} is not rate limited`);
+  }
+  assert.equal((await guestUpload(f.server, invite.token, jpeg)).statusCode, 201,
+    'a real link still works after invalid probes');
+
+  // The valid link gets 60 attempts per hour, counted in the database.
+  for (let index = 0; index < 59; index += 1) {
+    const response = await guestUpload(f.server, invite.token, Buffer.from('not-a-photo'));
+    assert.equal(response.statusCode, 400, `valid link attempt ${index + 2} is checked`);
+  }
+  const limited = await guestUpload(f.server, invite.token, jpeg);
+  assert.equal(limited.statusCode, 429, 'the sixty-first upload from the link waits');
+});
+
 test('only Kiosk Studio screens count as TVs, and a tablet can be locked and unlocked', async (t) => {
   const f = await fixture();
   t.after(() => f.server.close());
@@ -666,6 +701,42 @@ test('only Kiosk Studio screens count as TVs, and a tablet can be locked and unl
   assert.deepEqual(remaining.screens.map((row) => row.key), ['tv-hall'], 'only the TV remains listed');
 });
 
+test('a TV profile session cannot read Family Frame management data or invite tokens', async (t) => {
+  const f = await fixture();
+  t.after(() => f.server.close());
+  const album = (await (await f.admin.post('/api/frame/albums', { name: 'Private album' })).json()) as { id: string };
+  assert.equal((await f.admin.upload(`/api/frame/albums/${album.id}/photos`, jpeg)).status, 201);
+  const invite = await f.admin.post(`/api/frame/albums/${album.id}/invites`, { label: 'Relative' });
+  assert.equal(invite.status, 201);
+  const inviteBody = (await invite.json()) as { token: string };
+  const profiles = (await (await f.admin.get('/api/profiles')).json()) as {
+    profiles: { id: string; role: string }[];
+  };
+  const adminProfile = profiles.profiles.find((row) => row.role === 'admin');
+  assert.ok(adminProfile);
+  const tv = await login(f.server, adminProfile.id, '1234', 'tv');
+  const chosen = await tv.client.post(
+    '/api/tv/profile',
+    { profileId: adminProfile.id, secret: '1234' },
+    { origin: f.server.base },
+  );
+  assert.equal(chosen.status, 200, await chosen.clone().text());
+  assert.equal((await (await tv.client.get('/api/bootstrap')).json() as { tvViewerMode: boolean }).tvViewerMode, true);
+
+  for (const url of [
+    '/api/frame/invites',
+    '/api/frame/albums',
+    `/api/frame/albums/${album.id}`,
+    '/api/frame/devices',
+    '/api/frame/storage',
+  ]) {
+    assert.equal((await tv.client.get(url)).status, 403, `${url} stays closed to a TV profile`);
+  }
+  assert.equal((await tv.client.get('/api/frame/slideshow')).status, 200);
+  const deniedInvites = await tv.client.get('/api/frame/invites');
+  assert.equal((await deniedInvites.text()).includes(inviteBody.token), false);
+});
+
 test('the server holds a tablet kiosk lock after cleared browser data and a changed address', async (t) => {
   const f = await fixture();
   t.after(() => f.server.close());
@@ -675,9 +746,18 @@ test('the server holds a tablet kiosk lock after cleared browser data and a chan
   const adminProfile = profiles.profiles.find((row) => row.role === 'admin');
   assert.ok(adminProfile);
 
-  const tablet = await login(f.server, adminProfile.id, '1234', 'web', {
-    'user-agent': 'KitchenTablet/1.0',
-  });
+  // The tablet signs in from its own network address. Its browser name is not
+  // trusted to keep the lock, so the test changes the browser name too.
+  const signInAtTablet = async (userAgent: string, device = 'web') => {
+    const anon = injectClient(f.server, { ...TABLET_ADDRESS, userAgent });
+    const res = await anon.post('/api/auth/login', {
+      profileId: adminProfile.id, secret: '1234', device,
+    });
+    assert.equal(res.status, 200, await res.clone().text());
+    const cookie = cookieFrom(res);
+    return { client: injectClient(f.server, { ...TABLET_ADDRESS, userAgent, cookie }), cookie };
+  };
+  const tablet = await signInAtTablet('KitchenTablet/1.0');
   const lock = await tablet.client.put(
     '/api/frame/device',
     { key: 'tablet-a', name: 'Kitchen Tablet', kioskLocked: true },
@@ -713,11 +793,10 @@ test('the server holds a tablet kiosk lock after cleared browser data and a chan
     'a locked tablet cannot unlock itself',
   );
 
-  // Clearing browser data removes cookies and local storage. A new session from
-  // the same browser is still locked, even with no screen key.
-  const fresh = await login(f.server, adminProfile.id, '1234', 'web', {
-    'user-agent': 'KitchenTablet/1.0',
-  });
+  // Clearing browser data removes cookies and local storage. A new session
+  // from the same address stays locked, even with another browser name and no
+  // screen key.
+  const fresh = await signInAtTablet('OtherBrowser/9.0');
   const freshBootstrap = await fresh.client.get('/api/bootstrap', { 'x-fcc-screen-key': 'new-browser-key' });
   assert.equal(
     ((await freshBootstrap.json()) as { kioskLocked: boolean }).kioskLocked,
@@ -725,23 +804,21 @@ test('the server holds a tablet kiosk lock after cleared browser data and a chan
     'a fresh sign-in after clearing browser data stays locked',
   );
   assert.equal((await fresh.client.get('/api/settings')).status, 403);
-  const signedOut = await client(f.server).get('/api/bootstrap', { 'user-agent': 'KitchenTablet/1.0' });
+  const signedOut = await injectClient(f.server, { ...TABLET_ADDRESS, userAgent: 'YetAnother/2.0' }).get('/api/bootstrap');
   assert.equal(
     ((await signedOut.json()) as { kioskLocked: boolean }).kioskLocked,
     true,
-    'the locked browser is recognised before sign-in too',
+    'the locked tablet is recognised before sign-in too',
   );
 
-  // Asking for TV mode in the address is also still the same locked browser.
-  const tvSpoof = await login(f.server, adminProfile.id, '1234', 'tv', {
-    'user-agent': 'KitchenTablet/1.0',
-  });
+  // Asking for TV mode in the address is also still the same locked tablet.
+  const tvSpoof = await signInAtTablet('ThirdBrowser/3.0', 'tv');
   const tvSpoofBootstrap = (await (await tvSpoof.client.get('/api/bootstrap')).json()) as {
     kioskLocked: boolean;
     device: string;
   };
   assert.equal(tvSpoofBootstrap.kioskLocked, true);
-  assert.equal(tvSpoofBootstrap.device, 'web', 'a locked browser does not become a TV session');
+  assert.equal(tvSpoofBootstrap.device, 'web', 'a locked tablet does not become a TV session');
   assert.equal((await tvSpoof.client.get('/api/settings')).status, 403);
 
   // Another device (the manager phone) stays unlocked and can unlock the tablet.
@@ -759,7 +836,7 @@ test('the server holds a tablet kiosk lock after cleared browser data and a chan
   const afterUnlock = (await (await fresh.client.get('/api/bootstrap')).json()) as { kioskLocked: boolean };
   assert.equal(afterUnlock.kioskLocked, false, 'unlocking from another device releases the tablet');
   assert.equal((await fresh.client.get('/api/settings')).status, 200);
-  const signedOutAfter = await client(f.server).get('/api/bootstrap', { 'user-agent': 'KitchenTablet/1.0' });
+  const signedOutAfter = await injectClient(f.server, { ...TABLET_ADDRESS, userAgent: 'KitchenTablet/1.0' }).get('/api/bootstrap');
   assert.equal(((await signedOutAfter.json()) as { kioskLocked: boolean }).kioskLocked, false);
 });
 

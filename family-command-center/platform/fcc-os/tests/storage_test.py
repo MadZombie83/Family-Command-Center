@@ -32,6 +32,15 @@ class BootStorageTests(unittest.TestCase):
         self.assertIn('No fcc-persistence volume was found', missing)
         self.assertIn('has not started', missing)
         self.assertIn('Temporary live mode', missing)
+        # ProtectSystem=strict with ReadWritePaths bind-mounts /var/lib/fcc from
+        # the live root inside the guard's namespace. findmnt then reports the
+        # path as a mount target with the live root filesystem type, but the
+        # persistence volume is still missing.
+        for root_fstype in ['overlay', 'tmpfs', 'squashfs']:
+            bound = module.check_mount({'target': '/var/lib/fcc', 'fstype': root_fstype, 'options': 'rw,relatime'}, 'persistent', 1024**3)
+            self.assertIn('No fcc-persistence volume was found', bound)
+            self.assertIn('Temporary live mode', bound)
+            self.assertNotIn('ext4', bound)
         self.assertNotIn('Temporary live mode', module.check_mount({'target': '/var/lib/fcc', 'fstype': 'ext4', 'options': 'ro'}, 'persistent', 1024**3))
         self.assertNotIn('Temporary live mode', module.check_mount({'target': '/var/lib/fcc', 'fstype': 'ext4', 'options': 'rw'}, 'persistent', 1024))
 

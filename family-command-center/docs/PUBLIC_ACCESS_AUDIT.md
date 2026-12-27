@@ -5,16 +5,17 @@ phase on November 17, 2026. It builds on the checkout's existing installation,
 calendar, desktop, TV and Shared HTTPS work. Production Windows deployment and
 external cellular verification remain pending.
 
-## Current status (1.0.0, December 17, 2026)
+## Current status (1.0.2, December 27, 2026)
 
 This remains the November 17 public-access review. The route boundary and
 invitation lifecycle below are unchanged. FCC runs on the household Windows
 server behind Caddy at a public HTTPS address, so the Windows deployment part of
 the first paragraph is no longer pending. The 61-test count under "Verification
-record" is the baseline for this review, not the 1.0.0 suite. The open security
+record" is the baseline for this review, not the 1.0.1 suite. The open security
 and rollout items at the end still need a fresh check; this note is not new
-verification. The 1.0.0 guided setup keeps the same setup route and local-only
-access boundary.
+verification. The 1.0.1 guided setup keeps the same setup route and local-only
+access boundary, and the candidate adds a separate LAN-only HTTPS boundary with
+tighter session, redirect credential and download handling.
 
 The Carribrary comparison used the versioned 2.0.63 source at
 `/path/to/carribrary`.

@@ -99,7 +99,14 @@ database snapshots include them. Imported photos have metadata removed. Each
 uploaded or copied pack can use `condition` to show all sixteen photos, or
 `cloudy-under-animation` to use its cloudy photos under animated rain or snow;
 the original uses the latter. A copy keeps the source pack's mode. The original
-pack cannot be changed or removed. Uploading never activates a pack: choose it
+pack cannot be changed or removed. A manager can remove any uploaded pack from
+the always-visible **Remove pack** button or from the **Installed packs** list.
+The list removes a pack without first selecting it as the draft background,
+including a pack that is currently in use. Removal deletes its stored photos and returns the household background to
+the original pack while keeping fit, position, tint, blur and panel opacity.
+A device whose private look names the removed pack also returns to the original
+pack, and stale image requests fall back to the original scenes. Uploading never
+activates a pack: choose it
 and use the Appearance apply button. Replacing a photo in a pack that is already
 in use refreshes screens using it. A replacement marks the pack as edited and
 adds a separate edited-pack notice to downloads; review its attribution and

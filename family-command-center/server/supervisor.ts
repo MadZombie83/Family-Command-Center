@@ -1,6 +1,6 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 
@@ -15,6 +15,8 @@ import path from 'node:path';
  * <data>/control.token; the token is created with owner-only permissions.
  */
 
+if (process.platform !== 'win32') process.umask(0o077);
+
 const root = process.env.FCC_ROOT ? path.resolve(process.env.FCC_ROOT) : process.cwd();
 const dataDir = process.env.FCC_DATA_DIR ? path.resolve(process.env.FCC_DATA_DIR) : path.join(root, 'data');
 const port = Number(process.env.FCC_PORT ?? 8123);
@@ -24,8 +26,16 @@ const tokenFile = path.join(dataDir, 'control.token');
 const pidFile = path.join(dataDir, 'supervisor.pid');
 const logFile = path.join(dataDir, 'logs', 'server.log');
 
-mkdirSync(path.join(dataDir, 'logs'), { recursive: true });
-mkdirSync(path.dirname(logFile), { recursive: true });
+for (const dir of [dataDir, path.join(dataDir, 'logs'), path.dirname(logFile)]) {
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  if (process.platform !== 'win32') {
+    try {
+      chmodSync(dir, 0o700);
+    } catch {
+      /* The folder may belong to another account on a shared host. */
+    }
+  }
+}
 
 if (!existsSync(serverEntry)) {
   console.error(`Family Command Center server build is missing: ${serverEntry}`);
@@ -34,7 +44,7 @@ if (!existsSync(serverEntry)) {
 
 const token = randomBytes(32).toString('base64url');
 writeFileSync(tokenFile, `${token}\n`, { mode: 0o600 });
-writeFileSync(pidFile, `${process.pid}\n`);
+writeFileSync(pidFile, `${process.pid}\n`, { mode: 0o600 });
 
 let child: ChildProcess | null = null;
 let state: 'starting' | 'running' | 'stopping' | 'stopped' | 'restarting' | 'error' = 'stopped';
@@ -46,7 +56,16 @@ let restartCount = 0;
 let restartTimer: NodeJS.Timeout | null = null;
 let adopted = false;
 
-const log = createWriteStream(logFile, { flags: 'a' });
+const log = createWriteStream(logFile, { flags: 'a', mode: 0o600 });
+if (process.platform !== 'win32') {
+  for (const file of [tokenFile, pidFile, logFile]) {
+    try {
+      chmodSync(file, 0o600);
+    } catch {
+      /* file may not exist yet */
+    }
+  }
+}
 log.write(`\n[${new Date().toISOString()}] supervisor ${process.pid} starting\n`);
 
 function writeLog(message: string): void {

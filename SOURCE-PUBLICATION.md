@@ -56,3 +56,21 @@ excluded from the source tree.
 ## Public repository and unified downloads — December 20, 2026
 
 Family Command Center is now a public repository and the single published home for its source, release notes and downloads. The 1.0.0 preview release in [GitHub Releases](https://github.com/MadZombie83/Family-Command-Center/releases) holds every package, checksum and the split FCC OS live ISO parts. The separate Family-Command-Center-Downloads repository was retired after its downloads moved here. The repository keeps the Carribrary-style layout and the FCC Source-Available Proprietary License, version 1.0.
+
+## 1.0.2 source and packages — December 27, 2026
+
+Updated the application source and documentation for 1.0.2. The snapshot includes
+the 1.0.1 changes (opt-in LAN HTTPS, Family Frame upload and storage controls,
+Kiosk Studio text scaling, shared spending totals, scene pack removal and security
+hardening) and the 1.0.2 self-hosted browser Web Push, local VAPID keys, session-bound
+subscriptions, background reminder and weather-alert scheduler, and updated
+honest-limit documentation. The VAPID contact defaults to the project support
+address and can be set with `FCC_PUSH_SUBJECT` or `pushSubject`.
+
+The 1.0.2 preview release holds the Linux, Windows, macOS, Raspberry Pi, Android,
+Google TV, Roku and Tizen packages plus SHA-256 checksums. No FCC OS ISO is part
+of this build. Browser push passed automated and headless-browser checks, but it
+is not yet verified on a real phone with the app closed. The Android app and TV
+clients do not receive closed-app push. Runtime databases, household data,
+signing material, built packages and private local history remain excluded
+from the source tree.

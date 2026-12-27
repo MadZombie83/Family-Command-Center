@@ -100,13 +100,13 @@ export function DashboardPage({ tv }: { tv: boolean }) {
                     <small>appointment{(data?.appointments.length ?? 0) === 1 ? '' : 's'}</small>
                   </>
                 }
-                sub={`${profiles.length} in the household`}
+                sub={`${profiles.length} family member${profiles.length === 1 ? '' : 's'}`}
               />
               <Stat
                 icon="clock"
                 accent="purple"
                 label="Next event"
-                value={nextEvent ? timeLabel(nextEvent.startsAt, timezone, settings?.use24Hour) : '—'}
+                value={nextEvent ? (nextEvent.allDay ? 'All day' : timeLabel(nextEvent.startsAt, timezone, settings?.use24Hour)) : '—'}
                 sub={nextEvent ? `${nextEvent.title}` : 'Nothing on the calendar'}
               />
             </>
@@ -117,7 +117,7 @@ export function DashboardPage({ tv }: { tv: boolean }) {
               accent="green"
               label="Chores due"
               value={`${data?.choresDueToday ?? 0}`}
-              sub={`${data?.choresDoneToday ?? 0} of ${data?.choresDueToday ?? 0} done today`}
+              sub={`${Math.max(0, (data?.choresDueToday ?? 0) - (data?.choresDoneToday ?? 0))} left of ${data?.choresDueToday ?? 0}`}
               progress={percent(data?.choresDoneToday ?? 0, data?.choresDueToday ?? 0)}
             />
           ) : null}

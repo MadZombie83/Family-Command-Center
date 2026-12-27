@@ -3,7 +3,7 @@ import { z } from 'zod';
 import qrcode from 'qrcode-generator';
 import type { AppConfig } from '../config.js';
 import { get, run, tx } from '../db.js';
-import { requireAuth } from '../auth/guards.js';
+import { isHttpsRequest, requireAuth } from '../auth/guards.js';
 import { requestBoundary } from '../auth/request-boundary.js';
 import { createSession, serializeCookie, SESSION_COOKIE, sessionStillActive, tokenHash } from '../auth/session.js';
 import { newId, newToken, newNumericCode } from '../lib/ids.js';
@@ -110,7 +110,7 @@ export default async function deviceConnectRoutes(app: FastifyInstance, config: 
       run("UPDATE device_connections SET status='redeemed' WHERE id=?", row.id);
       return sessionToken;
     });
-    const secure = requestBoundary(request).kind === 'public';
+    const secure = isHttpsRequest(request);
     reply.header('Set-Cookie', serializeCookie(SESSION_COOKIE, session, { maxAgeSeconds: config.sessionDays * 86400, secure }));
     return { ok: true };
   });

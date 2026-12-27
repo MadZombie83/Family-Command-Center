@@ -2,9 +2,10 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AppConfig } from '../config.js';
 import { get } from '../db.js';
+import { ApiError } from '../lib/http.js';
 import { requireAuth, requirePermission, assertSameOrigin } from '../auth/guards.js';
 import { createInvite, guestView, listInvites, respondToInvite, revokeInvite } from '../services/invites.js';
-import { getEvent } from '../services/events.js';
+import { getEventForHousehold } from '../services/events.js';
 import { localDate } from '../lib/time.js';
 import { requestBoundary } from '../auth/request-boundary.js';
 import { commit } from '../http/helpers.js';
@@ -70,8 +71,12 @@ export default async function inviteRoutes(app: FastifyInstance, config: AppConf
   /* ---------------------------- managing invites ---------------------------- */
 
   app.get('/api/events/:id/invites', async (request) => {
-    requireAuth(request);
+    const ctx = requireAuth(request);
+    requirePermission(ctx, 'invite_guests');
     const { id } = z.object({ id: z.string() }).parse(request.params);
+    if (!getEventForHousehold(id, ctx.household.id)) {
+      throw ApiError.notFound('That event no longer exists');
+    }
     return { invites: listInvites(id) };
   });
 
@@ -81,7 +86,7 @@ export default async function inviteRoutes(app: FastifyInstance, config: AppConf
     requirePermission(ctx, 'invite_guests');
     const { id } = z.object({ id: z.string() }).parse(request.params);
     const body = createSchema.parse(request.body);
-    const event = getEvent(id);
+    const event = getEventForHousehold(id, ctx.household.id);
     if (!event) {
       reply.code(404);
       return { error: 'not_found', message: 'That event no longer exists' };
@@ -102,7 +107,7 @@ export default async function inviteRoutes(app: FastifyInstance, config: AppConf
     const ctx = requireAuth(request);
     requirePermission(ctx, 'invite_guests');
     const { id } = z.object({ id: z.string() }).parse(request.params);
-    revokeInvite(id);
+    revokeInvite(id, ctx.household.id);
     commit(['calendar'], ctx.profile.id);
     return { ok: true };
   });

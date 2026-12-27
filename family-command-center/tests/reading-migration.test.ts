@@ -93,8 +93,9 @@ function schemaState(file: string) {
  * columns (26), the bound TV session key (27), the weather-provider cache
  * columns (28), the scene pack tables (29), the reward-history foreign key
  * change (30), the kiosk screen lock (31), the server-held tablet kiosk lock
- * (32) or photo copies and storage limits (33), so all of them are undone: this
- * is what a household held before those releases.
+ * (32), photo copies and storage limits (33) or Web Push subscriptions (34),
+ * so all of them are undone: this is what a household held before those
+ * releases.
  */
 function downgradeToLegacy(file: string) {
   const db = new DatabaseSync(file);
@@ -120,7 +121,8 @@ function downgradeToLegacy(file: string) {
       DROP TABLE reward_requests;
       ${legacyRewardRequestsTableSql()};
       ${legacyRewardRequestsIndexSql()};
-      DELETE FROM schema_migrations WHERE version IN (19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33);
+      DROP TABLE IF EXISTS push_subscriptions;
+      DELETE FROM schema_migrations WHERE version IN (19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34);
     `);
     db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
   } finally {
@@ -248,7 +250,7 @@ test('a 0.9.3 household keeps its Carribrary links and data through the scopes m
 
   const applied = schemaState(dbFile);
   // 0.9.4 and later migrations run in order; the reading data is the point.
-  assert.equal(applied.version, 33, 'the new server applied every migration after 0.9.3');
+  assert.equal(applied.version, 34, 'the new server applied every migration after 0.9.3');
   assert.deepEqual(applied.scopeMigrations, [SCOPE_MIGRATION]);
   assert.equal(applied.linkColumns.includes('scopes'), true, 'reader_links gained the scopes column');
   assert.equal(applied.previewColumns.includes('scopes'), true, 'reader_link_previews gained the scopes column');

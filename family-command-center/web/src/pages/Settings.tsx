@@ -596,7 +596,7 @@ export function SettingsPage() {
   };
 
   const downloadBackup = async () => {
-    const response = await fetch('/api/admin/backup', { credentials: 'same-origin' });
+    const response = await fetch('/api/admin/backup', { method: 'POST', credentials: 'same-origin' });
     if (!response.ok) {
       notify('Backup failed', 'error');
       return;

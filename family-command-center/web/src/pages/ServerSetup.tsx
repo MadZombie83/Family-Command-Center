@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { HouseholdAccess } from '../components/HouseholdAccess.js';
 import { ConnectionPanel } from '../components/ConnectionPanel.js';
+import { LocalHttpsCard, type LocalHttpsView } from '../components/LocalHttpsCard.js';
 import { Icon } from '../components/Icon.js';
 import { Field, Page, Panel, Stat, Toggle } from '../components/ui.js';
 import { api, ApiError } from '../lib/api.js';
@@ -29,6 +30,7 @@ interface InstallationView {
     caddyVersion: string | null;
     caddyCandidates: { path: string; source: 'configured' | 'bundled' | 'system'; version: string }[];
   };
+  localHttps: LocalHttpsView;
   google: { clientId: string | null; hasSecret: boolean };
   microsoft: { clientId: string | null; hasSecret: boolean; tenant: string };
   environmentOverrides: string[];
@@ -519,6 +521,16 @@ export function ServerSetupPage() {
           </p>
         </Panel>
 
+        <LocalHttpsCard
+          localHttps={installation?.localHttps ?? null}
+          environmentOverrides={installation?.environmentOverrides ?? []}
+          busy={busy}
+          setBusy={setBusy}
+          refresh={refresh}
+          notify={notify}
+          localSetup={localSetup}
+        />
+
         {bootstrap?.appliance ? <Panel title="Power" subtitle="Shut the computer down without its power button" icon="zap" accent="amber">
           <div className="setting-row__desc">
             Use this before you unplug or move the computer. Family Command Center stops first, so saved changes reach the
@@ -631,7 +643,7 @@ export function ServerSetupPage() {
                     ))}
                   </select>
                 </Field>
-                <Field label="Or enter the Caddy program path" hint="The file is usually named caddy or caddy.exe">
+                <Field label="Or enter the Caddy program path" hint="Use a caddy or caddy.exe program in a standard folder such as /usr/bin, /usr/local/bin or on PATH">
                   <input
                     className="input"
                     value={form.caddyPath}

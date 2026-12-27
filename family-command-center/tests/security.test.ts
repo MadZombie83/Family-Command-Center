@@ -28,6 +28,71 @@ test('every response carries the hardening headers', async (t) => {
   assert.equal(res.headers.get('cache-control'), 'no-store');
 });
 
+test('only the Kiosk Studio preview document may be framed, and only by this origin', async (t) => {
+  const server = await startServer();
+  t.after(async () => server.close());
+  const { admin } = await setupHousehold(server);
+
+  const preview = await admin.get('/?kiosk=1&page=overview&preview=1');
+  assert.equal(preview.status, 200);
+  assert.equal(preview.headers.get('x-frame-options'), 'SAMEORIGIN');
+  const previewCsp = preview.headers.get('content-security-policy') ?? '';
+  assert.match(previewCsp, /frame-ancestors 'self'/);
+  assert.doesNotMatch(previewCsp, /frame-ancestors 'none'/);
+  assert.match(previewCsp, /script-src 'self'/);
+  assert.equal(preview.headers.get('x-content-type-options'), 'nosniff');
+
+  // A HEAD probe of the preview document gets the same relaxed headers.
+  const head = await fetch(`${server.base}/?kiosk=1&page=overview&preview=1`, {
+    method: 'HEAD', headers: { cookie: admin.cookie },
+  });
+  assert.equal(head.status, 200);
+  assert.equal(head.headers.get('x-frame-options'), 'SAMEORIGIN');
+  assert.match(head.headers.get('content-security-policy') ?? '', /frame-ancestors 'self'/);
+
+  // The same app page without a preview query, a non-root path, a normal app
+  // route and an API response keep the strict frame policy.
+  for (const url of [
+    '/?kiosk=1&page=overview', '/index.html?kiosk=1&preview=1', '/settings', '/api/kiosk/me?preview=1',
+  ]) {
+    const response = await admin.get(url);
+    assert.equal(response.headers.get('x-frame-options'), 'DENY', url);
+    assert.match(response.headers.get('content-security-policy') ?? '', /frame-ancestors 'none'/, url);
+  }
+});
+
+test('a LAN preview request may be framed, and a public request with the preview query keeps the strict frame policy', async (t) => {
+  const lan = await startServer({ config: { port: 8123 } });
+  t.after(async () => lan.close());
+  const { cookie } = await setupHousehold(lan);
+  const lanPreview = await lan.app.inject({
+    method: 'GET', url: '/?kiosk=1&page=overview&preview=1', remoteAddress: '127.0.0.1',
+    headers: { host: '192.168.1.50:8123', cookie },
+  });
+  assert.equal(lanPreview.statusCode, 200);
+  assert.equal(lanPreview.headers['x-frame-options'], 'SAMEORIGIN');
+  assert.match(String(lanPreview.headers['content-security-policy']), /frame-ancestors 'self'/);
+
+  const server = await startServer({ config: {
+    httpsDomain: 'family.example.test', publicUrl: 'https://family.example.test', trustProxy: true,
+  } });
+  t.after(async () => server.close());
+
+  const response = await server.app.inject({
+    method: 'GET', url: '/?kiosk=1&preview=1', remoteAddress: '127.0.0.1',
+    headers: {
+      host: 'family.example.test', 'x-forwarded-host': 'family.example.test',
+      'x-forwarded-proto': 'https', 'x-forwarded-for': '203.0.113.10',
+    },
+  });
+  assert.equal(response.statusCode, 200, response.body);
+  assert.match(response.body, /Use the private link/);
+  assert.equal(response.headers['x-frame-options'], 'DENY');
+  assert.match(String(response.headers['content-security-policy']), /frame-ancestors 'none'/);
+});
+
+
+
 test('session cookies are HttpOnly, SameSite=Lax and Secure only over HTTPS', async (t) => {
   const server = await startServer({ config: {
     httpsDomain: 'family.example.test', publicUrl: 'https://family.example.test',

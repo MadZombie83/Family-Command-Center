@@ -75,6 +75,13 @@ Local server discovery uses `@homebridge/ciao` (MIT, copyright 2020 Andreas
 Bauer), from https://github.com/homebridge/ciao. Its licence is retained in
 `node_modules/@homebridge/ciao/LICENSE` and `docs/licenses/ciao.txt`.
 
+Browser Web Push uses `web-push` 3.6.7 (Mozilla Public License 2.0, copyright
+2015 Marco Castelluccio), from https://github.com/web-push-libs/web-push. Its
+licence text is retained in `node_modules/web-push/LICENSE` and
+`docs/licenses/web-push.txt`. Its MIT-licensed dependencies (`asn1.js`,
+`http_ece`, `https-proxy-agent`, `jws`, `minimist`) keep their licence files in
+the packaged `node_modules` directories.
+
 ## Fonts
 
 The three bundled typefaces are self-hosted so the app works offline. Each is

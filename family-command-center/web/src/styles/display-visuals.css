@@ -12,6 +12,15 @@
 .weather-mini{font-size:18px;color:var(--text-2);padding:10px 0;}.display-visual-settings{margin:20px 0;}.weather-preview{position:relative;width:100%;max-width:640px;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#0b1220;isolation:isolate;}.weather-preview img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}.weather-preview canvas{position:absolute;inset:0;width:100%;height:100%;}.weather-preview__label{position:absolute;left:10px;bottom:8px;font-size:12px;letter-spacing:.02em;color:rgba(240,246,252,.82);text-shadow:0 1px 3px rgba(0,0,0,.65);}.effect-toggles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;}.effect-toggles label{display:flex;gap:8px;align-items:center;}
 
 .weather-credit[data-sleeping="true"]{visibility:hidden;}
-.weather-credit{position:fixed;right:10px;bottom:8px;z-index:2;padding:4px 8px;border-radius:6px;background:rgba(var(--panel-rgb),.9);color:var(--text-2);font-size:12px;pointer-events:auto;}
+.weather-credit{position:fixed;right:10px;bottom:8px;z-index:2;max-width:calc(100vw - 20px);padding:4px 8px;border-radius:6px;background:rgba(var(--panel-rgb),.9);color:var(--text-2);font-size:12px;line-height:1.35;overflow-wrap:anywhere;pointer-events:auto;}
 html[data-mode='tv'] .weather-credit{font-size:17px;bottom:92px;}
+@media (max-width:860px){
+  /* Keep the weather credit above the phone tab bar and inside the screen. */
+  html[data-mode='web'] .weather-credit{left:10px;right:10px;bottom:calc(var(--mobile-nav-h) + var(--safe-bottom) + 8px);max-width:none;padding:5px 10px;background:rgba(var(--panel-rgb),.94);}
+  /* Reserve page room so the last controls can scroll clear of the credit and tab bar. */
+  html[data-mode='web'] body:has(.weather-credit) .app-main{padding-bottom:calc(var(--mobile-nav-h) + var(--safe-bottom) + 88px);}
+  html[data-mode='web']:has(.weather-credit){scroll-padding-bottom:calc(var(--mobile-nav-h) + var(--safe-bottom) + 104px);}
+  html[data-mode='web'] body:has(.weather-credit) .toast-stack{bottom:calc(var(--mobile-nav-h) + var(--safe-bottom) + 80px);}
+  body:has(.mobile-more__backdrop) .weather-credit{visibility:hidden;}
+}
 

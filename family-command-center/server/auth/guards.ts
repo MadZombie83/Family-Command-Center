@@ -16,7 +16,7 @@ import { SCENE_CONDITIONS, SCENE_PHASES } from '../../shared/scene-packs.js';
 import { isTvInteractiveAction, screenKeyFromRequest, tvDevicePreferences } from './tv-interaction.js';
 import { FAMILY_READ_ONLY_MESSAGE, familyRouteAccess } from './tv-family-policy.js';
 import { kioskDeviceFingerprint } from './kiosk-lock.js';
-import { isKioskLocked } from '../services/frame.js';
+import { isKioskLocked, upgradeKioskFingerprint } from '../services/frame.js';
 
 export interface AuthContext {
   profile: Profile;
@@ -49,7 +49,13 @@ export interface AuthContext {
 const cache = new WeakMap<FastifyRequest, AuthContext | null>();
 const sceneImageReadPattern = new RegExp(`^/api/scene-packs/[^/]+/images/(?:${SCENE_CONDITIONS.join('|')})/(?:${SCENE_PHASES.join('|')})$`);
 
-export function isSecureRequest(request: FastifyRequest): boolean {
+/** True for public HTTPS and LAN HTTPS requests; used for cookie flags and HSTS. */
+export function isHttpsRequest(request: FastifyRequest): boolean {
+  return requestBoundary(request).scheme === 'https';
+}
+
+/** True only for the public reverse-proxy boundary. */
+export function isPublicRequest(request: FastifyRequest): boolean {
   return requestBoundary(request).kind === 'public';
 }
 
@@ -117,13 +123,19 @@ export function optionalAuth(request: FastifyRequest): AuthContext | null {
   const kioskFingerprint = session.device === 'tv' ? '' : session.kiosk_fingerprint;
   const kioskLocked = session.device === 'tv'
     // A TV session created on a locked browser by opening ?tv=1 still matches
-    // the locked row's fingerprint. A real television has its own browser name.
+    // the locked row's fingerprint.
     ? isKioskLocked(owner.household_id, { fingerprint: currentFingerprint })
     : isKioskLocked(owner.household_id, {
         key: screenKeyFromRequest(request),
         fingerprint: currentFingerprint,
         sessionFingerprint: session.kiosk_fingerprint,
       });
+  // Older locked rows saved a fingerprint that included the browser name.
+  // When a locked session still matches that old value, replace it with the
+  // network-only fingerprint so a browser change cannot drop the lock later.
+  if (kioskLocked && session.device !== 'tv' && kioskFingerprint && !kioskFingerprint.startsWith('v2:')) {
+    upgradeKioskFingerprint(owner.household_id, kioskFingerprint, currentFingerprint);
+  }
   // A television is for watching the household, not administering it. Strip
   // every mutating permission for TV sessions while the household keeps the
   // optional TV editing lock on (the default). The request hook in app.ts also
@@ -167,7 +179,7 @@ export function optionalAuth(request: FastifyRequest): AuthContext | null {
     householdInvitationId: session.household_invite_id,
     device: session.device,
     kind: session.kind,
-    secure: isSecureRequest(request),
+    secure: isPublicRequest(request),
     tvInteractionMode,
     tvPinInput: tvPreferences?.pinInput ?? 'hybrid',
     kioskLocked,
@@ -186,11 +198,16 @@ export function requireAuth(request: FastifyRequest): AuthContext {
   if (!ctx) throw ApiError.unauthorized();
   if (ctx.tvViewerMode) {
     const route = request.url.split('?')[0];
-    // A signed-in viewer may read the household feed their own kiosk pages
-    // render, plus their own day, the cookbook those pages show and the family
-    // photos the kiosk shows. Reads are GET only: every write stays blocked below.
-    const pageRead = request.method === 'GET'
-      && (request.url.startsWith('/api/frame/') || request.url.startsWith('/api/recipes'));
+    // A signed-in viewer may read only the frame display and the cookbook its
+    // kiosk pages render. Family Frame management reads (invites, albums,
+    // screens, storage) stay on a phone or computer. Reads are GET only: every
+    // write stays blocked below.
+    const frameViewRead = request.method === 'GET' && (
+      route === '/api/frame/device'
+      || route === '/api/frame/slideshow'
+      || /^\/api\/frame\/photos\/[^/]+\/file$/.test(route)
+    );
+    const pageRead = frameViewRead || (request.method === 'GET' && request.url.startsWith('/api/recipes'));
     // The grocery list read belongs only to the reviewed ingredient flow on an
     // interactive screen for a profile allowed to edit groceries.
     const groceryRead = request.method === 'GET' && route === '/api/groceries'

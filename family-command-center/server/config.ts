@@ -1,5 +1,5 @@
 import { isSharedHostname } from './shared-sites.js';
-import { readFileSync, existsSync, mkdirSync } from 'node:fs';
+import { chmodSync, readFileSync, existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 
@@ -36,6 +36,14 @@ export interface AppConfig {
   httpsPort: number;
   /** Local port Caddy uses for HTTP/ACME. Routers forward external 80 here. */
   httpPort: number;
+  /** Optional bare DNS name for the separate LAN-only HTTPS origin. */
+  localHttpsDomain: string | null;
+  /** TCP port for the LAN-only HTTPS listener; never public. */
+  localHttpsPort: number;
+  /** Full-chain PEM certificate path; relative paths resolve from dataDir. */
+  localHttpsCertFile: string | null;
+  /** PEM private key path; relative paths resolve from dataDir. */
+  localHttpsKeyFile: string | null;
   /** Optional explicit Caddy binary path; packaged installs use ./caddy/caddy. */
   caddyBinary: string | null;
   sharedHttpsDomain?: string | null;
@@ -44,6 +52,8 @@ export interface AppConfig {
   microsoftClientId: string | null;
   microsoftClientSecret: string | null;
   microsoftTenant: string;
+  /** VAPID contact for Web Push: an https: URL or mailto: address. */
+  pushSubject?: string;
 }
 
 /**
@@ -91,6 +101,40 @@ function readConfigFile(): Partial<AppConfig> {
   return config;
 }
 
+/** Default VAPID contact: the project's published support address. */
+export const DEFAULT_PUSH_SUBJECT = 'mailto:chezburbermerch@gmail.com';
+
+/**
+ * Push services require a contact URI in the VAPID token. Apple rejects a
+ * localhost subject, so accept only a real mailto address or public https URL.
+ */
+export function normalizePushSubject(value?: string | null): string {
+  const raw = (value ?? '').trim();
+  if (!raw) return DEFAULT_PUSH_SUBJECT;
+  const fail = (): never => {
+    throw new Error('FCC_PUSH_SUBJECT (pushSubject) must be a mailto: address or an https: URL that Apple and Mozilla push services accept.');
+  };
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return fail();
+  }
+  if (url.protocol === 'mailto:') {
+    const address = decodeURIComponent(url.pathname);
+    if (!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(address)) return fail();
+    const domain = address.slice(address.lastIndexOf('@') + 1).toLowerCase();
+    if (domain === 'localhost' || domain.endsWith('.localhost')) return fail();
+    return `mailto:${address}`;
+  }
+  if (url.protocol === 'https:') {
+    const host = url.hostname.toLowerCase();
+    if (!host.includes('.') || host === 'localhost' || host.endsWith('.localhost') || host === '127.0.0.1') return fail();
+    return url.href;
+  }
+  return fail();
+}
+
 function normalizePublicOrigin(value: string): string {
   try {
     const url = new URL(value);
@@ -99,6 +143,36 @@ function normalizePublicOrigin(value: string): string {
     return url.origin;
   } catch {
     throw new Error('FCC_PUBLIC_URL must be a complete HTTP or HTTPS origin without a path, credentials, query or fragment.');
+  }
+}
+
+/** Which existing listener port a configured LAN HTTPS port would collide with. */
+export function localHttpsPortConflict(
+  localHttpsPort: number,
+  internalPort: number,
+  httpsPort: number,
+  httpPort: number,
+): 'internal' | 'https' | 'http' | null {
+  if (localHttpsPort === internalPort) return 'internal';
+  if (localHttpsPort === httpsPort) return 'https';
+  if (localHttpsPort === httpPort) return 'http';
+  return null;
+}
+
+/** True when a LAN HTTPS host name matches any public host or public URL host. */
+export function localHttpsHostOverlap(
+  localHttpsDomain: string | null | undefined,
+  publicHosts: Array<string | null | undefined>,
+  publicUrl?: string | null,
+): boolean {
+  if (!localHttpsDomain) return false;
+  const domain = localHttpsDomain.toLowerCase();
+  if (publicHosts.some((host) => host && host.toLowerCase() === domain)) return true;
+  if (!publicUrl) return false;
+  try {
+    return new URL(publicUrl).hostname.toLowerCase() === domain;
+  } catch {
+    return false;
   }
 }
 
@@ -119,11 +193,22 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
       `FCC_HTTPS_DOMAIN must be a bare public hostname such as family.example.com (received ${httpsDomain})`,
     );
   }
+  const localHttpsDomain = (process.env.FCC_LOCAL_HTTPS_DOMAIN ?? file.localHttpsDomain ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/\.$/, '') || null;
+  if (localHttpsDomain && !isSharedHostname(localHttpsDomain)) {
+    throw new Error(
+      `FCC_LOCAL_HTTPS_DOMAIN must be a bare DNS hostname such as fcc-lan.example.com (received ${localHttpsDomain})`,
+    );
+  }
   const httpsPort = Number(process.env.FCC_HTTPS_PORT ?? file.httpsPort ?? 8443);
   const httpPort = Number(process.env.FCC_HTTP_PORT ?? file.httpPort ?? 8080);
+  const localHttpsPort = Number(process.env.FCC_LOCAL_HTTPS_PORT ?? file.localHttpsPort ?? 9443);
   for (const [label, value] of [
     ['FCC_HTTPS_PORT', httpsPort],
     ['FCC_HTTP_PORT', httpPort],
+    ['FCC_LOCAL_HTTPS_PORT', localHttpsPort],
   ] as const) {
     if (!Number.isInteger(value) || value < 1 || value > 65535) {
       throw new Error(`${label} must be a port between 1 and 65535`);
@@ -134,6 +219,12 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
   }
   if (httpsDomain && httpPort === httpsPort) {
     throw new Error('The HTTP and HTTPS ports must be different');
+  }
+  if (localHttpsDomain) {
+    const conflict = localHttpsPortConflict(localHttpsPort, port, httpsPort, httpPort);
+    if (conflict === 'internal') throw new Error('The LAN HTTPS port cannot be the same as the internal server port');
+    if (conflict === 'https') throw new Error('The LAN HTTPS port and public HTTPS port must be different');
+    if (conflict === 'http') throw new Error('The LAN HTTPS port and public HTTP port must be different');
   }
 
   const sharedHttpsDomain = file.sharedHttpsDomain ?? null;
@@ -151,6 +242,13 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     sharedHttpsDomain ? `https://${sharedHttpsDomain}` : httpsDomain && localPlaceholder
       ? `https://${httpsDomain}`
       : configuredPublicUrl || `http://localhost:${port}`;
+  if (localHttpsHostOverlap(localHttpsDomain, [httpsDomain, sharedHttpsDomain], publicUrl)) {
+    throw new Error('The LAN HTTPS host name must differ from every public host name');
+  }
+  const localHttpsCertRaw = String(process.env.FCC_LOCAL_HTTPS_CERT_FILE ?? file.localHttpsCertFile ?? '').trim();
+  const localHttpsKeyRaw = String(process.env.FCC_LOCAL_HTTPS_KEY_FILE ?? file.localHttpsKeyFile ?? '').trim();
+  const localHttpsCertFile = localHttpsCertRaw ? path.resolve(dataDir, localHttpsCertRaw) : null;
+  const localHttpsKeyFile = localHttpsKeyRaw ? path.resolve(dataDir, localHttpsKeyRaw) : null;
   const allowedOrigins = (process.env.FCC_ALLOWED_ORIGINS ?? file.allowedOrigins?.join(',') ?? '')
     .split(',')
     .map((s) => s.trim())
@@ -192,18 +290,32 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     httpsEmail: (process.env.FCC_HTTPS_EMAIL ?? file.httpsEmail ?? '').trim() || null,
     httpsPort,
     httpPort,
+    localHttpsDomain,
+    localHttpsPort,
+    localHttpsCertFile,
+    localHttpsKeyFile,
     caddyBinary: process.env.FCC_CADDY_BIN ?? file.caddyBinary ?? null,
     googleClientId: process.env.FCC_GOOGLE_CLIENT_ID ?? file.googleClientId ?? null,
     googleClientSecret: process.env.FCC_GOOGLE_CLIENT_SECRET ?? file.googleClientSecret ?? null,
     microsoftClientId: process.env.FCC_MICROSOFT_CLIENT_ID ?? file.microsoftClientId ?? null,
     microsoftClientSecret: process.env.FCC_MICROSOFT_CLIENT_SECRET ?? file.microsoftClientSecret ?? null,
     microsoftTenant: process.env.FCC_MICROSOFT_TENANT ?? file.microsoftTenant ?? 'common',
+    pushSubject: normalizePushSubject(process.env.FCC_PUSH_SUBJECT ?? file.pushSubject),
     ...overrides,
   };
   return config;
 }
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
+
+/** Exact LAN HTTPS origin, or null when no LAN HTTPS host name is configured. */
+export function localHttpsOrigin(config: Pick<AppConfig, 'localHttpsDomain' | 'localHttpsPort'>): string | null {
+  if (!config.localHttpsDomain) return null;
+  const port = config.localHttpsPort ?? 9443;
+  return port === 443
+    ? `https://${config.localHttpsDomain}`
+    : `https://${config.localHttpsDomain}:${port}`;
+}
 
 /** A host name that can only reach this machine. */
 export function loopbackHost(host?: string | null): boolean {
@@ -223,8 +335,15 @@ export function connectionHost(lanAccess: boolean, requested?: string, explicit 
 }
 
 export function ensureDirs(config: AppConfig): void {
-  for (const dir of [config.dataDir, config.backupDir, path.dirname(config.databasePath)]) {
-    mkdirSync(dir, { recursive: true });
+  for (const dir of new Set([config.dataDir, config.backupDir, path.dirname(config.databasePath)])) {
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    if (process.platform !== 'win32') {
+      try {
+        chmodSync(dir, 0o700);
+      } catch {
+        /* The folder may belong to another account on a shared host. */
+      }
+    }
   }
 }
 

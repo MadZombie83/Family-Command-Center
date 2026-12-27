@@ -116,8 +116,8 @@ Expect `minSdkVersion:'22'`, `targetSdkVersion:'34'`, package
    and Fire TV devices for the TV listing. The touchscreen manifest helps Amazon
    filter, but the console selection is still required.
 3. Use the same version name and version code across both binaries. The code
-   comes from `package.json` at build time; both currently report `10000` for
-   `1.0.0`. Increase it for every submission.
+   comes from `package.json` at build time; both currently report `10001` for
+   `1.0.1`. Increase it for every submission.
 4. Provide the store text, content rating, privacy-policy URL, support contact
    and export answers.
 5. Add 3 to 10 screenshots for each target. Three sample screenshots for each

@@ -9,7 +9,7 @@
  * The current database is kept as <name>.pre-restore-<stamp>.db, so a restore
  * is itself reversible. Stop the server first: SQLite allows only one writer.
  */
-import { copyFileSync, existsSync, readdirSync, statSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { formatBytes, loadConfig, stamp } from './lib/config.mjs';
@@ -21,6 +21,8 @@ const REQUIRED_COLUMNS = {
   chore_assignments: ['id', 'chore_id', 'profile_id', 'due_at', 'occurrence_key', 'status'],
   events: ['id', 'title', 'starts_at', 'ends_at', 'recurrence'],
 };
+
+if (process.platform !== 'win32') process.umask(0o077);
 
 const config = loadConfig();
 const args = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
@@ -105,9 +107,23 @@ if (!force && (await serverRunning())) {
 if (existsSync(config.databasePath)) {
   const safety = `${config.databasePath}.pre-restore-${stamp()}.db`;
   copyFileSync(config.databasePath, safety);
+  if (process.platform !== 'win32') {
+    try {
+      chmodSync(safety, 0o600);
+    } catch {
+      /* Windows does not use POSIX modes */
+    }
+  }
   console.log(`Current database saved as ${safety}`);
 }
 
 copyFileSync(source, config.databasePath);
+if (process.platform !== 'win32') {
+  try {
+    chmodSync(config.databasePath, 0o600);
+  } catch {
+    /* Windows does not use POSIX modes */
+  }
+}
 console.log(`Restored into ${config.databasePath}`);
 console.log('Start the server again with: npm start');

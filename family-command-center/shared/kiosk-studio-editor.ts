@@ -1,5 +1,5 @@
 import type { KioskDisplay, KioskStudio } from './kiosk-studio.js';
-import { isKioskTextScale, uniquePageId } from './kiosk-studio.js';
+import { KIOSK_PREVIEW_QUERY, isKioskTextScale, uniquePageId } from './kiosk-studio.js';
 
 /**
  * Pure operations behind the Kiosk Studio Page Manager.
@@ -167,7 +167,9 @@ export function previewUrl(
   profileId?: string | null,
   text?: KioskPreviewText | null,
 ): string {
-  const params = new URLSearchParams({ kiosk: '1', page: pageId, preview: '1' });
+  const params = new URLSearchParams({
+    kiosk: KIOSK_PREVIEW_QUERY.kiosk, page: pageId, preview: KIOSK_PREVIEW_QUERY.preview,
+  });
   if (displayId) params.set('display', displayId);
   if (profileId) params.set('profile', profileId);
   if (text) {

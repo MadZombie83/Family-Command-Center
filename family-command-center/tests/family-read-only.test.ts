@@ -95,7 +95,7 @@ test('a family TV session refuses every household write route', async (t) => {
     .filter((route) => route.path.startsWith('/api/'));
   assert.ok(writes.length > 100, `the route table should expose the API writes (found ${writes.length})`);
 
-  // Only these three writes are current behavior. The test names them, so a
+  // Only these writes are current behavior. The test names them, so a
   // future route cannot become an unnamed exception without failing here.
   const allowed = [...new Set(writes
     .filter(({ path, method }) => familyRouteAccess(method, path) !== 'denied')

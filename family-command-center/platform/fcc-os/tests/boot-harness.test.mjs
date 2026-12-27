@@ -183,11 +183,17 @@ test('the OS boot keeps the FCC artwork on screen with plymouth',async()=>{
   assert.equal(kiosk.includes('plymouth-quit.service'),true);
   // Old appliance graphics chips drop the picture when they composite, so the
   // session and the browser draw in software.
-  assert.equal(kiosk.includes('WLR_RENDERER=pixman'),true);
-  assert.equal(kiosk.includes('WLR_NO_HARDWARE_CURSORS=1'),true);
+  assert.equal(/^Environment=WLR_RENDERER=pixman$/m.test(kiosk),true);
+  assert.equal(/^Environment=WLR_NO_HARDWARE_CURSORS=1$/m.test(kiosk),true);
+  assert.equal(/^Environment=LIBGL_ALWAYS_SOFTWARE=1$/m.test(kiosk),true);
   const session=await readFile(new URL('../bin/browser-session.sh',live),'utf8');
-  assert.equal(session.includes('--disable-gpu'),true);
-  assert.equal(session.includes('--disable-gpu-compositing'),true);
+  // The bare flag, not the longer --disable-gpu-... forms.
+  assert.equal(/--disable-gpu(?!-)/.test(session),true);
+  assert.equal(/--disable-gpu-compositing(?!-)/.test(session),true);
+  assert.equal(/--disable-accelerated-2d-canvas(?!-)/.test(session),true);
+  assert.equal(/^set -eu$/m.test(session),true);
+  // kiosk.log must rotate like the other session logs.
+  assert.equal(/rotate "\$LOG_DIR\/kiosk\.log"/.test(session),true);
   // The install entry starts the disk installer, not a placeholder message.
   assert.equal(remaster.includes("['Install FCC OS to a disk - erases the disk',"),true);
   assert.equal(remaster.includes('fcc.mode=install'),true);

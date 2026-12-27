@@ -125,7 +125,7 @@ running setup again.
 | `ingredient_transfers` | Ingredient transfer source references and retry receipts |
 | `bills`, `bill_payments`, `budgets`, `expenses` | Money, without bank access |
 | `trips`, `trip_itinerary`, `trip_tasks`, `trip_packing`, `trip_meals`, `packing_templates` | Trip planning |
-| `notifications`, `idempotency` | Reminders and safe offline replay |
+| `notifications`, `push_subscriptions`, `idempotency` | Reminders, browser Web Push subscriptions (session-bound) and safe offline replay |
 | `pairing_codes` | Waiting/used TV pairing codes (expired ones are pruned) |
 | `calendar_feeds`, `calendar_feed_events` | Subscribed read-only calendars and their imported events |
 | `event_invites` | Guest links and their answers (tokens stored hashed) |

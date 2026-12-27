@@ -9,10 +9,10 @@ way.
 
 ## Release packages
 
-Current release: **1.0.0**.
+Current release: **1.0.2**.
 
 `npm run package` produces ready-to-install artifacts in `release/<version>/`
-(for example `release/1.0.0/`). Each version writes its own folder, so an older
+(for example `release/1.0.2/`). Each version writes its own folder, so an older
 release and its `SHA256SUMS` stay available when a newer one is built. The table
 also lists the Raspberry Pi card image and FCC OS images, which are built
 separately as noted below:
@@ -50,9 +50,12 @@ from an older version. The Raspberry Pi card image is built separately with
 `npm run raspberry-pi:image`, and the FCC OS ISO/PC image with
 `platform/fcc-os/live/build-live.sh` (see `platform/fcc-os/README.md`).
 
-FCC OS is an engineering prototype, not a consumer-ready installer. The live
-ISO is split into two parts under 2 GiB on the
-[1.0.0 release](https://github.com/MadZombie83/Family-Command-Center/releases/tag/v1.0.0).
+FCC OS is an engineering prototype, not a consumer-ready installer. `npm run
+package` does not build an FCC OS ISO; build one separately with
+`platform/fcc-os/live/build-live.sh` and record its checksum beside the packages.
+The published live ISO from the
+[1.0.0 release](https://github.com/MadZombie83/Family-Command-Center/releases/tag/v1.0.0)
+is split into two parts under 2 GiB.
 Download `FCC-OS-Live-1.0.0-amd64.iso.part-aa`,
 `FCC-OS-Live-1.0.0-amd64.iso.part-ab` and
 `FCC-OS-Live-1.0.0-amd64.iso.sha256`, then rejoin the parts and check the
@@ -661,6 +664,7 @@ headless deployments, precedence is: environment variables (`FCC_*`) →
 | `FCC_MICROSOFT_CLIENT_SECRET` | empty | Microsoft Entra application client secret |
 | `FCC_MICROSOFT_TENANT` | `common` | Microsoft tenant ID or `common` |
 | `FCC_WEATHER_CONTACT` | project support contact | Operator email or support URL in the NWS/MET Norway User-Agent |
+| `FCC_PUSH_SUBJECT` | project support contact | VAPID contact (a `mailto:` address or public `https:` URL) sent with Web Push; Apple rejects localhost addresses |
 | `FCC_GEOCODING_URL` | empty | Operator-provided Nominatim-compatible search endpoint; without configuration use coordinates under Advanced |
 | `FCC_NOMINATIM_ALLOW_PUBLIC` | off | Explicit opt-in to public Nominatim for policy-compliant small deployments; its application-wide limit cannot be enforced across independent installations |
 | `FCC_OPEN_METEO_API_KEY` | empty | Optional Open-Meteo commercial key; never used automatically |

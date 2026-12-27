@@ -19,8 +19,11 @@ const feedInput = z.object({
 
 export default async function calendarFeedRoutes(app: FastifyInstance, config: AppConfig): Promise<void> {
   app.get('/api/calendar/feeds', async (request) => {
-    requireAuth(request);
-    return { feeds: listFeeds() };
+    const ctx = requireAuth(request);
+    // A subscribed calendar address often contains a private token. Only a
+    // profile that can manage calendars gets the address back.
+    const canManage = ctx.permissions.connect_calendars;
+    return { feeds: listFeeds().map((feed) => (canManage ? feed : { ...feed, url: '' })) };
   });
 
   app.post('/api/calendar/feeds', async (request, reply) => {

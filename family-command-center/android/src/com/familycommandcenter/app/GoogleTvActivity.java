@@ -50,7 +50,8 @@ public final class GoogleTvActivity extends Activity {
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setAllowContentAccess(false);
-        web.getSettings().setAllowFileAccess(true);
+        web.getSettings().setAllowFileAccess(false);
+        web.getSettings().setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         web.getSettings().setAllowFileAccessFromFileURLs(false);
         web.getSettings().setAllowUniversalAccessFromFileURLs(false);
         web.getSettings().setUserAgentString(web.getSettings().getUserAgentString() + " FCCGoogleTV/1");

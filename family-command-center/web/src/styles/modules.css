@@ -550,3 +550,22 @@
     transition: none;
   }
 }
+
+/* Named activation control next to the arrow reorder buttons. */
+.module-tile__btn--toggle.module-tile__toggle {
+  display: inline-flex;
+  width: auto;
+  height: 25px;
+  gap: 4px;
+  padding: 0 8px;
+  border-color: var(--line-soft);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.module-tile:not(.module-tile--inactive) .module-tile__toggle {
+  border-color: rgba(var(--accent-rgb), 0.35);
+}

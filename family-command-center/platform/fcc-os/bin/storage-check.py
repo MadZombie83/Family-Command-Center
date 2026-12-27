@@ -14,6 +14,11 @@ import stat
 
 MODES = {'persistent', 'temporary', 'installed', 'recovery', 'install'}
 ROLES = {'standalone', 'server', 'display'}
+# Filesystem types of the live root. fcc-os-storage.service sets
+# ProtectSystem=strict and ReadWritePaths, so systemd bind-mounts each writable
+# path from the live root inside the guard's namespace. Such a bind is not a
+# persistence volume, even though findmnt reports the path as a mount target.
+LIVE_ROOT_FILESYSTEMS = {'overlay', 'rootfs', 'squashfs', 'tmpfs'}
 # Must match live/persistence.conf: the paths the persistence volume mounts.
 # A path missing from either list means the guard refuses a volume that
 # live-boot did not mount, or accepts one it did not cover.
@@ -40,8 +45,9 @@ def check_mount(mount, mode, available, target='/var/lib/fcc'):
         # Nothing is mounted over /var/lib/fcc, so live-boot did not find the
         # labelled persistence volume. This is the refusal a plain dd'ed stick
         # hits, so it names the way forward on the startup screen instead of
-        # leaving the household at a login prompt.
-        if mount.get('target') != target:
+        # leaving the household at a login prompt. A mount from the live root
+        # is the ReadWritePaths bind above, so it counts as no volume too.
+        if mount.get('target') != target or mount.get('fstype') in LIVE_ROOT_FILESYSTEMS:
             if target == '/var/lib/fcc':
                 return ('No fcc-persistence volume was found, so FCC has not started and your saved household was not replaced. '
                         'Reboot and choose "Temporary live mode" at the boot menu to run without saving.')

@@ -15,7 +15,7 @@ import {
 } from '../../shared/modules.js';
 import { sessionStillActive } from '../auth/session.js';
 import type { FastifyInstance } from 'fastify';
-import { createReadStream, statSync } from 'node:fs';
+import { chmodSync, createReadStream, statSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import type { AppConfig } from '../config.js';
@@ -23,7 +23,7 @@ import { APP_VERSION } from '../version.js';
 import { all, exec, get, run } from '../db.js';
 import { ApiError } from '../lib/http.js';
 import { isValidTimezone, localDate, nowIso } from '../lib/time.js';
-import { assertSameOrigin, requireAuth, requirePermission } from '../auth/guards.js';
+import { assertSameOrigin, financesLockedForDevice, requireAuth, requirePermission } from '../auth/guards.js';
 import { commit, isReplayablePath } from '../http/helpers.js';
 import { addClient, clientCount, removeClient } from '../realtime/hub.js';
 import { currentRev, getHouseholdRow, getSettings, updateSettings } from '../services/household.js';
@@ -31,6 +31,7 @@ import { openMeteoConfigured } from '../services/weather-providers.js';
 import { weatherDiagnostics } from '../services/weather.js';
 import { listProfiles } from '../services/profiles.js';
 import {
+  createNotification,
   listNotifications,
   markAllRead,
   markRead,
@@ -92,9 +93,11 @@ export default async function systemRoutes(app: FastifyInstance, config: AppConf
     const ctx = requireAuth(request);
     generateNotifications(ctx.household.timezone, ctx.household.id, listProfiles());
     const privateDevice = ctx.device === 'tv' || ctx.tvViewerMode || ctx.tvViewerId;
+    const canViewFinances = ctx.permissions.view_finances && !financesLockedForDevice(ctx);
     // A shared TV must not learn book titles and due dates from the inbox even
-    // though the reading routes already refuse that session.
-    const notifications = listNotifications(ctx.profile).filter(
+    // though the reading routes already refuse that session. Finances follow
+    // the same permission and TV lock as the Bills routes.
+    const notifications = listNotifications(ctx.profile, 40, { canViewFinances }).filter(
       (notification) => !privateDevice || notification.kind !== 'reading_due',
     );
     return {
@@ -329,18 +332,39 @@ export default async function systemRoutes(app: FastifyInstance, config: AppConf
 
   /* -------------------------------- backup --------------------------------- */
 
-  app.get('/api/admin/backup', async (request, reply) => {
+  app.post('/api/admin/backup', async (request, reply) => {
+    assertSameOrigin(request, config.allowedOrigins);
     const ctx = requireAuth(request);
     requirePermission(ctx, 'manage_household');
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const target = path.join(config.backupDir, `family-command-center-${stamp}.db`);
+    const target = path.join(config.backupDir, `family-command-center-${stamp}-${newId('bkp')}.db`);
     const escaped = target.replace(/'/g, "''");
     // VACUUM INTO writes a consistent snapshot file; it must not run inside a transaction.
     exec(`VACUUM INTO '${escaped}'`);
+    try {
+      chmodSync(target, 0o600);
+    } catch {
+      /* Windows does not use POSIX modes */
+    }
     commit(['settings'], ctx.profile.id);
+    // This download is temporary. Remove the snapshot after the response, so
+    // no extra copy stays on disk. Manual backups stay in the backup folder.
+    // The close handler retries on Windows if the file was still open during
+    // an earlier error or aborted response.
+    const cleanup = () => {
+      try {
+        unlinkSync(target);
+      } catch {
+        /* Already removed, or the stream close handler will retry. */
+      }
+    };
+    const stream = createReadStream(target);
+    stream.once('error', cleanup);
+    stream.once('close', cleanup);
+    reply.raw.once('close', () => stream.destroy());
     reply.header('Content-Type', 'application/octet-stream');
     reply.header('Content-Disposition', `attachment; filename="family-command-center-${stamp}.db"`);
-    return reply.send(createReadStream(target));
+    return reply.send(stream);
   });
 
   app.get('/api/admin/export', async (request, reply) => {
@@ -443,15 +467,15 @@ export default async function systemRoutes(app: FastifyInstance, config: AppConf
     assertSameOrigin(request, config.allowedOrigins);
     const ctx = requireAuth(request);
     requirePermission(ctx, 'manage_household');
-    run(
-      `INSERT INTO notifications (id, household_id, profile_id, kind, title, body, link, dedupe_key, created_at)
-       VALUES (?, ?, ?, 'test', 'Test notification', 'Notifications are working on this device', '/settings', ?, ?)`,
-      newId('ntf'),
-      ctx.household.id,
-      ctx.profile.id,
-      `test:${Date.now()}`,
-      nowIso(),
-    );
+    createNotification({
+      householdId: ctx.household.id,
+      profileId: ctx.profile.id,
+      kind: 'test',
+      title: 'Test notification',
+      body: 'Notifications are working on this device',
+      link: '/settings',
+      dedupeKey: `test:${Date.now()}`,
+    });
     commit(['notifications'], ctx.profile.id);
     return { ok: true };
   });

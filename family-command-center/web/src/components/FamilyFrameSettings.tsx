@@ -735,8 +735,9 @@ export function FamilyFrameSettings() {
                 Add photos to <strong>{album.name}</strong> from this device, or drop photos here on a computer.
               </div>
             </div>
-            <label className="btn btn--sm btn--primary frame-file">
-              <Icon name="upload" size={14} /> Add photos
+            <div className="row gap-8">
+              <label className="btn btn--sm btn--primary frame-file">
+                <Icon name="upload" size={14} /> Add photos
               <input
                 type="file"
                 accept="image/jpeg,image/png"
@@ -747,7 +748,8 @@ export function FamilyFrameSettings() {
                   event.currentTarget.value = '';
                 }}
               />
-            </label>
+              </label>
+            </div>
           </div>
 
           {dragOver ? (

@@ -83,7 +83,7 @@ function requestedDisplay(): string | null {
   }
 }
 
-export function StudioKioskPage({ onExit, onExitTv, onOpenFrame, deviceInteractionMode, locked = false }: { onExit: () => void; onExitTv: () => void; onOpenFrame?: () => void; deviceInteractionMode?: TvInteractionMode; locked?: boolean }) {
+export function StudioKioskPage({ onExit, onExitTv, onOpenFrame, deviceInteractionMode, locked = false, frameOpen = false }: { onExit: () => void; onExitTv: () => void; onOpenFrame?: () => void; deviceInteractionMode?: TvInteractionMode; locked?: boolean; frameOpen?: boolean }) {
   const { branding } = useBranding();
   const { household, timezone, settings, permissions, me, bootstrap, mutate } = useApp();
   const baseStudio: KioskStudio = useMemo(
@@ -702,6 +702,7 @@ export function StudioKioskPage({ onExit, onExitTv, onOpenFrame, deviceInteracti
                             now,
                             time,
                             slot,
+                            dwellSeconds: currentPage.dwellSeconds,
                             compact: slot === 'box' || slot === 'column',
                             // Night dimming is a translucent overlay, not a
                             // sleep: the ambient scene keeps drifting behind

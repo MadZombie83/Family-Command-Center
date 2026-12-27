@@ -18,7 +18,7 @@
  * 32-bit Raspberry Pi OS (armhf) is not supported: Node 22 ships no official
  * armv7 build.
  */
-import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, cpSync, createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
@@ -51,6 +51,15 @@ const run = (command, commandArgs, options = {}) => {
   }
   return result;
 };
+
+// Stream large artifacts (such as the multi-GB ISO) instead of buffering them.
+const sha256File = (file) => new Promise((resolve, reject) => {
+  const hash = createHash('sha256');
+  createReadStream(file)
+    .on('data', (chunk) => hash.update(chunk))
+    .on('end', () => resolve(hash.digest('hex')))
+    .on('error', reject);
+});
 
 mkdirSync(workDir, { recursive: true });
 mkdirSync(releaseDir, { recursive: true });
@@ -199,7 +208,7 @@ const lines = [];
 for (const entry of entries) {
   const file = path.join(releaseDir, entry);
   if (!statSync(file).isFile()) continue;
-  lines.push(`${createHash('sha256').update(readFileSync(file)).digest('hex')}  ${entry}`);
+  lines.push(`${await sha256File(file)}  ${entry}`);
 }
 writeFileSync(path.join(releaseDir, 'SHA256SUMS'), `${lines.join('\n')}\n`);
 

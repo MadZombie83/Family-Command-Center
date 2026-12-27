@@ -8,7 +8,8 @@ import { newNumericCode, newToken } from '../lib/ids.js';
 import { noteAttempt } from '../lib/rate-limit.js';
 import { nowIso } from '../lib/time.js';
 import { createSession, serializeCookie, SESSION_COOKIE } from '../auth/session.js';
-import { assertSameOrigin, isSecureRequest, requireAuth } from '../auth/guards.js';
+import { assertSameOrigin, isHttpsRequest, requireAuth } from '../auth/guards.js';
+import { requestBoundary } from '../auth/request-boundary.js';
 import { tvDeviceKeyFromRequest } from '../auth/tv-interaction.js';
 import { getHouseholdRow } from '../services/household.js';
 
@@ -53,7 +54,7 @@ export default async function pairingRoutes(app: FastifyInstance, config: AppCon
   /** The television calls this; no session required. */
   app.post('/api/pair/start', async (request) => {
     assertSameOrigin(request, config.allowedOrigins);
-    const key = request.ip || 'unknown';
+    const key = requestBoundary(request).clientIp || 'unknown';
     if (startLimited(key)) {
       throw new ApiError(429, 'too_many_requests', 'Too many pairing attempts. Wait a few minutes.');
     }
@@ -168,7 +169,7 @@ export default async function pairingRoutes(app: FastifyInstance, config: AppCon
       'Set-Cookie',
       serializeCookie(SESSION_COOKIE, sessionToken, {
         maxAgeSeconds: config.sessionDays * 86_400,
-        secure: isSecureRequest(request),
+        secure: isHttpsRequest(request),
       }),
     );
     return { ok: true };

@@ -6,6 +6,7 @@
 # Settings page use that control endpoint. No terminal or config file is needed
 # for normal setup: the browser side has a guided Server setup page.
 set -eu
+umask 077
 
 APP_DIR="${FCC_APP_DIR:?FCC_APP_DIR is not set}"
 NODE_BIN="${FCC_NODE_BIN:?FCC_NODE_BIN is not set}"
@@ -237,6 +238,15 @@ if [ -n "$ARG_DOMAIN" ]; then
   case "$ARG_DOMAIN" in
     *[!a-zA-Z0-9.-]*|.*|*.) fail "invalid HTTPS domain: $ARG_DOMAIN" ;;
   esac
+  if [ -n "$ARG_EMAIL" ]; then
+    case "$ARG_EMAIL" in
+      ?*@?*) ;;
+      *) fail "invalid HTTPS email: $ARG_EMAIL" ;;
+    esac
+    case "$ARG_EMAIL" in
+      *[!a-zA-Z0-9._%+@-]*) fail "invalid HTTPS email: $ARG_EMAIL" ;;
+    esac
+  fi
   mkdir -p "$DATA"
   {
     printf 'FCC_HTTPS_DOMAIN=%s\n' "$(printf '%s' "$ARG_DOMAIN" | tr '[:upper:]' '[:lower:]')"

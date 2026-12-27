@@ -72,7 +72,7 @@ available for older LAN TV apps.
 
 ## Build the package
 
-Current release: **1.0.0**.
+Current release: **1.0.2**.
 
 ```bash
 npm run build                                   # the web app the TV loads

@@ -15,6 +15,7 @@ import {
   saveInstallation,
   type InstallationPatch,
 } from '../services/installation.js';
+import { reloadLocalHttps } from '../caddy.js';
 
 const patchSchema = z.object({
   lanAccess: z.boolean().optional(),
@@ -24,6 +25,10 @@ const patchSchema = z.object({
   httpsPort: z.number().int().min(1).max(65535).optional(),
   httpPort: z.number().int().min(1).max(65535).optional(),
   publicUrl: z.string().max(500).nullable().optional(),
+  localHttpsDomain: z.string().max(253).nullable().optional(),
+  localHttpsPort: z.number().int().min(1).max(65535).optional(),
+  localHttpsCertFile: z.string().max(1000).nullable().optional(),
+  localHttpsKeyFile: z.string().max(1000).nullable().optional(),
   caddyBinary: z.string().max(1000).nullable().optional(),
   googleClientId: z.string().max(500).nullable().optional(),
   googleClientSecret: z.string().max(1000).nullable().optional(),
@@ -185,7 +190,7 @@ export default async function installationRoutes(app: FastifyInstance, config: A
       installation,
       caddy,
       restartScheduled,
-      restartRequired: !restartScheduled && (patch.lanAccess !== undefined || patch.sharedHttpsDomain !== undefined || patch.httpsDomain !== undefined || patch.httpsPort !== undefined || patch.httpPort !== undefined || patch.publicUrl !== undefined),
+      restartRequired: !restartScheduled && (patch.lanAccess !== undefined || patch.sharedHttpsDomain !== undefined || patch.httpsDomain !== undefined || patch.httpsPort !== undefined || patch.httpPort !== undefined || patch.publicUrl !== undefined || patch.localHttpsDomain !== undefined || patch.localHttpsPort !== undefined || patch.localHttpsCertFile !== undefined || patch.localHttpsKeyFile !== undefined),
       supervisor: await getSupervisorStatus(config),
     };
   });
@@ -237,6 +242,20 @@ export default async function installationRoutes(app: FastifyInstance, config: A
     adminFor(request);
     requireLocalSetup(request);
     return { caddy: checkCaddyConfiguration(config), installation: getInstallationView(config) };
+  });
+
+  app.post('/api/installation/local-https/reload', async (request) => {
+    assertSameOrigin(request, config.allowedOrigins);
+    adminFor(request);
+    requireLocalSetup(request);
+    if (!config.localHttpsDomain) {
+      throw ApiError.badRequest('LAN HTTPS is not configured. Save the LAN HTTPS settings and restart FCC first.');
+    }
+    const status = await reloadLocalHttps(config);
+    if (!status) {
+      throw new ApiError(409, 'local_https_not_running', 'LAN HTTPS is not running with the saved settings. Restart FCC, then select Reload certificate again.');
+    }
+    return { ok: status.enabled && !status.reason, localHttps: status, installation: getInstallationView(config) };
   });
 
   app.post('/api/installation/:action', async (request) => {

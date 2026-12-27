@@ -5,7 +5,7 @@ import { all, get, run, tx } from '../db.js';
 import { ApiError } from '../lib/http.js';
 import { newId, newToken } from '../lib/ids.js';
 import { nowIso } from '../lib/time.js';
-import { requireAuth, requirePermission } from '../auth/guards.js';
+import { isPublicRequest, requireAuth, requirePermission } from '../auth/guards.js';
 import { invitationOrigin, requestBoundary, requireLocalSetup } from '../auth/request-boundary.js';
 import { isLockedOut, noteFailedAttempt, parseCookies, serializeCookie, tokenHash } from '../auth/session.js';
 
@@ -82,7 +82,7 @@ export default async function householdAccessRoutes(app: FastifyInstance, config
 
   app.post('/api/household-access/redeem', { bodyLimit: 1024 }, async (request, reply) => {
     const boundary = requestBoundary(request);
-    if (boundary.kind !== 'public' || boundary.origin !== origin || request.headers.origin !== origin) {
+    if (!isPublicRequest(request) || boundary.origin !== origin || request.headers.origin !== origin) {
       throw ApiError.forbidden(INVITATION_REQUIRED);
     }
     const key = `admission:${boundary.clientIp}`;

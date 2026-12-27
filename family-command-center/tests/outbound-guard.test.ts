@@ -63,3 +63,46 @@ test('a public calendar address cannot redirect into the link-local network', as
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
+
+test('a redirect to another origin drops credentials, while a same-origin redirect keeps them', async () => {
+  let targetAuth: string | undefined;
+  let sameAuth: string | undefined;
+  const target = await listen((request, response) => {
+    targetAuth = request.headers.authorization;
+    response.writeHead(200, { 'content-type': 'text/plain' });
+    response.end('ok');
+  });
+  const source = await listen((request, response) => {
+    if (request.url === '/cross') {
+      response.writeHead(302, { location: `${target.base}/target` });
+      response.end();
+      return;
+    }
+    if (request.url === '/same') {
+      response.writeHead(302, { location: '/same-target' });
+      response.end();
+      return;
+    }
+    sameAuth = request.headers.authorization;
+    response.writeHead(200, { 'content-type': 'text/plain' });
+    response.end('ok');
+  });
+  try {
+    const cross = await safeFetch(`${source.base}/cross`, {
+      headers: { authorization: 'Basic c2VjcmV0' },
+    });
+    assert.equal(cross.status, 200);
+    await cross.text();
+    assert.equal(targetAuth, undefined, 'a CalDAV password must not follow a redirect to another host');
+
+    const same = await safeFetch(`${source.base}/same`, {
+      headers: { authorization: 'Basic c2VjcmV0' },
+    });
+    assert.equal(same.status, 200);
+    await same.text();
+    assert.equal(sameAuth, 'Basic c2VjcmV0');
+  } finally {
+    await new Promise<void>((resolve) => source.server.close(() => resolve()));
+    await new Promise<void>((resolve) => target.server.close(() => resolve()));
+  }
+});

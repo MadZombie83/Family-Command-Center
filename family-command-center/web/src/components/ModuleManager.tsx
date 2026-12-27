@@ -547,7 +547,7 @@ export function ModuleManager({
           </button>
           <button
             type="button"
-            className="module-tile__btn module-tile__btn--toggle"
+            className="module-tile__btn module-tile__btn--toggle module-tile__toggle"
             onClick={(event) => {
               event.stopPropagation();
               toggleTile(module.id, section);
@@ -556,7 +556,8 @@ export function ModuleManager({
             title={section === 'active' ? 'Move to Inactive modules' : 'Move to Active modules'}
             data-focusable
           >
-            <Icon name={section === 'active' ? 'minus' : 'plus'} size={14} />
+            <Icon name={section === 'active' ? 'minus' : 'plus'} size={13} />
+            <span>{section === 'active' ? 'Deactivate' : 'Activate'}</span>
           </button>
         </div>
       </li>
@@ -680,8 +681,9 @@ export function ModuleManager({
         <>
           {!setup ? (
             <p className="module-manager__help">
-              Drag a tile up into Active modules to enable it, or down into Inactive modules to disable it. Use the
-              arrow and +/− buttons or Tab and Enter as keyboard controls. Turning a module off never deletes its data.
+              Drag a tile up to activate it or down to deactivate it. Use Activate or Deactivate, the arrow buttons for
+              order, or Tab and Enter. Changes stay in this draft until you press Save; Undo changes the draft. Turning a
+              module off never deletes its data or removes it from other scopes.
             </p>
           ) : null}
           {pendingDisable ? (
@@ -707,6 +709,7 @@ export function ModuleManager({
           >
             <div className="module-section__head">
               <h4 id="active-modules-heading">Active modules</h4>
+              <span>Active · {draftModules.active.length}</span>
               <span>{draftModules.active.length} enabled</span>
             </div>
             <ul className="module-grid" role="list" aria-label="Active modules">
@@ -733,6 +736,7 @@ export function ModuleManager({
           >
             <div className="module-section__head">
               <h4 id="inactive-modules-heading">Inactive modules</h4>
+              <span>Inactive · {draftModules.inactive.length}</span>
               <span>{draftModules.inactive.length} available</span>
             </div>
             <ul className="module-grid" role="list" aria-label="Inactive modules">

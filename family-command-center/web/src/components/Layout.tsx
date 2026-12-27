@@ -259,6 +259,135 @@ export function Toasts() {
   );
 }
 
+function navLinkActive(to: string, pathname: string): boolean {
+  if (to === '/') return pathname === '/';
+  return pathname === to || pathname.startsWith(`${to}/`);
+}
+
+/**
+ * Phone bottom navigation: the first five destinations stay one tap away and a
+ * labelled More button opens the rest, with an active state on secondary pages.
+ * Desktop keeps the full sidebar.
+ */
+export function MobileTabBar() {
+  const { bootstrap, can, settings } = useApp();
+  const location = useLocation();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreDialogRef = useRef<HTMLDivElement>(null);
+  const moreButtonRef = useRef<HTMLButtonElement>(null);
+  const closeMore = useCallback(() => {
+    setMoreOpen(false);
+    window.requestAnimationFrame(() => moreButtonRef.current?.focus());
+  }, []);
+  useEffect(() => {
+    setMoreOpen(false);
+  }, [location.pathname]);
+  useEffect(() => {
+    if (!moreOpen) return;
+    moreDialogRef.current?.querySelector<HTMLElement>('button, a')?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        closeMore();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [moreOpen, closeMore]);
+  if (!bootstrap?.me) return null;
+  const target = viewerModuleTarget(bootstrap);
+  const moduleItems = visibleNavigationModules(settings, target)
+    .filter(({ module, nav }) => {
+      if (module.permission && !can(module.permission)) return false;
+      if (nav.excludeTv && bootstrap?.device === 'tv') return false;
+      if (nav.excludeGuest && bootstrap?.me?.role === 'guest') return false;
+      return true;
+    })
+    .map(({ module, nav }) => ({ to: nav.to, label: nav.label, icon: module.icon as IconName, logo: module.logo }));
+  const all: { to: string; label: string; icon: IconName; logo?: string }[] = [
+    { to: '/', label: 'Home', icon: 'home' as IconName },
+    ...moduleItems,
+    { to: '/settings', label: 'Settings', icon: 'settings' as IconName },
+    { to: '/help', label: 'Help', icon: 'help' as IconName },
+  ];
+  const primary = all.slice(0, 5);
+  const secondary = all.slice(5);
+  const primaryActive = primary.some((item) => navLinkActive(item.to, location.pathname));
+  const moreActive = !primaryActive && secondary.some((item) => navLinkActive(item.to, location.pathname));
+  return (
+    <>
+      <nav className="mobile-tabs" aria-label="Main">
+        {primary.map((item) => {
+          const active = navLinkActive(item.to, location.pathname);
+          return (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.to === '/'}
+              className={`mobile-tabs__item${active ? ' is-active' : ''}`}
+              aria-current={active ? 'page' : undefined}
+              data-focusable
+            >
+              {item.logo ? <img className="nav-item__logo" src={item.logo} alt="" draggable={false} /> : <Icon name={item.icon} size={20} />}
+              <span>{item.label}</span>
+            </NavLink>
+          );
+        })}
+        <button
+          ref={moreButtonRef}
+          type="button"
+          className={`mobile-tabs__item mobile-tabs__more${moreActive ? ' is-active' : ''}${moreOpen ? ' is-open' : ''}`}
+          onClick={() => setMoreOpen((open) => !open)}
+          aria-expanded={moreOpen}
+          aria-haspopup="dialog"
+          aria-current={moreActive ? 'page' : undefined}
+          data-focusable
+        >
+          <Icon name="list" size={20} />
+          <span>More</span>
+        </button>
+      </nav>
+      {moreOpen ? (
+        <div className="mobile-more__backdrop" onClick={closeMore}>
+          <div
+            ref={moreDialogRef}
+            className="mobile-more"
+            role="dialog"
+            aria-modal="true"
+            aria-label="More destinations"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mobile-more__head">
+              <strong>More</strong>
+              <button type="button" className="btn btn--sm btn--ghost" onClick={closeMore} data-focusable>
+                Close
+              </button>
+            </div>
+            <div className="mobile-more__grid">
+              {secondary.map((item) => {
+                const active = navLinkActive(item.to, location.pathname);
+                return (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    className={`mobile-more__item${active ? ' is-active' : ''}`}
+                    aria-current={active ? 'page' : undefined}
+                    onClick={() => setMoreOpen(false)}
+                    data-focusable
+                  >
+                    {item.logo ? <img className="nav-item__logo" src={item.logo} alt="" draggable={false} /> : <Icon name={item.icon} size={20} />}
+                    <span>{item.label}</span>
+                  </NavLink>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 export function AppShell({ children, tv = false }: { children: React.ReactNode; tv?: boolean }) {
   useDeviceNotifications();
   const shellRef = useRef<HTMLDivElement>(null);
@@ -296,6 +425,7 @@ export function AppShell({ children, tv = false }: { children: React.ReactNode; 
           {children}
         </main>
       </div>
+      <MobileTabBar />
     </div>
   );
 }

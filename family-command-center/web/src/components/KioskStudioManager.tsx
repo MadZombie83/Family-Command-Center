@@ -7,6 +7,7 @@ import {
   type DragEvent as ReactDragEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
+import { createPortal } from 'react-dom';
 import type {
   KioskCalendarView,
   KioskLayoutId,
@@ -711,10 +712,10 @@ export function KioskStudioManager({
     }
   };
 
-  // "Launch kiosk" shows the saved result on this screen.
+  // "Launch kiosk" shows the saved result on this screen without turning an
+  // ordinary browser into a TV display (no ?tv=1 and no saved TV mode).
   const launch = () => {
     const url = new URL('/', window.location.origin);
-    url.searchParams.set('tv', '1');
     url.searchParams.set('kiosk', '1');
     if (selection.displayId) url.searchParams.set('display', selection.displayId);
     window.location.assign(url.toString());
@@ -1597,7 +1598,7 @@ export function KioskStudioManager({
         </button>
       </div>
 
-      {preview ? (
+      {preview ? createPortal(
         <div className="modal-backdrop" role="presentation" onClick={() => setPreview(null)}>
           <div
             className="modal studio-preview"
@@ -1652,7 +1653,8 @@ export function KioskStudioManager({
               Text scale and font weight update this preview live. Save pages to keep the draft and show other edits.
             </p>
           </div>
-        </div>
+        </div>,
+        document.body,
       ) : null}
     </div>
   );

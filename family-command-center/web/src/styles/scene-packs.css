@@ -9,3 +9,10 @@
 .scene-packs__copy { flex-wrap: wrap; align-items: end; }
 .scene-packs details > .stack { margin-block-start: 12px; }
 .scene-pack-tile small { color: var(--muted); }
+.scene-packs__remove:disabled { opacity: .55; cursor: not-allowed; }
+.scene-packs__installed { display: grid; gap: 8px; }
+.scene-packs__installed h5 { margin: 0; }
+.scene-packs__installed p { margin: 0; }
+.scene-packs__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.scene-packs__list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; }
+.scene-packs__name { overflow-wrap: anywhere; }

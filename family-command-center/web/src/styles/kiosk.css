@@ -891,6 +891,25 @@ button.kiosk-chore--approval:focus-visible,
   align-content: start;
 }
 
+/* Month view stays inside its slot at every text scale: the grid fits the
+   height and the agenda pages its rows in the space left. */
+.kiosk-slot--large-text .kiosk-calendar-layout[data-calendar-view="month"] {
+  height: 100%;
+  min-height: 0;
+  align-content: stretch;
+}
+
+.kiosk-slot--large-text .kiosk-calendar-layout[data-calendar-view="month"] .kiosk-calendar {
+  height: 100%;
+  min-height: 0;
+  grid-auto-rows: minmax(0, 1fr);
+}
+
+.kiosk-slot--large-text .kiosk-calendar-layout[data-calendar-view="month"] .kiosk-agenda {
+  height: 100%;
+  min-height: 0;
+}
+
 .kiosk-slot--large-text .kiosk-calendar-week__events {
   min-height: 0;
   overflow: visible;

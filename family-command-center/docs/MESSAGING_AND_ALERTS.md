@@ -100,9 +100,19 @@ per place per refresh, at most every five minutes, cached in SQLite.
 
 - **US only.** The NWS is the only official feed referenced; there is no IPAWS
   direct connection and no state/local feed beyond what the NWS relays.
-- **No background delivery.** A closed app receives nothing. While a device has a
-  screen open, a new Severe/Extreme alert can become a system notification when
-  notifications are allowed. Keep a weather radio for real emergencies.
+- **Browser push only for closed apps.** In a browser with Web Push over HTTPS,
+  a new message or Severe/Extreme alert can arrive while FCC is closed. The
+  payload is encrypted for that browser and passed through the browser maker's
+  push service (Google, Mozilla or Apple), which sees the device endpoint and
+  send timing but not the alert text. There is no FCC cloud account or push
+  server. The Android app and TV clients receive nothing while closed; on an
+  open device a new Severe/Extreme alert can become a system notification when
+  notifications are allowed. Browser push has passed automated tests and a
+  headless-browser service-worker delivery check, but not yet a real-phone test
+  with the app closed. The VAPID contact is the project support address by
+  default; set `FCC_PUSH_SUBJECT` or `pushSubject` in the config file to your
+  own `mailto:` address or public `https:` URL. Keep a weather radio for real
+  emergencies.
 - **Not a replacement for local officials.** The page says so, and relays
   instructions verbatim rather than paraphrasing.
 - The alert-driven sky is decorative. Only NWS tornado, flood and wildfire

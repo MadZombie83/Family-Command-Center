@@ -57,7 +57,7 @@ async function pairPhone(server: TestServer, admin: ReturnType<typeof client>, n
 
 test('a pairing code made from the LAN page still carries the public HTTPS address', async (t) => {
   const server = await startServer({
-    config: { sharedHttpsDomain: 'fcc.example.org', publicUrl: 'https://fcc.example.org' },
+    config: { sharedHttpsDomain: 'hilsbosfcc.duckdns.org', publicUrl: 'https://hilsbosfcc.duckdns.org' },
   });
   t.after(() => server.close());
   const { admin } = await setupHousehold(server);
@@ -67,9 +67,9 @@ test('a pairing code made from the LAN page still carries the public HTTPS addre
   const response = await admin.post('/api/app-links/reelcipe/pair');
   assert.equal(response.status, 200, await response.clone().text());
   const pairing = await admin.json<{ payload: string; url: string }>(response);
-  assert.equal(pairing.url, 'https://fcc.example.org');
+  assert.equal(pairing.url, 'https://hilsbosfcc.duckdns.org');
   const parsed = JSON.parse(decodeURIComponent(pairing.payload.slice(5))) as { url: string };
-  assert.equal(parsed.url, 'https://fcc.example.org',
+  assert.equal(parsed.url, 'https://hilsbosfcc.duckdns.org',
     'the QR carries the public name, not the LAN address the parent browsed from');
 });
 
@@ -162,6 +162,30 @@ test('the pairing limit is kept in the database, so a restart or a second server
   // The count is on disk, so a fresh process on the same file starts blocked.
   const second = await restart();
   assert.equal((await attempt(second)).status, 429, 'a restart does not clear the count');
+});
+
+test('the pairing limit uses the validated proxy client address, not the proxy loopback peer', async (t) => {
+  const server = await startServer({
+    config: {
+      publicUrl: 'https://fcc-proxy.example.test', trustProxy: true, httpsDomain: 'fcc-proxy.example.test',
+    },
+  });
+  t.after(() => server.close());
+  await setupHousehold(server);
+  const attempt = (ip: string) => server.app.inject({
+    method: 'POST', url: '/api/reelcipe/pair', remoteAddress: '127.0.0.1',
+    headers: {
+      host: 'fcc-proxy.example.test', 'x-forwarded-host': 'fcc-proxy.example.test',
+      'x-forwarded-proto': 'https', 'x-forwarded-for': ip, origin: 'https://fcc-proxy.example.test',
+      'content-type': 'application/json',
+    },
+    payload: { token: `bad-${'x'.repeat(40)}` },
+  });
+  for (let index = 0; index < 12; index += 1) {
+    assert.notEqual((await attempt('198.51.100.10')).statusCode, 429, `first client attempt ${index + 1} is checked`);
+  }
+  assert.equal((await attempt('198.51.100.10')).statusCode, 429, 'the first client reaches the limit');
+  assert.notEqual((await attempt('198.51.100.11')).statusCode, 429, 'a different public client keeps its own allowance');
 });
 
 test('a phone recipe joins the same category the household Cookbook uses', async (t) => {

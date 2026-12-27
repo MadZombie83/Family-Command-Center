@@ -706,9 +706,9 @@ const TOPICS: HelpTopic[] = [
   {
     id: 'notifications',
     title: 'Notifications on each device',
-    summary: 'Allowing alerts in a browser and in the Android app, and what FCC can and cannot deliver today.',
+    summary: 'Allowing alerts in a browser and in the Android app, what closed-app Web Push can deliver, and what leaves the house.',
     icon: 'bell',
-    keywords: ['notifications', 'alerts', 'permission', 'android', 'apk', 'allow', 'blocked', 'test alert', 'quiet hours', 'badge', 'bell'],
+    keywords: ['notifications', 'alerts', 'permission', 'android', 'apk', 'allow', 'blocked', 'test alert', 'quiet hours', 'badge', 'bell', 'closed app', 'web push', 'background', 'https'],
     sections: [
       {
         heading: 'Allow notifications',
@@ -716,8 +716,9 @@ const TOPICS: HelpTopic[] = [
           'Open Settings → This device → Notifications.',
           'Press Enable. A browser shows its own permission prompt; the Android app shows the Android notification prompt.',
           'When permission is granted FCC posts a test alert so you can confirm the device really delivers it.',
+          'In a browser that supports Web Push and is served over HTTPS (or localhost), FCC also registers this browser for closed-app push and sends a push test.',
         ],
-        note: 'The row always shows the current state: Allowed, Blocked, or not supported by this browser.',
+        note: 'The row always shows the current state: Allowed, Blocked, or not supported by this browser. When notifications are allowed it also says whether closed-app push is on for this browser or why it is unavailable.',
       },
       {
         heading: 'Android app',
@@ -725,16 +726,20 @@ const TOPICS: HelpTopic[] = [
           'The installed app uses Android notifications rather than the browser API, because Android WebView has no working web notifications. It creates a “Household updates” channel and asks for the Android 13+ notification permission.',
           'If you dismissed the prompt, allow notifications for Family Command Center in Android Settings → Apps → Notifications, then press Enable again.',
           'The app posts the test alert through that channel, so a successful test means the device is actually showing FCC notifications.',
+          'The Android app and TV clients do not receive closed-app push; alerts arrive only while FCC is open on that device.',
         ],
       },
       {
         heading: 'What is delivered today',
         bullets: [
           'FCC shows in-app banners and toasts on every screen, and system notifications while a device has the app open and permission is granted.',
-          'There is no background push service yet: a phone with the app closed does not receive new messages or official weather alerts. A device shows them while a screen is open, and the unread badges are waiting when it reopens.',
-          'Family messages and official weather alerts now share this delivery path, so their limits are the same as chores and bills.',
-          'Quiet hours hold non-urgent reminders overnight; nothing in this release overrides them.',
-          'On a television, alerts appear inside the running app only.',
+          'Browser push is on in this release: in a browser that supports Web Push over HTTPS, a notification can arrive while FCC is closed. Settings → This device → Notifications shows whether it is on for that browser.',
+          'What leaves the house: the alert is encrypted for that browser and passed to the browser maker’s push service (Google, Mozilla or Apple). That service sees the device endpoint and when a message is sent, but not the alert text. There is no FCC cloud account, no subscription and no FCC push server.',
+          'The household server checks reminders and official weather alerts in the background while it is running, so a closed browser tab is not needed for browser push.',
+          'The Android app and TV clients do not receive closed-app push. A TV shows alerts only inside the running app, and the Android app shows notifications only while FCC is open.',
+          'Closed-app browser push has passed automated tests and a headless-browser delivery check, but it has not yet been verified on a real phone with the app closed. Keep a weather radio for real emergencies.',
+          'Family messages and official weather alerts share this delivery path, so their limits are the same as chores and bills.',
+          'Quiet hours hold non-urgent reminders overnight; emergency messages, official weather alerts and test alerts override them.',
         ],
       },
     ],
@@ -768,7 +773,7 @@ const TOPICS: HelpTopic[] = [
         heading: 'How messages arrive',
         bullets: [
           'Messages update live on every signed-in screen through the household server, on the LAN as well as at home over Caddyshack.',
-          'A device with the app open can show a system notification when notifications are allowed; a closed app receives nothing until it is opened again.',
+          'A device with the app open can show a system notification when notifications are allowed. In a browser with Web Push over HTTPS, new messages — including emergency messages — can also arrive while FCC is closed; the Android app and TV clients need the app open.',
           'A television can read conversations but not send, because TV sessions are view-only.',
         ],
       },
@@ -786,7 +791,7 @@ const TOPICS: HelpTopic[] = [
         steps: [
           'Open Alerts and, as a parent or administrator, add a city or ZIP code under Watched places.',
           'The server resolves the place to a National Weather Service forecast zone and stores it once.',
-          'Press Check now to fetch immediately; otherwise the server refreshes every few minutes while the app is open.',
+          'Press Check now to fetch immediately; otherwise the server checks the National Weather Service in the background while it is running, even with no FCC screen open.',
         ],
         note: 'Only the household server contacts weather.gov. Coordinates stay on your server, and no family member is named in the request.',
       },
@@ -795,7 +800,7 @@ const TOPICS: HelpTopic[] = [
         bullets: [
           'An active alert appears as a banner above every page — including a television — with the event, severity and area.',
           'The Alerts page lists each alert with its official text, instructions, issuer and expiry.',
-          'Severe and Extreme alerts also create a household notification, so an open device shows a system notification when notifications are allowed.',
+          'Severe and Extreme alerts also create a household notification, so an open device shows a system notification when notifications are allowed. A browser registered for Web Push can receive it while FCC is closed; the Android app and TV clients need the app open.',
         ],
         note: 'Alerts are relayed exactly as published. FCC never invents a warning, never turns a household message into one, and a test message from the weather service is discarded.',
       },
@@ -828,7 +833,7 @@ const TOPICS: HelpTopic[] = [
         bullets: [
           'Quiet hours hold non-urgent reminders overnight.',
           'Allow notifications per device under Settings → This device; the Help topic “Notifications on each device” covers browsers and the Android app.',
-          'In-app reminders are local to the household server. Email or background push delivery is not required for the app to work.',
+          'In-app reminders are local to the household server. Closed-app browser alerts use your browser’s own push service and an encrypted payload; no FCC cloud account or email is needed.',
           'Settings → Devices lists signed-in screens. Sign out a lost or retired device immediately. Delete TV removes the TV, its screen settings and its session.',
         ],
       },

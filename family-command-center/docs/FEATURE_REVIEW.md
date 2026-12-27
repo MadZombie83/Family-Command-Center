@@ -4,7 +4,7 @@ Reviewed November 18, 2026 against the current working checkout, including its
 uncommitted security, calendar, installation, desktop and TV changes. Status
 below distinguishes source/tests from platform verification.
 
-## Current status (1.0.0, December 17, 2026)
+## Current status (1.0.2, December 27, 2026)
 
 This review keeps its November 18 baseline. The table rows below are corrected
 only where the current source now has the feature:
@@ -33,6 +33,15 @@ only where the current source now has the feature:
   keeping albums and photos.
 - TV pages and appearance controls reflow at narrow widths without clipping
   panels, buttons, labels or the brand title.
+- LAN HTTPS adds an opt-in private HTTPS address for the home network, separate
+  from the public HTTPS origin.
+- Family Frame prepares display and thumbnail copies, shows upload progress,
+  detects duplicates, and lets managers set photo storage limits.
+- Kiosk Studio supports 75–200% text scaling and heavier text per display,
+  slide and panel.
+- Bills, the dashboard and the kiosk share one spending-versus-plan total, and
+  uploaded scene packs have a removal control that returns an in-use background
+  to the original pack.
 - Kiosk Studio has pages, layouts, timed rotation and per-page day/time
   schedules. The signed-in TV uses the same pages.
 - Google TV and a Roku sideload source package now ship beside the Android
@@ -194,7 +203,7 @@ transport. Keep credentials out of QR codes and validate the household server
 address. Store submission, signing, distribution and physical hardware tests are
 separate deliverables. This pass adds no Roku app or Roku release package.
 
-Current status (1.0.0): a Roku sideload source package now ships
+Current status (1.0.1): a Roku sideload source package now ships
 (`scripts/build-roku.mjs`, `roku/`). It is still not a store channel, and the
 hardware checks above remain open.
 

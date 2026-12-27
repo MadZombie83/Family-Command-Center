@@ -450,9 +450,12 @@ export function photoFile(
   photoId: string,
   config: AppConfig,
   variant: FramePhotoVariant = 'original',
+  options: { approvedOnly?: boolean } = {},
 ): { bytes: Buffer; contentType: string } {
   const row = get<PhotoRow>('SELECT * FROM frame_photos WHERE id = ? AND household_id = ?', photoId, householdId);
-  if (!row) throw ApiError.notFound('That photo is no longer in the album.');
+  if (!row || (options.approvedOnly && row.status !== 'approved')) {
+    throw ApiError.notFound('That photo is no longer in the album.');
+  }
   let name = row.file;
   let contentType = row.content_type;
   if (variant === 'display' && row.display_file) {
@@ -517,12 +520,17 @@ function inviteByToken(token: string): (InviteRow & { album_name: string; househ
   );
 }
 
-/** What the guest page may know: the album name and where the photos go. */
-export function guestView(token: string): FrameGuestView {
+function requireInviteByToken(token: string) {
   const row = inviteByToken(token);
   if (!row || row.revoked_at) {
     throw new ApiError(404, 'frame_invite_ended', 'This upload link has ended. Ask your family for a new one.');
   }
+  return row;
+}
+
+/** What the guest page may know: the album name and where the photos go. */
+export function guestView(token: string): FrameGuestView {
+  const row = requireInviteByToken(token);
   return {
     householdName: row.household_name,
     albumName: row.album_name,
@@ -532,24 +540,38 @@ export function guestView(token: string): FrameGuestView {
   };
 }
 
+export interface GuestUploadLink {
+  id: string;
+  householdId: string;
+  albumId: string;
+  guestName: string;
+}
+
+/** Validate an upload link once, before the route counts the request. */
+export function guestUploadLink(token: string): GuestUploadLink {
+  const row = requireInviteByToken(token);
+  return {
+    id: row.id,
+    householdId: row.household_id,
+    albumId: row.album_id,
+    guestName: row.label || 'A relative',
+  };
+}
+
 export function addGuestPhoto(
-  token: string,
+  link: GuestUploadLink,
   bytes: Buffer,
   config: AppConfig,
   extras: { displayBytes?: Buffer | null; thumbnailBytes?: Buffer | null } = {},
 ): FramePhoto {
-  const row = inviteByToken(token);
-  if (!row || row.revoked_at) {
-    throw new ApiError(404, 'frame_invite_ended', 'This upload link has ended. Ask your family for a new one.');
-  }
   return addPhoto({
-    householdId: row.household_id,
-    albumId: row.album_id,
+    householdId: link.householdId,
+    albumId: link.albumId,
     bytes,
     displayBytes: extras.displayBytes,
     thumbnailBytes: extras.thumbnailBytes,
-    guestName: row.label || 'A relative',
-    inviteId: row.id,
+    guestName: link.guestName,
+    inviteId: link.id,
     config,
   });
 }
@@ -656,6 +678,24 @@ export function isKioskLocked(
     householdId, key, key, fingerprint, sessionFingerprint,
   );
   return row?.kiosk_locked === 1;
+}
+
+/** Replace an older browser-name fingerprint with the network-only one. */
+export function upgradeKioskFingerprint(householdId: string, from: string, to: string): boolean {
+  if (!from || !to || from === to) return false;
+  return tx(() => {
+    const changed = run(
+      'UPDATE frame_tv_settings SET kiosk_fingerprint = ? WHERE household_id = ? AND kiosk_locked = 1 AND kiosk_fingerprint = ?',
+      to, householdId, from,
+    );
+    if (!Number(changed.changes ?? 0)) return false;
+    run(
+      `UPDATE sessions SET kiosk_fingerprint = ?
+        WHERE kiosk_fingerprint = ? AND profile_id IN (SELECT id FROM profiles WHERE household_id = ?)`,
+      to, from, householdId,
+    );
+    return true;
+  });
 }
 
 /** Save a fingerprint on a legacy locked row from an authenticated bootstrap. */

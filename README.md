@@ -8,10 +8,12 @@ Keep the household server on your own computer; phones, browsers and TVs connect
 
 [Features](FEATURES.md) · [Screenshots](SCREENSHOTS.md) · [Support](SUPPORT.md) · [Security](SECURITY.md)
 
-## Release 1.0.0
+## Release 1.0.2
 
-Current source version: **1.0.0**. Get the server packages, Android and Google TV
+Current source version: **1.0.2**. Get the server packages, Android and Google TV
 APKs, Roku ZIP, Tizen widget, and SHA-256 checksums from [GitHub Releases](https://github.com/MadZombie83/Family-Command-Center/releases).
+This preview adds self-hosted browser Web Push for closed browsers, with no FCC
+cloud account, plus a background reminder and weather-alert scheduler.
 Platform-specific installation instructions are in the [installation guide](family-command-center/docs/INSTALL.md).
 
 [![FCC household overview with sample data](docs/screenshots/household-overview.png)](SCREENSHOTS.md)
@@ -61,8 +63,10 @@ Google TV reuses FCC's web TV interface. Roku is an initial native read-only
 client with a smaller feature set. FCC OS remains an engineering prototype;
 installation, recovery, physical hardware and persistence acceptance are tracked
 separately. Android discovery and all TV clients require appropriate server builds.
-Notifications do not provide closed-app background push. Reelcipe recipes sync
-both ways, while meal editing remains in FCC.
+Browser Web Push can notify a closed browser over HTTPS without an FCC cloud
+account, but it has not yet been verified on a real phone with the app closed.
+The Android app and TV clients do not receive closed-app push. Reelcipe recipes
+sync both ways, while meal editing remains in FCC.
 
 FCC can link private reading progress to [Carribrary](https://github.com/MadZombie83/Carribrary)
 with explicit reader consent; the apps remain independent.

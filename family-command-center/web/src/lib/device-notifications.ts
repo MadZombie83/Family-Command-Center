@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { AppNotification } from '../../../shared/types.js';
 import { notificationPermission, showNotification } from './notifications.js';
+import { pushSupported, syncPushSubscription } from './push.js';
 import { useApp, useResource } from './store.js';
 
 interface NotificationFeed {
@@ -25,6 +26,31 @@ export function useDeviceNotifications() {
   });
   const seen = useRef<Set<string>>(new Set());
   const primed = useRef(false);
+  const pushReady = useRef(false);
+
+  // Keep this browser's push subscription tied to the signed-in session. When
+  // push is active, the service worker shows the notification once, so the
+  // open page must not create a second local copy.
+  useEffect(() => {
+    if (status !== 'ready' || notificationPermission() !== 'granted' || !pushSupported()) return;
+    let active = true;
+    const sync = () => {
+      void syncPushSubscription().then((state) => {
+        if (active) pushReady.current = state.subscribed;
+      });
+    };
+    const onPermission = () => {
+      if (notificationPermission() === 'granted') sync();
+    };
+    sync();
+    if (document.readyState !== 'complete') window.addEventListener('load', sync, { once: true });
+    window.addEventListener('fcc:notification-permission', onPermission);
+    return () => {
+      active = false;
+      window.removeEventListener('load', sync);
+      window.removeEventListener('fcc:notification-permission', onPermission);
+    };
+  }, [status]);
 
   useEffect(() => {
     if (!data) return;
@@ -39,7 +65,7 @@ export function useDeviceNotifications() {
     for (const item of data.notifications) {
       if (seen.current.has(item.id)) continue;
       seen.current.add(item.id);
-      if (!item.readAt) showNotification(item.title, item.body ?? '');
+      if (!item.readAt && !pushReady.current) showNotification(item.title, item.body ?? '');
     }
     if (seen.current.size > 400) seen.current = new Set([...seen.current].slice(-200));
   }, [data]);

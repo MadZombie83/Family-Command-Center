@@ -72,11 +72,20 @@ export function loadEvents(): FamilyEvent[] {
   return rows.map((row) => toEvent(row, participants.get(row.id) ?? []));
 }
 
-export function getEvent(id: string): FamilyEvent | undefined {
-  const row = get<EventRow>('SELECT * FROM events WHERE id = ?', id);
-  if (!row) return undefined;
+function eventFromRow(row: EventRow): FamilyEvent {
   const participants = participantsFor([row.id]);
   return toEvent(row, participants.get(row.id) ?? []);
+}
+
+export function getEvent(id: string): FamilyEvent | undefined {
+  const row = get<EventRow>('SELECT * FROM events WHERE id = ?', id);
+  return row ? eventFromRow(row) : undefined;
+}
+
+/** An event the household owns, or undefined when it belongs to another household. */
+export function getEventForHousehold(id: string, householdId: string): FamilyEvent | undefined {
+  const row = get<EventRow>('SELECT * FROM events WHERE id = ? AND household_id = ?', id, householdId);
+  return row ? eventFromRow(row) : undefined;
 }
 
 export function occurrencesBetween(

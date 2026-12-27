@@ -240,10 +240,10 @@ try {
   await clickText('Continue');
   // A signed-in profile gets the Kiosk Studio display, not a fixed screen: the
   // same pages, My day Home and exit control as the household kiosk. My day
-  // intentionally shows nine rows and summarizes the rest.
-  await waitFor(`document.querySelector('.kiosk-root')!==null && document.body.innerText.includes('My task 9') && document.body.innerText.includes('and 5 more') && document.body.innerText.includes('0 of 14 chores done')`);
-  assert.equal(await evaluate(`[...document.querySelectorAll('.kiosk-list__name')].filter(node=>node.textContent.startsWith('My task ')).length`),9,'the My day page shows its intended nine rows plus a more label');
-  assert.equal(await evaluate(`document.querySelector('.kiosk-panel--my-day .kiosk-panel__head p')?.textContent`),'0 of 14 chores done','all fourteen chores exist even though My day previews nine');
+  // leads with the next chore and counts all fourteen in its progress text.
+  await waitFor(`document.querySelector('.kiosk-root')!==null && document.body.innerText.includes('My task 1') && document.body.innerText.includes('0 of 14 chores done')`);
+  assert.equal(await evaluate(`[...document.querySelectorAll('.kiosk-list__name')].filter(node=>node.textContent.startsWith('My task ')).length`),1,'the My day page leads with the next chore');
+  assert.equal(await evaluate(`document.querySelector('.kiosk-panel--my-day .kiosk-panel__head p')?.textContent`),'0 of 14 chores done','all fourteen chores are counted even though My day leads with the next one');
   const text=await evaluate('document.body.innerText');assert.ok(text.includes('My day'));assert.ok(text.includes('Movie night'));assert.ok(text.includes('My school event'));assert.ok(!text.includes('Sibling private'));assert.equal(await evaluate(`document.querySelector('.sidebar')`),null);
   await screenshot('tizen-child-my-day.png');
   assert.ok(await evaluate(`document.querySelector('.kiosk-exit')!==null`),'the signed-in kiosk offers Exit kiosk');
@@ -309,6 +309,7 @@ try {
   await waitFor(`document.querySelector('.kiosk-root')!==null`);
   assert.equal(await evaluate(`document.querySelector('[role=dialog]')!==null`),false,'the family overview opens without a PIN');
   assert.ok(await evaluate(`document.body.innerText.includes('Family overview')`),'the family overview page is open');
+  await waitFor(`document.querySelectorAll('.kiosk-slot').length>=2`);
   const familyFill=await evaluate(`[...document.querySelectorAll('.kiosk-slot')].map(slot=>{const panel=slot.querySelector('.kiosk-panel');const a=slot.getBoundingClientRect(),b=panel?.getBoundingClientRect();return {slot:a.height,panel:b?.height??0};})`);
   assert.ok(familyFill.length>=2&&familyFill.every(item=>Math.abs(item.slot-item.panel)<2),'every family panel fills its grid slot: '+JSON.stringify(familyFill));
   assert.equal(await evaluate(`document.querySelectorAll('.kiosk-chore--action').length`),0,'the family overview has no chore actions');
@@ -402,13 +403,25 @@ try {
   assert.equal(await evaluate(`document.documentElement.style.getPropertyValue('--panel-alpha')`),'0.91');
   checks.push('weather is opt-in and locally preloaded, changes condition without resetting fit/opacity, effects stay bounded/noninteractive, and reduced-motion/low-power pause them');
   // Leave the TV shell so the page banner and the Alerts route are reachable;
-  // the hazard sky is already mounted on this same screen.
+  // the hazard sky is already mounted on this same screen. A manager unlocks
+  // this test TV screen from another device (the Node admin client) first, as
+  // the kiosk-lock design requires, so the same browser profile can act as an
+  // ordinary computer.
+  const screens=await adminRequest('/api/frame/devices');
+  for(const screen of screens.screens) await adminRequest('/api/frame/device','PUT',{key:screen.key,kioskLocked:false});
   await call('Network.setCookie',{name:cookieName,value:cookieValue,url:base});
   await evaluate(`sessionStorage.removeItem('fcc.tvShell');localStorage.setItem('fcc.mode','web')`);
   // One alert snapshot feeds the banner, the hazard sky and the Alerts page.
   const watched=await adminRequest('/api/alerts/locations','POST',{label:'Boulder, CO',latitude:40.015,longitude:-105.27});
   await adminRequest('/api/alerts/refresh','POST');
   await navigate(base+'/alerts?tv=0');
+  // This browser was the TV, so its saved screen key belongs to the locked TV
+  // row and its TV page can write the shell key back before it unloads. Drop
+  // both on the web address and reload so it becomes an ordinary browser.
+  await evaluate(`sessionStorage.removeItem('fcc.tvShell');localStorage.removeItem('fcc.frame.device');localStorage.removeItem('fcc.frame.name')`);
+  await call('Page.reload');
+  await delay(300);
+  await waitFor(`document.readyState === 'complete' && location.href === ${JSON.stringify(base+'/alerts?tv=0')} && document.documentElement.dataset.mode === 'web'`);
   await waitFor(`document.querySelector('.alert-banner')!==null && document.body.innerText.includes('Flood Warning')`);
   await waitFor(`document.querySelector('.display-effects').dataset.emergency==='flood'`);
   await waitFor(`document.querySelectorAll('.alert-card').length===1`);

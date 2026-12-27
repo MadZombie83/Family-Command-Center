@@ -248,7 +248,7 @@ export function TripsPage() {
             </button>
           </div>
         }
-      />
+            />
 
       {(list?.trips ?? []).length === 0 ? (
         <Panel title="No trips planned" subtitle="Camping, vacations, road trips and family gatherings" icon="compass" accent="teal">

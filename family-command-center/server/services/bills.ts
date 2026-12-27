@@ -201,6 +201,12 @@ export interface BillSummary {
   overdueCount: number;
   autopayUpcoming: number;
   totalBudgetCents: number;
+  /** Spending against the month's category budgets: confirmed bills plus manual expenses, once each. */
+  spentThisMonthCents: number;
+  /** Planned minus spent. Negative when the month is over budget. Null when no budget is set. */
+  budgetRemainingCents: number | null;
+  /** Spent as a rounded percentage of planned, uncapped so overspend is visible. */
+  budgetPercentUsed: number;
   budgetLines: BudgetLine[];
   byCategory: Record<string, number>;
 }
@@ -250,6 +256,14 @@ export function summary(month: string, today: string): BillSummary {
       percent: b.monthlyLimitCents > 0 ? Math.min(100, Math.round((spent / b.monthlyLimitCents) * 100)) : 0,
     };
   });
+  // One shared spending-vs-plan calculation in cents. Every screen reads these
+  // fields, so the desktop, phone and kiosk totals cannot drift apart. Category
+  // spending above includes each confirmed bill and each manual expense once.
+  const spentThisMonthCents = budgetLines.reduce((sum, line) => sum + line.spentCents, 0);
+  const budgetRemainingCents = totalBudgetCents > 0 ? totalBudgetCents - spentThisMonthCents : null;
+  const budgetPercentUsed = totalBudgetCents > 0
+    ? Math.round((spentThisMonthCents / totalBudgetCents) * 100)
+    : 0;
 
   return {
     month,
@@ -259,6 +273,9 @@ export function summary(month: string, today: string): BillSummary {
     overdueCount,
     autopayUpcoming,
     totalBudgetCents,
+    spentThisMonthCents,
+    budgetRemainingCents,
+    budgetPercentUsed,
     budgetLines,
     byCategory,
   };

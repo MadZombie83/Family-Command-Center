@@ -37,7 +37,6 @@ test('original pack download, copy, per-scene replacement, activation, export/im
  const look={theme:{id:'slate',auto:false,darkId:'slate',lightId:'warm',custom:THEMES[0]!.tokens},background:{kind:'weather',value:pack.id,fit:'contain',position:'bottom right'},tint:37,tintMode:'dark',blur:3,panelOpacity:91,preset:'custom'};
  const saved=await admin.patch('/api/settings',{settings:{displayAppearance:look}});assert.equal(saved.status,200,await saved.clone().text());
  const weather=await admin.json<{image:string}>(await admin.get('/api/weather'));assert.match(weather.image,new RegExp(`/api/scene-packs/${pack.id}/images/clear/`));
- assert.equal((await admin.del(`/api/scene-packs/${pack.id}`)).status,409);
  const exported=await packDownload(admin,pack.id),roundtrip=await admin.post('/api/scene-packs/import',{data:exported.toString('base64')});assert.equal(roundtrip.status,200,await roundtrip.clone().text());const restored=await roundtrip.json() as ScenePack;assert.notEqual(restored.id,pack.id);assert.equal(restored.scenes.length,16);assert.equal(restored.edited,true);assert.equal(restored.license,pack.license);assert.equal(restored.attribution,pack.attribution);
  assert.deepEqual(readSceneZip(exported).get('images/clear/day.png'),sceneImage(photo).bytes);
  const bootstrap=await admin.json<{household:{settings:{displayAppearance:unknown}}}>(await admin.get('/api/bootstrap'));assert.deepEqual(bootstrap.household.settings.displayAppearance,look,'upload/import must not change appearance controls or activate another pack');
@@ -45,6 +44,30 @@ test('original pack download, copy, per-scene replacement, activation, export/im
  assert.equal((await admin.del('/api/scene-packs/countryside-v1')).status,400);assert.equal((await admin.del(`/api/scene-packs/${restored.id}`)).status,200);
  // BLOBs are part of the database, not transient application assets.
  const stored=get<{bytes:Uint8Array}>('SELECT bytes FROM scene_pack_images WHERE pack_id=? AND condition=? AND phase=?',pack.id,'clear','day');assert.ok(stored&&Buffer.from(stored.bytes).equals(sceneImage(photo).bytes));
+});
+test('an uploaded pack can be removed while in use; the household returns to the original pack',async t=>{
+ const server=await startServer();t.after(()=>server.close());const {admin}=await setupHousehold(server);
+ const created=await admin.post('/api/scene-packs/countryside-v1/copy',{name:'Active landscapes'});assert.equal(created.status,200,await created.clone().text());const pack=await created.json() as ScenePack;
+ const look={theme:{id:'slate',auto:false,darkId:'slate',lightId:'warm',custom:THEMES[0]!.tokens},background:{kind:'weather',value:pack.id,fit:'contain',position:'bottom right'},tint:37,tintMode:'dark',blur:3,panelOpacity:91,preset:'custom'};
+ const saved=await admin.patch('/api/settings',{settings:{displayAppearance:look}});assert.equal(saved.status,200,await saved.clone().text());
+ const weatherBefore=await admin.json<{image:string}>(await admin.get('/api/weather'));assert.match(weatherBefore.image,new RegExp(`/api/scene-packs/${pack.id}/images/clear/`));
+ const removed=await admin.del(`/api/scene-packs/${pack.id}`);assert.equal(removed.status,200,await removed.clone().text());assert.deepEqual(await removed.json(),{ok:true,backgroundReset:true});
+ const bootstrap=await admin.json<{household:{settings:{displayAppearance:typeof look}}}>(await admin.get('/api/bootstrap'));
+ const after=bootstrap.household.settings.displayAppearance;
+ assert.deepEqual(after,{...look,background:{...look.background,value:'countryside-v1'}},'only the background pack returns to the original, other adjustments stay');
+ assert.equal((await admin.json<{packs:ScenePack[]}>(await admin.get('/api/scene-packs'))).packs.length,1);
+ assert.equal((await admin.get(pack.scenes[0]!.url)).status,404,'removed pack photos are gone');
+ assert.equal(sceneImageUrl('clear','day',true,pack.id),undefined,'a stale device reference falls back to the original scenes');
+ const weatherAfter=await admin.json<{image:string}>(await admin.get('/api/weather'));assert.match(weatherAfter.image,/^\/weather\/countryside-v1\/images\/clear\//);
+ const staleWeather=await admin.json<{image:string}>(await admin.get(`/api/weather?pack=${pack.id}`));assert.match(staleWeather.image,/^\/weather\/countryside-v1\/images\/clear\//);
+ assert.equal((await admin.patch('/api/settings',{settings:{displayAppearance:after}})).status,200,'the reset look saves again without a missing-pack error');
+ // Removing a pack that is not in use leaves the household look unchanged.
+ const spare=await (await admin.post('/api/scene-packs/countryside-v1/copy',{name:'Shown landscapes'})).json() as ScenePack;
+ const other=await (await admin.post('/api/scene-packs/countryside-v1/copy',{name:'Unused landscapes'})).json() as ScenePack;
+ const showSpare=await admin.patch('/api/settings',{settings:{displayAppearance:{...after,background:{...after.background,value:spare.id}}}});assert.equal(showSpare.status,200,await showSpare.clone().text());
+ const kept=await admin.del(`/api/scene-packs/${other.id}`);assert.equal(kept.status,200,await kept.clone().text());assert.deepEqual(await kept.json(),{ok:true,backgroundReset:false});
+ const still=await admin.json<{household:{settings:{displayAppearance:typeof look}}}>(await admin.get('/api/bootstrap'));assert.equal(still.household.settings.displayAppearance.background.value,spare.id);
+ const identity=await admin.json<{household:{settings:{displayAppearance:typeof look}}}>(await admin.get('/api/bootstrap'));assert.equal(identity.household.settings.displayAppearance.background.value,spare.id,'removing another pack never changes the household look');
 });
 test('edited packs keep long metadata and cannot hide the edited notice',async t=>{
  const server=await startServer();t.after(()=>server.close());const {admin}=await setupHousehold(server);

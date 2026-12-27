@@ -606,7 +606,9 @@ export function AppearanceEditor() {
         </div>
 
         <ScenePackManager selectedId={draft.background.kind==='weather'?draft.background.value:'countryside-v1'}
-          onSelect={id=>chooseBackground('weather',id)} canManage={shareDisplay&&!isTv}/>
+          onSelect={id=>chooseBackground('weather',id)}
+          onRemoved={saved=>{if(saved)setLocalSaved(saved);}}
+          canManage={shareDisplay&&!isTv}/>
         <p className="muted">Enable weather below for live conditions; otherwise the selected pack follows local daylight with a clear-weather fallback.</p>
         <div className="appearance__layout">
           <div className="stack gap-12 appearance__controls">

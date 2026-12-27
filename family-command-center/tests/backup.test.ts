@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { copyFileSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { startServer, setupHousehold, client } from './helpers.js';
@@ -25,8 +25,8 @@ test('a backup restores into a clean installation with data intact', async (t) =
   const before = await admin.json<any>(await admin.get('/api/groceries'));
   const beforeDashboard = await admin.json<any>(await admin.get('/api/dashboard'));
 
-  // Download a snapshot.
-  const backupRes = await admin.get('/api/admin/backup');
+  // Download a snapshot with POST.
+  const backupRes = await admin.post('/api/admin/backup');
   assert.equal(backupRes.status, 200);
   const bytes = Buffer.from(await backupRes.arrayBuffer());
   assert.ok(bytes.length > 10_000, 'backup should contain the whole database');
@@ -63,6 +63,34 @@ test('a backup restores into a clean installation with data intact', async (t) =
   assert.equal(afterDashboard.choresDueToday, beforeDashboard.choresDueToday);
   assert.equal(afterDashboard.bills.count, beforeDashboard.bills.count);
   assert.equal(groceries.items.length, before.items.length);
+});
+
+test('data, database, WAL and backup downloads stay private and temporary', { skip: process.platform === 'win32' }, async (t) => {
+  const server = await startServer();
+  t.after(async () => server.close());
+  const { admin } = await setupHousehold(server);
+  assert.ok([404, 405].includes((await admin.get('/api/admin/backup')).status),
+    'the backup download rejects GET');
+  const backup = await admin.post('/api/admin/backup');
+  assert.equal(backup.status, 200);
+  await backup.arrayBuffer();
+
+  const mode = (file: string) => statSync(file).mode & 0o777;
+  assert.equal(mode(server.dir), 0o700);
+  const backupDir = path.join(server.dir, 'backups');
+  assert.equal(mode(backupDir), 0o700);
+  const dbFile = path.join(server.dir, 'test.db');
+  assert.equal(mode(dbFile), 0o600);
+  for (const suffix of ['-wal', '-shm']) {
+    const sidecar = `${dbFile}${suffix}`;
+    if (existsSync(sidecar)) assert.equal(mode(sidecar), 0o600, `database ${suffix} file`);
+  }
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    if (readdirSync(backupDir).filter((name) => name.endsWith('.db')).length === 0) break;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  assert.deepEqual(readdirSync(backupDir).filter((name) => name.endsWith('.db')), [],
+    'the temporary download snapshot is removed after the response');
 });
 
 test('export produces portable JSON without password hashes', async (t) => {

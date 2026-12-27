@@ -27,7 +27,14 @@
     if (!text) return '';
     if (!/^https?:\/\//i.test(text)) text = 'http://' + text;
     text = text.replace(/\/+$/, '');
-    return text;
+    try {
+      var url = new URL(text);
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') return '';
+      if (url.username || url.password) return '';
+      return url.origin;
+    } catch (err) {
+      return '';
+    }
   }
 
   function stored() {

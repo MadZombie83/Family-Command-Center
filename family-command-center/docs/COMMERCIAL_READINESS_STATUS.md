@@ -1,9 +1,11 @@
 # Commercial readiness status — working snapshot
 
-**Date:** December 16, 2026  
+**Date:** December 27, 2026 (updated from the December 16, 2026 snapshot; the gate rows below now follow the 1.0.1 build commits)  
 **Gate document:** [COMMERCIAL-RELEASE-READINESS.md](../COMMERCIAL-RELEASE-READINESS.md) (v1.0, December 14, 2026)  
-**Candidate under review:** FCC 0.9.9, base commit `f3dcddf` plus the visual/kiosk change set (baseline was captured at `181cd46` plus its then-current tree)  
-**Related records:** [KIOSK_STUDIO_RECONCILIATION.md](KIOSK_STUDIO_RECONCILIATION.md), [VISUAL-REFINEMENT-STATUS.md](VISUAL-REFINEMENT-STATUS.md), [REVIEW_2026-12-13.md](REVIEW_2026-12-13.md)
+**Candidate under review:** FCC 1.0.1, commits `0124a13` (release prepare), `13aa646` (FCC OS storage guard) and `dab9d17` (build record). Packages and FCC OS ISO are built in `release/1.0.1/`; the earlier 1.0.0 build is in `release/1.0.0/`. The December 16 rows were written for 0.9.9, base `f3dcddf` plus the visual/kiosk change set.  
+**Related records:** [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md), [KIOSK_STUDIO_RECONCILIATION.md](KIOSK_STUDIO_RECONCILIATION.md), [VISUAL-REFINEMENT-STATUS.md](VISUAL-REFINEMENT-STATUS.md), [REVIEW_2026-12-13.md](REVIEW_2026-12-13.md)
+
+**1.0.2 Web Push delta (December 27, 2026):** FCC 1.0.2 adds self-hosted browser Web Push and a background reminder/alert scheduler. Source checks: `npm run typecheck` passed; `npm test` ran 453 tests with 452 pass, 1 skipped and 0 fail; `npm run build` passed; `tests/browser/push-notifications.mjs` and `tests/browser/android-notifications.mjs` passed. `npm run package` built 12 artifacts in `release/1.0.2/`, and `sha256sum -c SHA256SUMS` passed for all 12; no FCC OS ISO is in that folder. Open gaps: real-phone closed-app push is not verified (standing limit unflipped), Android and TV apps have no closed-app push, and `tests/browser/tizen-display.mjs` and `tests/browser/tv-weather.mjs` failed in this environment with kiosk-fixture and Chrome navigation errors. No gate PASS is claimed.
 
 ## How to read this snapshot
 
@@ -13,16 +15,19 @@ and requires PASS on the exact signed release candidate plus owner sign-off
 (`LAUNCH-05`).
 
 **This snapshot marks no gate PASS.** The table is a status delta keyed by gate
-ID for areas touched by recent kiosk/visual work; unlisted gates remain open as
-written in the gate document. No release was published. The 0.9.9 packages were
-built into `release/0.9.9/`; `release/0.9.8/` was not changed.
+ID for areas touched by recent kiosk, visual and release work; unlisted gates
+remain open as written in the gate document. No release was published.
+`release/1.0.1/` holds the 1.0.1 packages and `FCC-OS-Live-1.0.1-amd64.iso`;
+`release/1.0.0/` holds the earlier build. On December 27, 2026, `sha256sum -c
+SHA256SUMS` in `release/1.0.1/` passed for all 13 entries. The packages are not
+signed candidates and no fresh-install/upgrade evidence is recorded here.
 
 ## Status delta
 
 | Gate | Status | Evidence and open action |
 | --- | --- | --- |
-| BUILD-03 | IN PROGRESS | The 0.9.9 packages and `SHA256SUMS` are in `release/0.9.9/`. Earlier temporary `.deb`, Linux `.tar.gz` and unsigned `.wgt` verification packages were built from the pre-commit visual-refinement tree; extracted `.deb` and `.tar.gz` both served and passed the full visual browser harness with `--assert`, and packaged server trees contain the NWS/MET adapters. Build and test the exact signed release candidate and record hashes. |
-| BUILD-06 | NOT CHECKED HERE | Earlier [December 13 source review](REVIEW_2026-12-13.md) recorded a clean npm audit then. Re-run secret/dependency/image scans on the candidate. |
+| BUILD-03 | IN PROGRESS | `release/1.0.1/` contains 12 packages, `FCC-OS-Live-1.0.1-amd64.iso` and `SHA256SUMS`; all 13 checksums matched on December 27, 2026. `release/1.0.0/` also exists. The FCC OS boot harness passed two UEFI runs on the 1.0.1 ISO (temporary live boot and the persisted-volume refusal check). Earlier `dist/` and extracted `.deb`/`.tar.gz` browser checks passed. Signing, fresh-install and upgrade tests on the exact candidate are still open. |
+| BUILD-06 | IN PROGRESS | The December 20 source check recorded `npm audit` (full and production) with 0 known vulnerabilities and a secret-pattern scan with no matches, as recorded in [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md). Re-run dependency, secret and image scans on the signed release candidate and its artifacts. |
 | LEGAL-02, LEGAL-03, LEGAL-04 | IN PROGRESS | Artwork origin is recorded in [ARTWORK_PROVENANCE.md](ARTWORK_PROVENANCE.md); weather defaults and Open-Meteo opt-in rules are in `docs/WEATHER_PROVIDERS.md`. Complete legal/rights review and prove no unauthorized Open-Meteo request in the package. |
 | WX-01 | IN PROGRESS (source + package presence) | Working tree has NWS/MET Norway selection, fallback and override with source tests; both adapters are present in the freshly built `.deb` and `.tar.gz` server trees. Clean-install signed-package behavior across supported/unsupported geography remains. |
 | WX-02, WX-03 | BLOCKED / NOT VERIFIED | Source docs/tests exist. Capture clean-install/upgrade package evidence and sanitized real upstream NWS and MET Norway responses. |
@@ -36,8 +41,8 @@ built into `release/0.9.9/`; `release/0.9.8/` was not changed.
 | UI-01, UI-02, UI-03 | IN PROGRESS | Visual V-01, V-02 and V-03 are implemented; V-04 is in progress; final TV overview calendar stacking, earlier-month full-title agenda rows and past-only/today-only agenda edge states were added; artwork, themes, white-label, scenes and PIN entry were preserved. Screen-reader/WCAG design-target audit, OS text scaling, native shells and physical display checks remain; no accessibility certification is claimed. |
 | UI-04 | NOT CHECKED HERE | Weather pack import/export exists in source/docs per project records. Verify format, limits, versioning, fallback, removal and invalid-pack recovery on the package, or disable/do not advertise it. |
 | QA-04 | NOT DONE | No 24–72 h real-device soak; only a short Chrome performance reference. |
-| QA-06 | IN PROGRESS | 0.9.9 source suite: 364 tests, 363 pass, 1 skipped, 0 fail (includes focused visual tests 4/4). The visual browser harness (including remote D-pad scroll), Tizen 10/10 simulation, and kiosk calendar edge-case/cookbook browser checks ran on the pre-bump visual-refinement tree and temporary `.deb`/`.tar.gz` packages; they were not rerun on the rebuilt 0.9.9 packages. Evidence is in [VISUAL-REFINEMENT-STATUS.md](VISUAL-REFINEMENT-STATUS.md). Exact-candidate P0 regression evidence remains. |
-| DIST-01 | BLOCKED | Unsigned generic `.wgt` was rebuilt and inspected (config version 0.9.9, no preset server). Samsung signing identity, Seller Office checklist and real-device install/update remain. |
+| QA-06 | IN PROGRESS | December 20, 1.0.1 source suite: 447 tests, 446 pass, 1 skipped, 0 fail, with typecheck and build passing. December 27 run from the moved `/path/to/user/Family Command Center` path: 448 tests, 447 pass, 1 skipped (the live Carribrary check), 0 fail. Browser TV weather, scene-pack and FCC OS checks were recorded on December 20. Exact-candidate P0 regression evidence on signed packages remains. |
+| DIST-01 | BLOCKED | Unsigned generic 1.0.1 `.wgt` is in `release/1.0.1/` (checksum verified). Samsung signing identity, Seller Office checklist and real-device install/update remain. |
 | LAUNCH-01, LAUNCH-05 | BLOCKED | All applicable P0 items must PASS on the exact release; P1 items passed or owner-approved; release-owner sign-off remains. |
 
 Unlisted gate groups stay open as written in the gate document. Nothing above
@@ -63,14 +68,27 @@ advances gate status beyond source or browser-simulation evidence.
 
 ## Immediate owner/next steps
 
-1. Build and test the exact signed release candidate for each included channel
-   and record hashes (`BUILD-03`, `DIST-01`, `TV-01`–`TV-03`).
-2. Capture clean-package weather evidence and confirm no unauthorized Open-Meteo
+1. The 1.0.1 packages and FCC OS ISO are built and their checksums match. Do a
+   fresh-install and upgrade check, finish the final-image ISO license audit,
+   then publish after owner approval ([DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md)).
+2. Sign and test the exact release candidate for each included channel
+   (`BUILD-03`, `DIST-01`, `TV-01`–`TV-03`).
+3. Capture clean-package weather evidence and confirm no unauthorized Open-Meteo
    request (`WX-02`, `WX-03`, `LEGAL-04`).
-3. Complete legal/artwork/licence review and independent security review
+4. Complete legal/artwork/licence review and independent security review
    (`LEGAL-*`, `SEC-12`).
-4. Decide open Kiosk Studio product questions: legacy `kioskPanels` migration,
-   announcements/emergency-message surface, named schedule profiles, calendar
-   view choice, Kitchen recipe actions and room-preset library.
-5. Run physical-device accessibility, remote/PIN, soak and restore acceptance
+5. Decide open Kiosk Studio product questions: legacy `kioskPanels` migration,
+   announcements/emergency-message surface, named schedule profiles and
+   room-preset library.
+6. Run physical-device accessibility, remote/PIN, soak and restore acceptance
    before owner sign-off (`TV-*`, `UI-02`, `QA-04`, `LAUNCH-05`).
+
+## Phone bottom menu status
+
+The 1.0.1 source and packages include the new 6-item bottom tab bar
+(`mobile-tabs`) and put the weather data credit above it on phone widths
+(`web/src/styles/display-visuals.css`), with a browser check in
+`tests/browser/tv-weather.mjs`. A December 27 phone screenshot still showed the
+older 5-icon scrolling menu with the credit over it; that is the pre-1.0.1 web
+UI. Confirm the household server and the phone's cached app are on 1.0.1 before
+closing this item.

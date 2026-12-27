@@ -97,6 +97,7 @@ export function KioskPage({ onExit, onExitTv, locked = false }: { onExit: () => 
         onExitTv={onExitTv}
         locked={locked}
         onOpenFrame={() => setFrame('manual')}
+        frameOpen={frame !== null}
         deviceInteractionMode={interactionMode}
       />
       {frame ? (

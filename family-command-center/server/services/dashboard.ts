@@ -204,10 +204,7 @@ export function buildDashboard(
           })),
       overdueCount: billOccurrences.filter((o) => o.overdue).length,
       monthTotalCents: locked ? 0 : (monthSummary?.dueThisMonthCents ?? 0),
-      budgetRemainingCents:
-        locked || !monthSummary || monthSummary.totalBudgetCents === 0
-          ? null
-          : monthSummary.totalBudgetCents - monthSummary.confirmedThisMonthCents,
+      budgetRemainingCents: locked || !monthSummary ? null : monthSummary.budgetRemainingCents,
     },
     trips,
     streak,

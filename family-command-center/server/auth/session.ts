@@ -79,10 +79,19 @@ export function createSession(
   return token;
 }
 
+function invitationAdmissionActive(invitationId: string | null): boolean {
+  if (!invitationId) return true;
+  return Boolean(get(
+    `SELECT 1 FROM household_invitations
+      WHERE id = ? AND revoked_at IS NULL AND browser_expires_at > ?`,
+    invitationId, nowIso(),
+  ));
+}
+
 export function sessionForToken(token: string): SessionRecord | undefined {
   const row = get<SessionRecord>('SELECT * FROM sessions WHERE token_hash = ?', tokenHash(token));
   if (!row) return undefined;
-  if (row.expires_at < nowIso()) {
+  if (row.expires_at < nowIso() || !invitationAdmissionActive(row.household_invite_id)) {
     run('DELETE FROM sessions WHERE id = ?', row.id);
     return undefined;
   }
@@ -115,10 +124,15 @@ export function pruneSessions(): number {
 }
 
 export function sessionStillActive(id: string): boolean {
+  const now = nowIso();
   return !!get(
-    `SELECT 1 FROM sessions s JOIN profiles p ON p.id = s.profile_id
-      WHERE s.id = ? AND s.expires_at > ? AND p.active = 1`,
-    id, nowIso(),
+    `SELECT 1 FROM sessions s
+       JOIN profiles p ON p.id = s.profile_id
+       LEFT JOIN household_invitations i ON i.id = s.household_invite_id
+      WHERE s.id = ? AND s.expires_at > ? AND p.active = 1
+        AND (s.household_invite_id IS NULL
+          OR (i.revoked_at IS NULL AND i.browser_expires_at > ?))`,
+    id, now, now,
   );
 }
 

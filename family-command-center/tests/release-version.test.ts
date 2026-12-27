@@ -34,7 +34,7 @@ test('the lockfile and the Windows installer default carry the package version',
   );
 });
 
-test('the Android, Tizen and FCC OS manifests carry the package version', () => {
+test('the Android, Tizen, Roku and FCC OS manifests carry the package version', () => {
   const android = read('android/AndroidManifest.xml');
   assert.equal(
     captured(android, /android:versionName="([^"]+)"/, 'android/AndroidManifest.xml'),
@@ -62,6 +62,10 @@ test('the Android, Tizen and FCC OS manifests carry the package version', () => 
     version,
     'Tizen widget version',
   );
+  const roku = read('roku/manifest');
+  assert.equal(captured(roku, /^major_version=(\d+)$/m, 'roku/manifest'), String(major), 'Roku major_version');
+  assert.equal(captured(roku, /^minor_version=(\d+)$/m, 'roku/manifest'), String(minor), 'Roku minor_version');
+  assert.equal(captured(roku, /^build_version=(\d+)$/m, 'roku/manifest'), String(patch), 'Roku build_version');
   assert.equal(
     (JSON.parse(read('platform/fcc-os/platform.json')) as { version: string }).version,
     version,
@@ -70,6 +74,11 @@ test('the Android, Tizen and FCC OS manifests carry the package version', () => 
 });
 
 test('the documentation names the package version as the current release', () => {
+  assert.equal(
+    captured(read('docs/RELEASE_NOTES.md'), /^# (\d+\.\d+\.\d+)$/m, 'docs/RELEASE_NOTES.md'),
+    version,
+    'docs/RELEASE_NOTES.md latest heading',
+  );
   for (const file of ['README.md', 'docs/INSTALL.md', 'docs/TV.md']) {
     assert.equal(
       captured(read(file), /Current release: \*\*([^*]+)\*\*/, file),

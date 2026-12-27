@@ -16,7 +16,7 @@ work, and no package was rebuilt or replaced.
 
 | Item | Family Command Center | Carribrary | Dishweaver (`/path/to/user/Reelcipe`) |
 | --- | --- | --- | --- |
-| Location | `/path/to/family-command-center` | `/path/to/carribrary` | `/path/to/user/Reelcipe` |
+| Location | `/path/to/user/Family Command Center` | `/path/to/carribrary` | `/path/to/user/Reelcipe` |
 | Version control | Git, branch `main` | **No Git repository at the root** | Git repository with **no commits** before today |
 | HEAD / source | `eeed0e1` "chore(release): 0.9.7 with reading covers" | `home-library-native/` with `VERSION` = `2.0.67-preview` | 243 source files, all untracked |
 | Tags | None (before today) | None | None (before today) |
@@ -29,7 +29,7 @@ work, and no package was rebuilt or replaced.
 Measured today:
 
 - The household server is process 183531, started **2026-12-11 00:27:40** from
-  `/path/to/family-command-center` with `node dist/server/index.js`.
+  `/path/to/user/Family Command Center` with `node dist/server/index.js`.
 - `GET /api/health` answers `"version":"0.9.6"`, while `package.json` says 0.9.7
   and `dist/` was rebuilt at 09:57 for 0.9.7.
 - The database schema is already 25.

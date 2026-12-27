@@ -41,14 +41,14 @@ file aside by itself, but make your own copy first if you have changed anything
 since December 11:
 
 ```bash
-cd "/path/to/family-command-center"
+cd "/path/to/user/Family Command Center"
 npm run backup -- --out /path/to/user/fcc-before-recovery
 ```
 
 ## 3. Restore the December 11 database
 
 ```bash
-cd "/path/to/family-command-center"
+cd "/path/to/user/Family Command Center"
 npm run restore -- \
   "/path/to/user/FCC-Ecosystem-Backups/2026-12-11/fcc/db/family-command-center-20261211-113442.db"
 ```

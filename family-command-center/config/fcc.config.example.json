@@ -14,10 +14,15 @@
   "httpsEmail": null,
   "httpsPort": 8443,
   "httpPort": 8080,
+  "localHttpsDomain": null,
+  "localHttpsPort": 9443,
+  "localHttpsCertFile": null,
+  "localHttpsKeyFile": null,
   "caddyBinary": null,
   "googleClientId": null,
   "googleClientSecret": null,
   "microsoftClientId": null,
   "microsoftClientSecret": null,
-  "microsoftTenant": "common"
+  "microsoftTenant": "common",
+  "pushSubject": null
 }

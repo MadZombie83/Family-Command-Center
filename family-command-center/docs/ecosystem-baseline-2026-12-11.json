@@ -9,7 +9,7 @@
       "role": "household hub",
       "version": "0.9.7",
       "git": {
-        "path": "/path/to/family-command-center",
+        "path": "/path/to/user/Family Command Center",
         "branch": "main",
         "head_before_baseline": "eeed0e186d5f445ae48665013248d540cb986334",
         "tag": "ecosystem-baseline-2026-12-11",

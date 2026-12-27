@@ -126,6 +126,7 @@ writeFileSync(
   launcher,
   `#!/bin/sh
 set -eu
+umask 077
 HERE="$(cd "$(dirname "$0")/../Resources" && pwd)"
 APP="$HERE/app"
 DATA="$HOME/Library/Application Support/Family Command Center"
@@ -136,6 +137,7 @@ case "$(uname -m)" in
 esac
 
 mkdir -p "$DATA/logs"
+chmod 700 "$DATA" "$DATA/logs" 2>/dev/null || true
 if [ -f "$DATA/https.env" ]; then
   set -a
   . "$DATA/https.env"

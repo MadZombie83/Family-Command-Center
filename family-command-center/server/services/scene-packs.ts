@@ -9,7 +9,7 @@ import {all,get,run,tx} from '../db.js';
 import {ApiError} from '../lib/http.js';
 import {sceneImage,type SceneImage} from '../lib/scene-image.js';
 import {readSceneZip,writeSceneZip} from '../lib/scene-zip.js';
-import {getHouseholdRow,getSettings} from './household.js';
+import {getHouseholdRow,getSettings,updateSettings} from './household.js';
 import {BUILTIN_SCENE_PACK,SCENE_CONDITIONS,SCENE_PHASES,SCENE_PACK_LIMIT,SCENE_REQUIREMENTS,SCENE_EDITED_NOTE,scenePackInfoSchema,sceneFamily,type ScenePack,type SceneCondition,type ScenePhase} from '../../shared/scene-packs.js';
 interface PackRow{id:string;household_id:string;name:string;attribution:string;license:string;weather_mode:ScenePack['weatherBackgroundMode'];revision:number;documents:string}
 interface ImageRow{condition:SceneCondition;phase:ScenePhase;content_type:SceneImage['contentType'];width:number;height:number;bytes:Uint8Array}
@@ -73,7 +73,15 @@ export function replaceSceneImage(household:string,id:string,condition:SceneCond
 export function scenePhoto(household:string,id:string,condition:SceneCondition,phase:ScenePhase){assertPack(household,id);const image=get<ImageRow>('SELECT * FROM scene_pack_images WHERE pack_id=? AND condition=? AND phase=?',id,condition,phase);if(!image)throw ApiError.notFound();return image;}
 export function removeScenePack(household:string,id:string){
  if(id===BUILTIN_SCENE_PACK)throw ApiError.badRequest('The original pack cannot be removed.');assertPack(household,id);
- const background=getSettings().displayAppearance?.background;if(background?.kind==='weather'&&background.value===id)throw new ApiError(409,'scene_pack_in_use','Apply another pack to the household before removing this one.');run('DELETE FROM scene_packs WHERE id=? AND household_id=?',id,household);
+ return tx(()=>{
+  // A removed pack must not leave a household look pointing at missing photos.
+  // Keep every other appearance adjustment and select the original pack.
+  const appearance=getSettings().displayAppearance,background=appearance?.background;
+  const backgroundReset=background?.kind==='weather'&&background.value===id;
+  if(backgroundReset&&appearance)updateSettings({displayAppearance:{...appearance,background:{...background,value:BUILTIN_SCENE_PACK}}});
+  run('DELETE FROM scene_packs WHERE id=? AND household_id=?',id,household);
+  return {backgroundReset};
+ });
 }
 export async function exportScenePack(household:string,id:string,config:AppConfig){
  const info=packInfo(household,id),images=await imagesFor(household,id,config),files=new Map<string,Buffer>(),mapping:Record<string,Record<string,string>>={};

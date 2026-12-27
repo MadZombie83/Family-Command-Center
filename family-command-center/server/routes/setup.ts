@@ -34,7 +34,7 @@ import { kioskDeviceFingerprint } from '../auth/kiosk-lock.js';
 import { bindKioskFingerprint, isKioskLocked } from '../services/frame.js';
 import { requestBoundary, requireSetupAccess, setupScreenAllowed } from '../auth/request-boundary.js';
 import { browserAdmission, INVITATION_REQUIRED, transitionSignIn } from './household-access.js';
-import { isSecureRequest } from '../auth/guards.js';
+import { isHttpsRequest, isPublicRequest } from '../auth/guards.js';
 import { commit } from '../http/helpers.js';
 import { ensureTemplates } from '../services/trips.js';
 import { ensureAssignments } from '../services/chores.js';
@@ -48,7 +48,7 @@ const UNKNOWN_PASSWORD = hashSecret('unavailable-profile');
 
 function checkLogin(request: Parameters<typeof requestBoundary>[0], identifier: string, secret: string) {
   const boundary = requestBoundary(request);
-  const remote = boundary.kind === 'public';
+  const remote = isPublicRequest(request);
   const profiles = listProfileRows().filter((profile) => profile.active === 1);
   const nameMatches = remote ? profiles.filter((profile) => profile.display_name === identifier) : [];
   const row = profiles.find((profile) => profile.id === identifier) ?? (nameMatches.length === 1 ? nameMatches[0] : undefined);
@@ -73,7 +73,7 @@ export default async function setupRoutes(app: FastifyInstance, config: AppConfi
     const configured = householdExists();
     const ctx = optionalAuth(request);
     const boundary = requestBoundary(request);
-    const remote = boundary.kind === 'public';
+    const remote = isPublicRequest(request);
     // A fresh server shows the setup screen to the server computer and, during
     // the first-run window, to a phone on the home network.
     if (!configured && !setupScreenAllowed(request, config)) {
@@ -82,6 +82,15 @@ export default async function setupRoutes(app: FastifyInstance, config: AppConfi
     if (remote && !ctx) return { setupRequired: false, remoteSignIn: true, me: null };
     const household = configured ? houseToApi(requireHouseholdRow()) : null;
     const profiles = configured ? listProfiles() : [];
+    const loginProfiles = listProfileRows().map((row) => ({
+      id: row.id,
+      displayName: row.display_name,
+      avatar: row.avatar,
+      color: row.color,
+      role: row.role,
+      hasPin: Boolean(row.pin_hash),
+      hasPassword: Boolean(row.password_hash),
+    }));
     // Before sign-in, a TV sends its screen key so the sign-in screen knows
     // whether to hide the keypad. That is a display preference, not access.
     // After sign-in, the mode comes from the TV session that was paired with
@@ -129,20 +138,21 @@ export default async function setupRoutes(app: FastifyInstance, config: AppConfi
         ? profiles.filter((profile) => profile.id === ctx.profile.id).map((profile) => ({...profile,email:null,notificationPrefs:{},permissions:{}}))
         : ctx?.tvFamilyMode
           ? profiles.map((profile) => ({...profile,email:null,notificationPrefs:{},permissions:{}}))
-          : profiles,
+          : ctx
+            ? profiles
+            : profiles.map((profile) => ({
+                id: profile.id,
+                displayName: profile.displayName,
+                avatar: profile.avatar,
+                color: profile.color,
+                role: profile.role,
+                active: profile.active,
+              })),
       tvViewerId: ctx?.tvViewerId ?? null,
       tvViewerMode: ctx?.tvViewerMode ?? false,
       tvFamilyMode: ctx?.tvFamilyMode ?? false,
       tvViewerAvailable: ctx?.tvViewerAvailable ?? true,
-      loginProfiles: listProfileRows().map((row) => ({
-        id: row.id,
-        displayName: row.display_name,
-        avatar: row.avatar,
-        color: row.color,
-        role: row.role,
-        hasPin: Boolean(row.pin_hash),
-        hasPassword: Boolean(row.password_hash),
-      })),
+      loginProfiles,
       me: ctx?.profile ?? null,
       permissions: ctx?.permissions ?? null,
       device: ctx?.device ?? null,
@@ -254,7 +264,7 @@ export default async function setupRoutes(app: FastifyInstance, config: AppConfi
       'Set-Cookie',
       serializeCookie(SESSION_COOKIE, token, {
         maxAgeSeconds: config.sessionDays * 86_400,
-        secure: isSecureRequest(request),
+        secure: isHttpsRequest(request),
       }),
     );
     commit(['dashboard', 'profiles', 'groceries', 'settings', 'chores', 'trips'], adminId);
@@ -272,7 +282,7 @@ export default async function setupRoutes(app: FastifyInstance, config: AppConfi
   app.post('/api/auth/login', async (request, reply) => {
     assertSameOrigin(request, config.allowedOrigins);
     const body = loginSchema.parse(request.body);
-    const remote = requestBoundary(request).kind === 'public';
+    const remote = isPublicRequest(request);
     const existing = optionalAuth(request);
     const admission = remote ? browserAdmission(request) ?? existing?.householdInvitationId ?? null : null;
     if (remote && !admission && !existing && !transitionSignIn()) throw ApiError.forbidden(INVITATION_REQUIRED);
@@ -297,7 +307,7 @@ export default async function setupRoutes(app: FastifyInstance, config: AppConfi
       'Set-Cookie',
       serializeCookie(SESSION_COOKIE, token, {
         maxAgeSeconds: config.sessionDays * 86_400,
-        secure: isSecureRequest(request),
+        secure: isHttpsRequest(request),
       }),
     );
     return { ok: true, token, bootstrap: bootstrapFor(row.id) };
@@ -306,25 +316,34 @@ export default async function setupRoutes(app: FastifyInstance, config: AppConfi
   app.post('/api/auth/logout', async (request, reply) => {
     const token = sessionToken(request);
     if (token) deleteSessionByToken(token);
-    reply.header('Set-Cookie', serializeCookie(SESSION_COOKIE, '', { maxAgeSeconds: 0, secure: isSecureRequest(request) }));
+    reply.header('Set-Cookie', serializeCookie(SESSION_COOKIE, '', { maxAgeSeconds: 0, secure: isHttpsRequest(request) }));
     return { ok: true };
   });
 
   /** TV finance privacy: an adult enters their PIN to reveal money on screen. */
   app.post('/api/auth/tv-unlock', async (request, reply) => {
-    if (isSecureRequest(request)) throw ApiError.forbidden('Unlock TV finances on the household network.');
+    if (isPublicRequest(request)) throw ApiError.forbidden('Unlock TV finances on the household network.');
     assertSameOrigin(request, config.allowedOrigins);
     const ctx = requireAuth(request);
     const body = z.object({ secret: z.string().min(1).max(200), minutes: z.number().int().min(1).max(120).optional() }).parse(request.body);
     const candidates = listProfileRows().filter((p) => p.role === 'admin' || p.role === 'parent');
-    if (isLockedOut(`${ctx.sessionId}:unlock`)) throw ApiError.tooMany();
+    // The limit belongs to the household and the client address, not to one
+    // session. Signing in again on the television gives a new session ID, so
+    // a per-session counter would let someone guess parent PINs without end.
+    const boundary = requestBoundary(request);
+    const householdKey = `tv-unlock:household:${ctx.household.id}`;
+    const clientKey = `tv-unlock:client:${ctx.household.id}:${boundary.clientIp}`;
+    if (isLockedOut(householdKey) || isLockedOut(clientKey)) throw ApiError.tooMany();
     const match = candidates.find(
       (p) => verifySecret(body.secret, p.pin_hash) || verifySecret(body.secret, p.password_hash),
     );
     if (!match) {
-      noteFailedAttempt(`${ctx.sessionId}:unlock`);
+      noteFailedAttempt(householdKey);
+      noteFailedAttempt(clientKey);
       throw new ApiError(401, 'invalid_credentials', 'That PIN does not match a parent profile');
     }
+    clearAttempts(householdKey);
+    clearAttempts(clientKey);
     const minutes = body.minutes ?? 15;
     run(
       "UPDATE sessions SET kind = 'tv-unlocked', expires_at = ? WHERE id = ?",
@@ -359,8 +378,18 @@ export default async function setupRoutes(app: FastifyInstance, config: AppConfi
       ctx.profile.id,
     );
     if (!row) throw ApiError.unauthorized();
+    const boundary = requestBoundary(request);
+    const profileKey = `credentials:profile:${ctx.profile.id}`;
+    const clientKey = `credentials:client:${ctx.household.id}:${boundary.clientIp}`;
+    if (isLockedOut(profileKey) || isLockedOut(clientKey)) throw ApiError.tooMany();
     const valid = verifySecret(body.currentSecret, row.password_hash) || verifySecret(body.currentSecret, row.pin_hash);
-    if (!valid) throw new ApiError(401, 'invalid_credentials', 'Your current PIN or password did not match');
+    if (!valid) {
+      noteFailedAttempt(profileKey);
+      noteFailedAttempt(clientKey);
+      throw new ApiError(401, 'invalid_credentials', 'Your current PIN or password did not match');
+    }
+    clearAttempts(profileKey);
+    clearAttempts(clientKey);
     if (body.pin !== undefined) {
       run(
         'UPDATE profiles SET pin_hash = ?, updated_at = ?, version = version + 1 WHERE id = ?',
@@ -400,7 +429,7 @@ export default async function setupRoutes(app: FastifyInstance, config: AppConfi
   app.post('/api/auth/switch', async (request, reply) => {
     assertSameOrigin(request, config.allowedOrigins);
     const ctx = requireAuth(request);
-    const remote = requestBoundary(request).kind === 'public';
+    const remote = isPublicRequest(request);
     const admission = remote ? browserAdmission(request) ?? ctx.householdInvitationId : null;
     const body = loginSchema.parse(request.body);
     const row = checkLogin(request, body.profileId, body.secret);
@@ -426,7 +455,7 @@ export default async function setupRoutes(app: FastifyInstance, config: AppConfi
       'Set-Cookie',
       serializeCookie(SESSION_COOKIE, token, {
         maxAgeSeconds: config.sessionDays * 86_400,
-        secure: isSecureRequest(request),
+        secure: isHttpsRequest(request),
       }),
     );
     return { ok: true, token, bootstrap: bootstrapFor(row.id) };

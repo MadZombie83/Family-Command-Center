@@ -1,7 +1,6 @@
 import { DatabaseSync, type StatementSync } from 'node:sqlite';
-import { existsSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { mkdirSync } from 'node:fs';
 
 export interface DbOptions {
   filename: string;
@@ -15,7 +14,7 @@ export function openDatabase(options: DbOptions): DatabaseSync {
   if (db) return db;
   const filename = options.filename;
   if (filename !== ':memory:') {
-    mkdirSync(path.dirname(filename), { recursive: true });
+    mkdirSync(path.dirname(filename), { recursive: true, mode: 0o700 });
   }
   db = new DatabaseSync(filename);
   if (!options.readonly) {
@@ -25,6 +24,18 @@ export function openDatabase(options: DbOptions): DatabaseSync {
       PRAGMA foreign_keys = ON;
       PRAGMA busy_timeout = 5000;
     `);
+  }
+  if (filename !== ':memory:' && process.platform !== 'win32') {
+    // SQLite creates the database, WAL and shared-memory files with the
+    // process umask. Keep household data readable only by this account.
+    for (const file of [filename, `${filename}-wal`, `${filename}-shm`, `${filename}-journal`]) {
+      if (!existsSync(file)) continue;
+      try {
+        chmodSync(file, 0o600);
+      } catch {
+        /* The file may belong to another account on a shared host. */
+      }
+    }
   }
   return db;
 }
@@ -1323,6 +1334,32 @@ const MIGRATIONS: { version: number; name: string; sql: string }[] = [
         max_total_bytes INTEGER NOT NULL DEFAULT 2147483648,
         updated_at      TEXT NOT NULL
       );
+    `,
+  },
+  {
+    version: 34,
+    name: 'web push subscriptions',
+    sql: `
+      -- One row per browser push subscription. The subscription belongs to a
+      -- signed-in phone or computer session, so signing out or ending the session
+      -- removes it (ON DELETE CASCADE) and a shared screen cannot keep receiving
+      -- another profile's notifications.
+      CREATE TABLE push_subscriptions (
+        id              TEXT PRIMARY KEY,
+        household_id    TEXT NOT NULL REFERENCES household(id) ON DELETE CASCADE,
+        profile_id      TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        session_id      TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+        endpoint        TEXT NOT NULL UNIQUE,
+        p256dh          TEXT NOT NULL,
+        auth            TEXT NOT NULL,
+        user_agent      TEXT NOT NULL DEFAULT '',
+        created_at      TEXT NOT NULL,
+        updated_at      TEXT NOT NULL,
+        last_success_at TEXT,
+        failure_count   INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE INDEX push_subscriptions_profile ON push_subscriptions(profile_id);
+      CREATE INDEX push_subscriptions_session ON push_subscriptions(session_id);
     `,
   },
 ];

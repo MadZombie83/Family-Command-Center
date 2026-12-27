@@ -44,6 +44,10 @@ const skipFlatpak = has('skip-flatpak');
 const onlyAppImage = has('appimage-only');
 const onlyFlatpak = has('flatpak-only');
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+const APPIMAGETOOL_VERSION = '1.9.1';
+const APPIMAGETOOL_URL = `https://github.com/AppImage/appimagetool/releases/download/${APPIMAGETOOL_VERSION}/appimagetool-x86_64.AppImage`;
+const APPIMAGETOOL_SHA256 = 'ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0';
+const sha256File = (file) => createHash('sha256').update(readFileSync(file)).digest('hex');
 
 const run = (command, commandArgs, options = {}) => {
   const result = spawnSync(command, commandArgs, { cwd: projectRoot, encoding: 'utf8', ...options });
@@ -101,7 +105,7 @@ const ensureNode = async () => {
     const [expected, archiveName] = line.trim().split(/\s+/);
     const archive = path.join(cacheDir, archiveName);
     if (!existsSync(archive)) await download(`${base}/${archiveName}`, archive);
-    const actual = createHash('sha256').update(readFileSync(archive)).digest('hex');
+    const actual = sha256File(archive);
     if (actual !== expected) throw new Error('Node.js download checksum did not match');
     run('tar', ['-xJf', archive, '-C', cacheDir]);
     const node = path.join(cacheDir, archiveName.replace(/\.tar\.xz$/, ''), 'bin', 'node');
@@ -116,17 +120,26 @@ const ensureNode = async () => {
 
 const ensureAppImageTool = async () => {
   const explicit = flag('appimagetool') ?? process.env.APPIMAGETOOL;
-  if (explicit) return explicit;
-  const probe = spawnSync('appimagetool', ['--version'], { encoding: 'utf8' });
-  if (!probe.error) return 'appimagetool';
-
-  const tool = path.join(cacheDir, 'appimagetool-x86_64.AppImage');
-  if (!existsSync(tool)) {
-    console.log('==> Fetching appimagetool');
-    mkdirSync(cacheDir, { recursive: true });
-    await download('https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage', tool);
-    chmodSync(tool, 0o755);
+  if (explicit) {
+    if (!existsSync(explicit)) throw new Error(`appimagetool not found: ${explicit}`);
+    if (sha256File(explicit) !== APPIMAGETOOL_SHA256) {
+      throw new Error('appimagetool override checksum did not match');
+    }
+    return explicit;
   }
+  const tool = path.join(cacheDir, `appimagetool-${APPIMAGETOOL_VERSION}-x86_64.AppImage`);
+  if (existsSync(tool)) {
+    if (sha256File(tool) === APPIMAGETOOL_SHA256) return tool;
+    rmSync(tool, { force: true });
+  }
+  console.log(`==> Fetching appimagetool ${APPIMAGETOOL_VERSION}`);
+  mkdirSync(cacheDir, { recursive: true });
+  await download(APPIMAGETOOL_URL, tool);
+  if (sha256File(tool) !== APPIMAGETOOL_SHA256) {
+    rmSync(tool, { force: true });
+    throw new Error('appimagetool download checksum did not match');
+  }
+  chmodSync(tool, 0o755);
   return tool;
 };
 

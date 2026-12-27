@@ -1,10 +1,22 @@
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { TestContext } from 'node:test';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../server/app.js';
 import { loadConfig, type AppConfig } from '../server/config.js';
+
+const temporaryDirs: string[] = [];
+
+function temporaryDir(prefix: string): string {
+  const dir = mkdtempSync(path.join(tmpdir(), prefix));
+  temporaryDirs.push(dir);
+  return dir;
+}
+
+process.once('exit', () => {
+  for (const dir of temporaryDirs) rmSync(dir, { recursive: true, force: true });
+});
 
 export interface TestServer {
   app: FastifyInstance;
@@ -29,7 +41,7 @@ export async function startServer(options: {
   config?: Partial<AppConfig>;
   onRoute?: (route: { method: string | string[]; url: string }) => void;
 } = {}): Promise<TestServer> {
-  const dir = options.dir ?? mkdtempSync(path.join(tmpdir(), 'fcc-test-'));
+  const dir = options.dir ?? temporaryDir('fcc-test-');
   const previousDataDir = process.env.FCC_DATA_DIR;
   process.env.FCC_DATA_DIR = dir;
   let loaded: AppConfig;
@@ -69,7 +81,7 @@ export async function startServer(options: {
  * A limit test opens the second server to check that a restart still counts.
  */
 export async function restartableServer(t: TestContext, prefix: string) {
-  const dir = mkdtempSync(path.join(tmpdir(), prefix));
+  const dir = temporaryDir(prefix);
   const dbFile = path.join(dir, 'test.db');
   const first = await startServer({ dir, dbFile });
   return {
@@ -80,6 +92,45 @@ export async function restartableServer(t: TestContext, prefix: string) {
       t.after(() => second.close());
       return second;
     },
+  };
+}
+
+/** A client that calls Fastify directly with a chosen network address. */
+export function injectClient(
+  server: TestServer,
+  options: { remoteAddress: string; authority: string; userAgent?: string; cookie?: string },
+): Client {
+  const request = async (method: string, url: string, body?: unknown, headers: Record<string, string> = {}) => {
+    const payload = body === undefined
+      ? undefined
+      : Buffer.isBuffer(body) || typeof body === 'string' ? body : JSON.stringify(body);
+    const requestHeaders: Record<string, string> = {
+      host: options.authority,
+      ...(options.userAgent ? { 'user-agent': options.userAgent } : {}),
+      ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+      ...(options.cookie ? { cookie: options.cookie } : {}),
+      ...headers,
+    };
+    const res = await server.app.inject({
+      method: method as 'GET', url, remoteAddress: options.remoteAddress, headers: requestHeaders, payload,
+    });
+    const responseHeaders = new Headers();
+    for (const [name, value] of Object.entries(res.headers)) {
+      if (Array.isArray(value)) for (const item of value) responseHeaders.append(name, String(item));
+      else if (value !== undefined) responseHeaders.set(name, String(value));
+    }
+    return new Response(res.body, { status: res.statusCode, headers: responseHeaders });
+  };
+  return {
+    get cookie() {
+      return options.cookie ?? '';
+    },
+    get: (url, headers) => request('GET', url, undefined, headers),
+    post: (url, body, headers) => request('POST', url, body, headers),
+    patch: (url, body, headers) => request('PATCH', url, body ?? {}, headers),
+    put: (url, body, headers) => request('PUT', url, body ?? {}, headers),
+    del: (url, headers) => request('DELETE', url, undefined, headers),
+    json: async <T>(res: Response) => (await res.json()) as T,
   };
 }
 

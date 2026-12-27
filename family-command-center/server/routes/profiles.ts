@@ -14,6 +14,12 @@ import { hashSecret, verifySecret } from '../auth/session.js';
 import { getProfile, getProfileRow, listProfiles, permissionsFor, toProfile } from '../services/profiles.js';
 import type { PermissionKey } from '../../shared/types.js';
 
+const ROLE_RANK: Record<string, number> = { guest: 0, child: 1, parent: 2, admin: 3 };
+const ADMIN_ONLY_PERMISSIONS = new Set(
+  PERMISSIONS.filter((permission) => permission.roles.length === 1 && permission.roles[0] === 'admin')
+    .map((permission) => permission.key),
+);
+
 const profileSchema = z.object({
   tvCalendarSources:z.array(z.string().min(1).max(120)).max(100).optional(),
   displayName: z.string().trim().min(1).max(40),
@@ -43,6 +49,9 @@ export default async function profileRoutes(app: FastifyInstance, config: AppCon
     const ctx = requireAuth(request);
     requirePermission(ctx, 'manage_profiles');
     const body = profileSchema.parse(request.body);
+    if (ctx.profile.role !== 'admin' && ROLE_RANK[body.role] >= ROLE_RANK[ctx.profile.role]) {
+      throw ApiError.forbidden('Only an administrator can add an administrator or parent profile.');
+    }
     if (!body.pin && !body.password && (body.role === 'admin' || body.role === 'parent')) {
       throw ApiError.badRequest('Give this parent profile a PIN or password so it can sign in');
     }
@@ -92,6 +101,14 @@ export default async function profileRoutes(app: FastifyInstance, config: AppCon
       if (body.version != null && body.version !== row.version) {
         throw ApiError.conflict('This profile changed on another device', toProfile(row));
       }
+      if (ctx.profile.role !== 'admin') {
+        if (!isSelf && ROLE_RANK[row.role] >= ROLE_RANK[ctx.profile.role]) {
+          throw ApiError.forbidden('You can only change a profile with a lower role.');
+        }
+        if (body.role !== undefined && body.role !== row.role && ROLE_RANK[body.role] >= ROLE_RANK[ctx.profile.role]) {
+          throw ApiError.forbidden('Only an administrator can give a profile this role.');
+        }
+      }
       if (body.role !== undefined || body.active !== undefined || body.sortOrder !== undefined) {
         requirePermission(ctx, 'manage_profiles');
       }
@@ -129,6 +146,12 @@ export default async function profileRoutes(app: FastifyInstance, config: AppCon
         id,
       );
       if(body.tvCalendarSources) run('UPDATE profiles SET tv_calendar_sources=? WHERE id=?',JSON.stringify([...new Set(body.tvCalendarSources)]),id);
+      if (body.pin !== undefined || body.password !== undefined) {
+        // A reset credential must end the old sessions that used it. Keep the
+        // current session when a person changes their own credential here.
+        if (isSelf) run('DELETE FROM sessions WHERE profile_id = ? AND id <> ?', id, ctx.sessionId);
+        else run('DELETE FROM sessions WHERE profile_id = ?', id);
+      }
       if (body.active === false) run('DELETE FROM sessions WHERE profile_id = ?', id);
       commit(['profiles', 'dashboard', 'settings'], ctx.profile.id);
       return { profile: getProfile(id) };
@@ -143,6 +166,9 @@ export default async function profileRoutes(app: FastifyInstance, config: AppCon
     if (id === ctx.profile.id) throw ApiError.badRequest('You cannot remove your own profile');
     const row = getProfileRow(id);
     if (!row) throw ApiError.notFound('That profile no longer exists');
+    if (ctx.profile.role !== 'admin' && ROLE_RANK[row.role] >= ROLE_RANK[ctx.profile.role]) {
+      throw ApiError.forbidden('You can only remove a profile with a lower role.');
+    }
     if (row.role === 'admin') {
       const adminCount = get<{ c: number }>("SELECT COUNT(*) AS c FROM profiles WHERE role = 'admin' AND active = 1");
       if ((adminCount?.c ?? 0) <= 1) throw ApiError.badRequest('The household needs at least one administrator');
@@ -161,11 +187,26 @@ export default async function profileRoutes(app: FastifyInstance, config: AppCon
     const { id } = z.object({ id: z.string() }).parse(request.params);
     const row = getProfileRow(id);
     if (!row) throw ApiError.notFound('That profile no longer exists');
+    const actorAdmin = ctx.profile.role === 'admin';
+    if (!actorAdmin && id !== ctx.profile.id && ROLE_RANK[row.role] >= ROLE_RANK[ctx.profile.role]) {
+      throw ApiError.forbidden('You can only change permissions for a profile with a lower role.');
+    }
     const body = z.object({ permissions: z.record(z.string(), z.boolean()) }).parse(request.body);
     const valid = new Set(PERMISSIONS.map((p) => p.key));
+    const current = permissionsFor(row);
     const clean: Partial<Record<PermissionKey, boolean>> = {};
     for (const [key, value] of Object.entries(body.permissions)) {
-      if (valid.has(key as PermissionKey)) clean[key as PermissionKey] = value;
+      if (!valid.has(key as PermissionKey)) continue;
+      const permission = key as PermissionKey;
+      if (!actorAdmin && value !== current[permission]) {
+        if (ADMIN_ONLY_PERMISSIONS.has(permission)) {
+          throw ApiError.forbidden('Only an administrator can change that permission.');
+        }
+        if (!ctx.permissions[permission]) {
+          throw ApiError.forbidden('You cannot grant or remove a permission you do not have.');
+        }
+      }
+      clean[permission] = value;
     }
     run(
       'UPDATE profiles SET permissions = ?, updated_at = ?, version = version + 1 WHERE id = ?',

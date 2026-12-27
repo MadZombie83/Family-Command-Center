@@ -33,9 +33,10 @@ export function legacyRewardRequestsIndexSql(tableName = 'reward_requests'): str
 
 /**
  * Turn a current database into the real pre-30 shape: the old table with a
- * required reward_id and NO ACTION delete, migrations 30–32 forgotten, rows
- * kept. The later kiosk lock columns are removed so migrations 31 and 32 can
- * run again on the next server start.
+ * required reward_id and NO ACTION delete, migrations 30–34 forgotten, rows
+ * kept. The later kiosk lock and photo-copy columns are removed and the Web
+ * Push table is dropped so migrations 30–34 can run again on the next server
+ * start.
  */
 export function downgradeRewardRequestsToPre30(file: string): void {
   const db = new DatabaseSync(file);
@@ -59,7 +60,8 @@ export function downgradeRewardRequestsToPre30(file: string): void {
       ALTER TABLE frame_photos DROP COLUMN thumbnail_bytes;
       ALTER TABLE frame_photos DROP COLUMN display_bytes;
       DROP TABLE IF EXISTS frame_storage_settings;
-      DELETE FROM schema_migrations WHERE version IN (30, 31, 32, 33);
+      DROP TABLE IF EXISTS push_subscriptions;
+      DELETE FROM schema_migrations WHERE version IN (30, 31, 32, 33, 34);
       COMMIT;
       PRAGMA foreign_keys = ON;
     `);

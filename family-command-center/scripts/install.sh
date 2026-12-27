@@ -125,6 +125,7 @@ if [ -n "$OLD_ROOT" ]; then
   echo "==> Existing installation found; keeping data in $DATA_DIR"
 fi
 mkdir -p "$DATA_DIR"
+chmod 700 "$DATA_DIR" 2>/dev/null || true
 
 NODE_BIN="$(command -v node || true)"
 [[ -n "$NODE_BIN" ]] || fail 'Node.js 22.5 or newer is required. Install it first: https://nodejs.org'
@@ -196,11 +197,12 @@ After=network-online.target
 
 [Service]
 Type=simple
-WorkingDirectory="$ROOT"
+WorkingDirectory=$ROOT
 ExecStart="$NODE_BIN" "$ROOT/dist/server/index.js"
 Environment=NODE_ENV=production
 Environment=FCC_PORT=$PORT
 Environment=FCC_DATA_DIR="$DATA_DIR"
+UMask=0077
 Restart=on-failure
 RestartSec=3
 

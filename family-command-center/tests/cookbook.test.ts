@@ -136,7 +136,7 @@ test('recipe export, database snapshots and restart preserve recipes and private
   assert.equal(exported.recipes[0].title, draft.title);
   assert.equal(exported.recipes[0].photo, PHOTO);
   assert.equal(exported.recipes[0].source_url, draft.sourceUrl);
-  const backup = await admin.get('/api/admin/backup');
+  const backup = await admin.post('/api/admin/backup');
   assert.equal(backup.status, 200);
   const dir = mkdtempSync(path.join(tmpdir(), 'fcc-cookbook-restore-'));
   const dbFile = path.join(dir, 'restored.db');

@@ -186,6 +186,48 @@ test('profile edits preserve omitted fields, accept combined emoji avatars and c
   assert.equal((await f.admin.json<any>(renameAdmin)).profile.role, 'admin', 'a partial edit never applies create defaults');
 });
 
+test('a delegated profile manager cannot take over admin profiles or grant admin access', async (t) => {
+  const f = await household();
+  t.after(() => f.server.close());
+  const adminId = f.body.bootstrap.me.id;
+
+  const parent = (await f.admin.json<any>(await f.admin.post('/api/profiles', {
+    displayName: 'Helper parent', role: 'parent', pin: '2468',
+  }))).profile;
+  assert.equal((await f.admin.put(`/api/profiles/${parent.id}/permissions`, {
+    permissions: { manage_profiles: true },
+  })).status, 200);
+  const helper = await login(f.server, parent.id, '2468');
+
+  assert.equal((await helper.client.post('/api/profiles', {
+    displayName: 'Hidden admin', role: 'admin', pin: '1111',
+  })).status, 403, 'a delegated manager cannot create an administrator');
+  assert.equal((await helper.client.patch(`/api/profiles/${parent.id}`, { role: 'admin' })).status, 403);
+  assert.equal((await helper.client.patch(`/api/profiles/${adminId}`, { pin: '0000' })).status, 403);
+  assert.equal((await helper.client.patch(`/api/profiles/${adminId}`, { displayName: 'Taken over' })).status, 403);
+  assert.equal((await helper.client.put(`/api/profiles/${adminId}/permissions`, {
+    permissions: { manage_household: false },
+  })).status, 403);
+  assert.equal((await helper.client.put(`/api/profiles/${f.childProfile.id}/permissions`, {
+    permissions: { manage_household: true },
+  })).status, 403, 'a delegated manager cannot grant an admin-only permission');
+
+  // A lower-role password reset is allowed, and it ends the old sessions.
+  assert.equal((await f.child.get('/api/dashboard')).status, 200);
+  assert.equal((await helper.client.patch(`/api/profiles/${f.childProfile.id}`, { pin: '4321' })).status, 200);
+  assert.equal((await f.child.get('/api/dashboard')).status, 401, 'the reset credential ends old sessions');
+
+  // An administrator may reset another administrator, and that also ends the
+  // old sessions for the changed profile.
+  const second = (await f.admin.json<any>(await f.admin.post('/api/profiles', {
+    displayName: 'Second admin', role: 'admin', pin: '1357',
+  }))).profile;
+  const secondSession = await login(f.server, second.id, '1357');
+  assert.equal((await secondSession.client.get('/api/dashboard')).status, 200);
+  assert.equal((await f.admin.patch(`/api/profiles/${second.id}`, { password: 'second-admin-password' })).status, 200);
+  assert.equal((await secondSession.client.get('/api/dashboard')).status, 401);
+});
+
 test('migration 30 upgrades a pre-30 database with reward requests and keeps history after reward deletion', async (t) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'fcc-reward-migration-'));
   const dbFile = path.join(dir, 'test.db');
@@ -225,7 +267,7 @@ test('migration 30 upgrades a pre-30 database with reward requests and keeps his
 
   server = await startServer({ dir, dbFile });
   const upgraded = rewardRequestState(dbFile);
-  assert.equal(upgraded.version, 33, 'the new server applied migration 30 and later');
+  assert.equal(upgraded.version, 34, 'the new server applied migration 30 and later');
   assert.equal(upgraded.rewardIdNotNull, false, 'reward_id is now optional');
   assert.equal(upgraded.rewardIdOnDelete, 'SET NULL', 'deleting a reward keeps its requests');
   assert.deepEqual(upgraded.requests, legacy.requests, 'the upgrade changed no request history');

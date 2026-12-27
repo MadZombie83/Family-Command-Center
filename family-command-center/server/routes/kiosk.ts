@@ -172,10 +172,9 @@ export default async function kioskRoutes(app: FastifyInstance): Promise<void> {
         dueThisMonthCents: financeSummary?.dueThisMonthCents ?? 0,
         confirmedThisMonthCents: financeSummary?.confirmedThisMonthCents ?? 0,
         totalBudgetCents: financeSummary?.totalBudgetCents ?? 0,
-        budgetRemainingCents:
-          financeSummary && financeSummary.totalBudgetCents > 0
-            ? financeSummary.totalBudgetCents - financeSummary.confirmedThisMonthCents
-            : null,
+        spentThisMonthCents: financeSummary?.spentThisMonthCents ?? 0,
+        budgetRemainingCents: financeSummary?.budgetRemainingCents ?? null,
+        budgetPercentUsed: financeSummary?.budgetPercentUsed ?? 0,
         budgetLines: financeSummary?.budgetLines ?? [],
         byCategory: financeSummary?.byCategory ?? {},
         upcomingCount: dashboard.bills.count,

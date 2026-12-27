@@ -133,6 +133,30 @@ test('public connection form only opens a matching private invitation and preser
 });
 
 
+test('package and shell settings pin downloaded tools and tighten TV and WebView access', () => {
+  const linuxBuild = readFileSync('scripts/build-linux.mjs', 'utf8');
+  assert.doesNotMatch(linuxBuild, /\/continuous\//, 'the Linux build no longer downloads the mutable continuous appimagetool');
+  assert.match(linuxBuild, /APPIMAGETOOL_VERSION = '1\.9\.1'/);
+  assert.match(linuxBuild, /ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0/);
+  assert.match(linuxBuild, /appimagetool download checksum did not match/);
+  assert.doesNotMatch(linuxBuild, /spawnSync\('appimagetool'/, 'the Linux build does not run an unpinned system appimagetool');
+  assert.match(linuxBuild, /appimagetool override checksum did not match/);
+
+  const tizen = readFileSync('tizen/config.xml', 'utf8');
+  assert.doesNotMatch(tizen, /unsafe-inline|unsafe-eval/, 'the Tizen shell CSP does not allow inline scripts or eval');
+  assert.doesNotMatch(tizen, /default-src \*/, 'the Tizen shell CSP has a default-src restriction');
+  assert.match(tizen, /default-src 'self'/);
+  assert.match(tizen, /script-src 'self'/);
+  assert.match(tizen, /connect-src http: https:/);
+
+  const main = readFileSync('android/src/com/familycommandcenter/app/MainActivity.java', 'utf8');
+  assert.match(main, /setAllowFileAccess\(false\)/, 'the phone WebView does not expose the file system');
+  assert.match(main, /MIXED_CONTENT_NEVER_ALLOW/, 'the phone WebView does not load mixed content');
+  const tv = readFileSync('android/src/com/familycommandcenter/app/GoogleTvActivity.java', 'utf8');
+  assert.match(tv, /setAllowFileAccess\(false\)/, 'the TV WebView does not expose the file system');
+  assert.match(tv, /MIXED_CONTENT_NEVER_ALLOW/, 'the TV WebView does not load mixed content');
+});
+
 test('distributable TV packages reject household presets, including reused older builds', async () => {
   const { assertGenericTizenConfig } = await import('../scripts/lib/distribution.mjs');
   assert.doesNotThrow(() => assertGenericTizenConfig('window.FCC_DEFAULT_SERVER = "";'));

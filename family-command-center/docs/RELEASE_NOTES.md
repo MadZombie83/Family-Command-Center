@@ -1,3 +1,124 @@
+# 1.0.2
+
+Built December 27, 2026. Self-hosted browser Web Push for closed apps, with a background server scheduler and no FCC cloud account. Packages are in `release/1.0.2/`; an FCC OS ISO is not part of this build.
+
+- **Closed-app browser push without a cloud account.** FCC generates its own
+  VAPID key pair on the household server and stores it in the local SQLite
+  database. When notifications are allowed in a browser over HTTPS (or
+  localhost), FCC registers that browser with Web Push and now sends a push
+  test too. Settings → This device → Notifications shows whether closed-app
+  push is on for the browser and explains when HTTPS or browser support is
+  missing. Migration 34 adds `push_subscriptions`; each subscription is tied to
+  the signed-in session and is deleted on logout, session expiry or a `410 Gone`
+  response from the push endpoint. TV sessions and unauthenticated requests
+  cannot subscribe.
+- **What leaves the house.** The notification text is encrypted for that
+  browser and sent to the browser maker's push service (Google, Mozilla or
+  Apple). That service sees the device endpoint and when a message is sent, but
+  cannot read the alert. There is no FCC cloud account, no subscription and no
+  FCC push server. Reminders and official weather alerts follow the same inbox
+  permissions and notification prefs as before, including finance privacy.
+  The VAPID contact defaults to the project support address so Apple push
+  accepts it; set `FCC_PUSH_SUBJECT` or `pushSubject` in the config file to an
+  operator `mailto:` address or public `https:` URL.
+- **Background scheduler.** `server/services/notification-scheduler.ts` runs a
+  one-minute tick while the server is running. It generates due reminders and
+  refreshes official NWS alerts with no FCC screen or browser tab open.
+- **Quiet hours with urgent exceptions.** Non-urgent reminders are held during
+  quiet hours. Emergency messages, official weather alerts and test pushes
+  override quiet hours and use high urgency.
+- **Browser only, and verification still open.** The Android app and TV clients
+  do not receive closed-app push; they show notifications only while FCC is
+  open. Closed-app browser push passes automated tests and a headless Chrome
+  service-worker delivery check, but it has not been verified on a real phone
+  with the app closed. The standing honest limit stays unflipped until that
+  real-phone check passes. Keep a weather radio for real emergencies.
+- **Notices and docs.** `web-push` (MPL-2.0) and its dependency licences are
+  recorded in `THIRD_PARTY_NOTICES.md` and the packaged licence texts. Help,
+  README, architecture and messaging/alert docs describe the limits and what
+  leaves the house.
+
+# 1.0.1
+
+Built December 21, 2026. Private LAN HTTPS, better Family Frame photo uploads, larger Kiosk text, shared budget totals and security hardening. Packages and the FCC OS ISO are in `release/1.0.1/`.
+
+- **Private LAN HTTPS.** Server setup can add an opt-in HTTPS address for the
+  home network, separate from public HTTPS. FCC checks the owner-supplied
+  full-chain certificate, host name, key and expiry before starting a separate
+  Caddy listener on one TCP port. Normal LAN HTTP stays up when the files or
+  Caddy are missing or invalid. Administrators can reload a valid replacement
+  certificate without restarting FCC, and the card shows the address, QR code,
+  expiry and errors. LAN HTTPS uses its own request boundary, secure cookies and
+  HSTS; public checks stay public only. Automated tests pass; real phone tests
+  remain unverified.
+- **Family Frame photo uploads.** The browser prepares a display copy and a
+  thumbnail for each photo, shows upload progress and clear retry errors, and
+  rejects wrong file types or oversized files before upload. FCC keeps one copy
+  of a duplicate photo, removes every stored copy when a photo is deleted, and
+  detects duplicates in existing albums. Family Frame advanced settings now set
+  the largest single photo and total household photo storage, and those limits
+  apply to household and guest upload links. On Android phones and tablets,
+  image-only fields open the system Photo Picker for local photos and cloud
+  media providers such as Google Photos without storage permission, with
+  document and content picker fallbacks; this Android change was not compiled
+  or tested on a device in this pass. Migration 33 adds the hashes, display and
+  thumbnail files, and storage settings; existing households upgrade in place.
+- **Larger text for every screen.** Kiosk Studio text scaling covers 75–200% in
+  5% steps, with named presets and an optional heavier weight. Set a default for
+  each named display, then override the scale or weight for a slide or a single
+  panel. Large text switches long pages to a scrolling layout where needed, and
+  the preview updates live.
+- **Bills, dashboard and kiosk agree.** One shared spending-versus-plan
+  calculation counts each confirmed bill and manual expense once. Bills, the
+  dashboard and the kiosk now show the same spent, planned, remaining and
+  percentage-used values, including overspend. Locked TV sessions do not
+  receive budget totals or finance notifications.
+- **Remove scene packs.** Managers can remove any uploaded pack from the
+  **Remove pack** button or the **Installed packs** list without first selecting
+  it as the draft background. Removing a pack in use returns the household
+  background to Countryside — Weather & Time, keeps the saved fit, position,
+  tint, blur and transparency, and resets a device look that named the removed
+  pack. The original pack stays protected.
+- **Clearer screens and controls.** The Next event tile shows **All day** for
+  an all-day event and **12:00 AM** for a timed midnight event. The Calendar
+  page shows a selected-day agenda under the month grid, and the phone
+  navigation keeps five main destinations plus a labelled **More** button.
+  Module controls now say **Activate** and **Deactivate**, and bill rows reflow
+  on narrow screens.
+- **Security and privacy hardening.** Profile managers can change only lower
+  roles, cannot grant admin-only permissions or permissions they do not hold,
+  and a credential reset ends the profile's old sessions. TV unlock attempts are
+  limited across new sign-ins and restarts. TV profiles cannot read Family Frame
+  management data or invite tokens, sessions end when browser approval expires,
+  and unauthenticated LAN bootstrap returns only sign-in cards. Only the Kiosk
+  Studio preview may be framed, and only by the same origin. Outbound redirects
+  drop credentials when the origin changes. Downloads, backups and restores use
+  private file permissions, and Linux and macOS installs restrict their data
+  folder.
+- **FCC OS fixes.** The installer isolates bind mounts before cleanup and starts
+  the reboot without blocking. The kiosk browser loop survives a browser exit
+  and rotates its logs. Without a persistence volume, the startup screen names
+  the missing `fcc-persistence` volume and Temporary live mode even when
+  systemd bind-mounts the storage paths inside the storage guard.
+- **Build.** The 1.0.1 packages are in `release/1.0.1/`: the Linux and Windows
+  server archives, Debian package, Windows installer, macOS app, AppImage,
+  Flatpak, Raspberry Pi arm64 archive, Android and Google TV APKs, unsigned
+  generic Tizen widget and Roku sideload ZIP, with `SHA256SUMS`. The Android apps
+  use version code 10001. Amazon Fire APKs remain separate builds with
+  `npm run amazon:build`; the Raspberry Pi card image and FCC OS PC image are
+  also built separately.
+- **FCC OS ISO.** `release/1.0.1/FCC-OS-Live-1.0.1-amd64.iso` (2.5 GB, SHA-256
+  `1f1ccc5e98bc9753cea0259e5766aa98bce57977a8692fb1ef762e7d88e3c2e9`) is in
+  `release/1.0.1/` with its checksum in `SHA256SUMS`. The rebuilt FCC OS ISO passed
+  two UEFI runs in the boot harness, one at a time: a temporary boot (`/api/health`
+  reported version 1.0.1 and the kiosk painted its screen) and the
+  persistent-entry refusal control (FCC did not start without a persistence
+  volume, and the startup screen named the missing `fcc-persistence` volume and
+  Temporary live mode). The image is not split into parts for GitHub upload and
+  has no final-image license audit yet.
+
+---
+
 # 1.0.0
 
 Built December 17, 2026. Shared household appearance across every screen, cleanup controls, and TV layout fixes.

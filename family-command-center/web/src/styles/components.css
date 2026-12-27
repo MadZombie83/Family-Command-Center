@@ -1544,3 +1544,124 @@
     transform: translateY(6px);
   }
 }
+
+/* ------------------------------ mobile tabs ------------------------------ */
+
+.mobile-tabs {
+  display: none;
+}
+
+.mobile-more__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.mobile-more {
+  width: 100%;
+  max-height: 78vh;
+  overflow-y: auto;
+  padding: 16px 16px calc(20px + var(--safe-bottom));
+  border-top: 1px solid var(--line);
+  border-radius: 18px 18px 0 0;
+  background: var(--panel-1);
+}
+
+.mobile-more__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mobile-more__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.mobile-more__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  color: var(--text);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.mobile-more__item.is-active {
+  border-color: rgba(var(--accent-rgb), 0.5);
+  background: rgba(var(--accent-rgb), 0.12);
+  color: var(--accent-bright);
+}
+
+@media (max-width: 860px) {
+  /* The phone tab bar replaces the scrolling sidebar and keeps a labelled
+     More button for every secondary destination. */
+  .sidebar {
+    display: none;
+  }
+  .mobile-tabs {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 60;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 2px;
+    height: calc(var(--mobile-nav-h) + var(--safe-bottom));
+    padding: 6px 6px calc(6px + var(--safe-bottom));
+    border-top: 1px solid var(--line);
+    background: rgba(var(--rail-rgb), 0.98);
+    backdrop-filter: blur(12px);
+  }
+  .mobile-tabs__item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-width: 0;
+    min-height: 52px;
+    padding: 4px 2px;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: var(--text-2);
+    font: inherit;
+    font-size: 10.5px;
+    font-weight: 650;
+    line-height: 1.15;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .mobile-tabs__item .nav-item__logo {
+    width: 20px;
+    height: 20px;
+    object-fit: contain;
+  }
+  .mobile-tabs__item span {
+    overflow: hidden;
+    max-width: 100%;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mobile-tabs__item.is-active {
+    background: rgba(var(--accent-rgb), 0.14);
+    color: var(--accent-bright);
+    box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.4);
+  }
+  .mobile-tabs__more.is-open {
+    background: rgba(var(--accent-rgb), 0.2);
+  }
+}

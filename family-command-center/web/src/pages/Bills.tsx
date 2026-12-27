@@ -20,6 +20,9 @@ interface BillsResponse {
     overdueCount: number;
     autopayUpcoming: number;
     totalBudgetCents: number;
+    spentThisMonthCents: number;
+    budgetRemainingCents: number | null;
+    budgetPercentUsed: number;
     budgetLines: { category: string; limitCents: number; spentCents: number; percent: number }[];
     byCategory: Record<string, number>;
   };
@@ -144,7 +147,9 @@ export function BillsPage() {
     return days <= 7;
   });
   const autopay = data?.upcoming.filter((o) => o.bill.autopay && o.payment?.status !== 'confirmed').slice(0, 5) ?? [];
-  const budgetRemaining = (data?.summary.totalBudgetCents ?? 0) - (data?.summary.confirmedThisMonthCents ?? 0);
+  const budgetRemaining = data?.summary.budgetRemainingCents ?? 0;
+  const spentThisMonth = data?.summary.spentThisMonthCents ?? 0;
+  const budgetPercent = data?.summary.budgetPercentUsed ?? 0;
 
   const markPaid = async (occurrence: BillOccurrence, status: 'confirmed' | 'scheduled') => {
     if (readOnly) {
@@ -269,12 +274,12 @@ export function BillsPage() {
           accent="amber"
           label="Budget remaining"
           value={data?.summary.totalBudgetCents ? cents(budgetRemaining) : '—'}
-          sub={data?.summary.totalBudgetCents ? `of ${cents(data?.summary.totalBudgetCents ?? 0)}` : 'No budgets set'}
-          progress={
+          sub={
             data?.summary.totalBudgetCents
-              ? Math.round(((data?.summary.confirmedThisMonthCents ?? 0) / data.summary.totalBudgetCents) * 100)
-              : 0
+              ? `${cents(spentThisMonth)} spent of ${cents(data.summary.totalBudgetCents)} · ${budgetPercent}% used`
+              : 'No budgets set'
           }
+          progress={data?.summary.totalBudgetCents ? Math.min(100, budgetPercent) : 0}
         />
       </div>
 
@@ -285,18 +290,17 @@ export function BillsPage() {
           {occurrences.map((occurrence) => {
             const paid = occurrence.payment?.status === 'confirmed';
             return (
-              <div key={`${occurrence.bill.id}:${occurrence.periodKey}`} className={`bill-row ${paid ? '' : 'row-item--accent'}`}>
+              <div key={`${occurrence.bill.id}:${occurrence.periodKey}`} className={`bill-row bill-row--responsive ${paid ? '' : 'row-item--accent'}`}>
                 <span className="bill-row__icon" style={paid ? { borderColor: '#1f8a53', color: '#86efac' } : undefined}>
                   <Icon name={paid ? 'check' : 'wallet'} size={15} />
                 </span>
-                <div style={{ minWidth: 0 }}>
+                <div className="bill-row__main">
                   <div className="bill-row__name">{occurrence.bill.name}</div>
                   <div className="bill-row__meta">
                     {relativeDay(occurrence.dueDate, today)} · {occurrence.bill.provider ?? occurrence.bill.category}
                   </div>
                 </div>
-                <div className="spacer" />
-                <div style={{ textAlign: 'right' }}>
+                <div className="bill-row__price">
                   <div className="bill-row__amount">{cents(occurrence.bill.amountCents)}</div>
                   <div style={{ marginTop: 2 }}>
                     {paid ? (
@@ -310,7 +314,7 @@ export function BillsPage() {
                     )}
                   </div>
                 </div>
-                <div className="row gap-6">
+                <div className="bill-row__actions">
                   {!paid ? (
                     <button
                       className="btn btn--sm"
@@ -335,7 +339,7 @@ export function BillsPage() {
                     </button>
                   ) : null}
                   <button
-                    className="btn btn--icon btn--sm btn--ghost"
+                    className="btn btn--icon btn--sm btn--ghost bill-row__delete"
                     onClick={() => void removeBill(occurrence)}
                     disabled={!canEditBills}
                     data-focusable
@@ -381,17 +385,15 @@ export function BillsPage() {
             <div className="row gap-10">
               <div style={{ flex: 1 }}>
                 <div className="row" style={{ justifyContent: 'space-between', fontSize: 12.5, marginBottom: 4 }}>
-                  <span className="muted">Total budget</span>
+                  <span className="muted">Total spent</span>
                   <span className="num">
-                    {cents(data?.summary.confirmedThisMonthCents ?? 0)} / {cents(data?.summary.totalBudgetCents ?? 0)}
+                    {cents(spentThisMonth)} / {cents(data?.summary.totalBudgetCents ?? 0)} · {budgetPercent}%
                   </span>
                 </div>
                 <div className="progress">
                   <div
-                    className="progress__fill"
-                    style={{
-                      width: `${Math.min(100, data?.summary.totalBudgetCents ? ((data?.summary.confirmedThisMonthCents ?? 0) / data.summary.totalBudgetCents) * 100 : 0)}%`,
-                    }}
+                    className={`progress__fill${budgetPercent > 100 ? ' progress__fill--over' : ''}`}
+                    style={{ width: `${Math.min(100, budgetPercent)}%` }}
                   />
                 </div>
               </div>

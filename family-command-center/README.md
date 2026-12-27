@@ -16,7 +16,7 @@ laptops, and the living-room Samsung TV.
 The visual design follows the seven approved mockups in `Assets/` (dashboard,
 calendar, chores, groceries, bills, trips, settings).
 
-Current release: **1.0.0**.
+Current release: **1.0.2**.
 
 **Versioning:** every rebuild gets a new version. Patch releases are small fixes,
 minor releases add features, and major releases are rewrites. The version in
@@ -226,7 +226,13 @@ database and HTTPS settings are kept. See
   backup/restore/export, and diagnostics. Device notifications are per device:
   browsers use their own permission, and the Android app uses a native channel
   (Android 13+ asks at first enable) so alerts reach the phone instead of
-  silently failing.
+  silently failing. In a browser with Web Push over HTTPS, alerts can also
+  arrive while FCC is closed: the server creates the reminder or weather alert
+  in the background and sends an encrypted payload through the browser maker's
+  push service, with no FCC cloud account or subscription. The Android app and
+  TV clients do not receive closed-app push. Closed-app browser push has passed
+  automated and headless-browser delivery checks, not yet a real-phone
+  closed-app test.
 - TV pairing: scan the TV's QR with a signed-in parent's phone and approve it;
   a pairing code remains available as a fallback. Approved devices are listed
   and can be revoked from **Settings → Devices**.
@@ -300,8 +306,9 @@ database and HTTPS settings are kept. See
   See [`docs/BRANDING.md`](docs/BRANDING.md).
 
 **Deliberately not built yet** (see the phasing in `docs/ARCHITECTURE.md`):
-email or push delivery and smart-assistant integrations. The database and API
-leave room for each of them, and none is required for the app to work.
+email delivery, native closed-app push for the Android and TV apps, and
+smart-assistant integrations. The database and API leave room for each of
+them, and none is required for the app to work.
 
 ## Documentation
 

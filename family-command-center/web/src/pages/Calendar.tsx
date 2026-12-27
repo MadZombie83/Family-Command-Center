@@ -378,6 +378,37 @@ export function CalendarPage() {
             </div>
           ) : null}
 
+          {view === 'month' ? (
+            <div className="cal-selected-agenda" aria-live="polite">
+              <div className="cal-selected-agenda__head">
+                <strong>
+                  {selected === todayIn(timezone) ? 'Today' : relativeDay(selected, todayIn(timezone))} ·{' '}
+                  {dateLabel(selected, 'UTC', { month: 'short', day: 'numeric' })}
+                </strong>
+                <span>{dayItems.length} event{dayItems.length === 1 ? '' : 's'}</span>
+              </div>
+              {dayItems.length === 0 ? (
+                <p className="cal-selected-agenda__empty">No events on this day.</p>
+              ) : (
+                dayItems.map((item) => (
+                  <div className="cal-selected-agenda__row" key={item.key}>
+                    <span className="cal-selected-agenda__time">
+                      {item.allDay ? 'All day' : timeLabel(item.startsAt, timezone, settings?.use24Hour)}
+                    </span>
+                    <span className="cal-selected-agenda__mark" style={{ background: item.color }} aria-hidden="true" />
+                    <div className="cal-selected-agenda__main">
+                      <strong>{item.title}</strong>
+                      <small>
+                        {item.categoryLabel ?? (item.source ? `From ${item.source}` : 'Event')}
+                        {item.location ? ` · ${item.location}` : ''}
+                      </small>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          ) : null}
+
           {view === 'week' ? (
             <div className="week-grid">
               {weekDays.map((date) => (

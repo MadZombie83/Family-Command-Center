@@ -2,9 +2,15 @@ import { isIP } from 'node:net';
 import { hostname } from 'node:os';
 import type { FastifyRequest } from 'fastify';
 import type { AppConfig } from '../config.js';
+import { localHttpsOrigin } from '../config.js';
 import { ApiError } from '../lib/http.js';
 
-type RequestBoundary = { kind: 'local' | 'lan' | 'public' | 'invalid'; origin: string; clientIp: string };
+type RequestBoundary = {
+  kind: 'local' | 'lan' | 'public' | 'invalid';
+  scheme: 'http' | 'https';
+  origin: string;
+  clientIp: string;
+};
 const boundaries = new WeakMap<FastifyRequest, RequestBoundary>();
 const loopback = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 
@@ -39,6 +45,20 @@ export function publicAccessOrigins(config: AppConfig): Set<string> {
   return origins;
 }
 
+/** Separate LAN-only HTTPS origins. These never become public origins. */
+export function localHttpsOrigins(config: AppConfig): Set<string> {
+  const origins = new Set<string>();
+  const origin = localHttpsOrigin(config);
+  if (origin) origins.add(origin);
+  return origins;
+}
+
+function lanClientAddress(address: string): boolean {
+  const normalized = address.toLowerCase();
+  if (normalized === '::1' || /^127\./.test(normalized) || /^::ffff:127\./.test(normalized)) return true;
+  return privateAddress(normalized);
+}
+
 export function invitationOrigin(config: AppConfig): string | undefined {
   try {
     const url = new URL(config.publicUrl);
@@ -57,23 +77,39 @@ export function classifyRequest(request: FastifyRequest, config: AppConfig, publ
   const localPeer = loopback.has(peer);
   const plain = originFromAuthority(headers.host, 'http');
   const forwarded = originFromAuthority(headers.host, 'https');
-  const invalid: RequestBoundary = { kind: 'invalid', origin: '', clientIp: peer };
+  const invalid: RequestBoundary = { kind: 'invalid', scheme: 'http', origin: '', clientIp: peer };
   if (!plain || !forwarded) return invalid;
+  const localOrigins = localHttpsOrigins(config);
+  const publicForwarded = publicOrigins.has(forwarded.origin);
+  const localForwarded = !publicForwarded && localOrigins.has(forwarded.origin);
 
-  if (proxyHeaders || publicOrigins.has(forwarded.origin)) {
+  if (proxyHeaders || publicForwarded || localForwarded) {
     const forwardedHost = typeof headers['x-forwarded-host'] === 'string'
       ? originFromAuthority(headers['x-forwarded-host'], 'https') : undefined;
     const source = headers['x-forwarded-for'];
     const sharedMarker = headers['x-carribrary-shared-https'];
-    // Caddy sets these three forwarding headers itself. Its upstream must be on
-    // this machine, and each public authority must be explicitly configured.
-    if (!(config.trustProxy || config.httpsDomain || config.sharedHttpsDomain) || !localPeer ||
-        headers['x-forwarded-proto'] !== 'https' || !publicOrigins.has(forwarded.origin) ||
-        forwardedHost?.origin !== forwarded.origin || typeof source !== 'string' || !isIP(source) ||
-        (sharedMarker !== undefined && (sharedMarker !== '1' || forwarded.hostname !== config.sharedHttpsDomain))) {
-      return invalid;
+    if (publicForwarded) {
+      // Caddy sets these three forwarding headers itself. Its upstream must be on
+      // this machine, and each public authority must be explicitly configured.
+      if (!(config.trustProxy || config.httpsDomain || config.sharedHttpsDomain) || !localPeer ||
+          headers['x-forwarded-proto'] !== 'https' ||
+          forwardedHost?.origin !== forwarded.origin || typeof source !== 'string' || !isIP(source) ||
+          (sharedMarker !== undefined && (sharedMarker !== '1' || forwarded.hostname !== config.sharedHttpsDomain))) {
+        return invalid;
+      }
+      return { kind: 'public', scheme: 'https', origin: forwarded.origin, clientIp: source };
     }
-    return { kind: 'public', origin: forwarded.origin, clientIp: source };
+    if (localForwarded) {
+      // The separate LAN Caddy child is the only trusted sender for this exact
+      // origin. A public client address means a router forward or other fault.
+      if (config.lanAccess === false || !localPeer || headers['x-forwarded-proto'] !== 'https' ||
+          forwardedHost?.origin !== forwarded.origin || typeof source !== 'string' ||
+          !isIP(source) || !lanClientAddress(source) || sharedMarker !== undefined) {
+        return invalid;
+      }
+      return { kind: 'lan', scheme: 'https', origin: forwarded.origin, clientIp: source };
+    }
+    return invalid;
   }
 
   const port = Number(plain.port || 80);
@@ -83,13 +119,13 @@ export function classifyRequest(request: FastifyRequest, config: AppConfig, publ
   const host = plain.hostname.replace(/^\[|\]$/g, '');
   const localHost = host === 'localhost' || loopback.has(host);
   if (localPeer && localHost && (port === internalPort || port === actualPort || port === devPort)) {
-    return { kind: 'local', origin: plain.origin, clientIp: peer };
+    return { kind: 'local', scheme: 'http', origin: plain.origin, clientIp: peer };
   }
   const machine = hostname().toLowerCase();
   if ((localPeer || privateAddress(peer)) && port === internalPort &&
       (privateAddress(host) || host === machine || host === `${machine}.local` ||
        config.allowedOrigins.includes(plain.origin))) {
-    return { kind: 'lan', origin: plain.origin, clientIp: peer };
+    return { kind: 'lan', scheme: 'http', origin: plain.origin, clientIp: peer };
   }
   return invalid;
 }

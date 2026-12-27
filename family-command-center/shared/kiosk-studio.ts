@@ -25,6 +25,9 @@ import type { MealRecipe } from './meal-planning.js';
 
 export const KIOSK_STUDIO_VERSION = 1;
 
+/** Query pair that marks the Kiosk Studio preview document. */
+export const KIOSK_PREVIEW_QUERY = { kiosk: '1', preview: '1' } as const;
+
 /* -------------------------------- layouts -------------------------------- */
 
 export const KIOSK_LAYOUT_IDS = [
@@ -642,7 +645,9 @@ export interface KioskFinance {
   dueThisMonthCents: number;
   confirmedThisMonthCents: number;
   totalBudgetCents: number;
+  spentThisMonthCents: number;
   budgetRemainingCents: number | null;
+  budgetPercentUsed: number;
   budgetLines: KioskBudgetLine[];
   byCategory: Record<string, number>;
   upcomingCount: number;

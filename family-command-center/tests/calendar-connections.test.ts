@@ -82,6 +82,7 @@ test('CalDAV connections write through and children can only add', async () => {
     const list = await admin.json<any>(await admin.get('/api/calendar/connections'));
     assert.equal(list.connections.length, 1);
     assert.equal(list.connections[0].name, 'Family CalDAV');
+    assert.equal(list.connections[0].accountLabel, 'parent');
   } finally {
     await server.close();
     await new Promise<void>((resolve) => fake.server.close(() => resolve()));
@@ -119,6 +120,12 @@ test('parents can connect by default and children can be granted access', async 
       password: 'app-password',
     });
     assert.equal(denied.status, 403);
+
+    const childList = await child.client.json<any>(await child.client.get('/api/calendar/connections'));
+    assert.equal(childList.connections.length, 1);
+    assert.equal(childList.connections[0].accountLabel, null, 'the account label stays with calendar managers');
+    const parentList = await parent.client.json<any>(await parent.client.get('/api/calendar/connections'));
+    assert.equal(parentList.connections[0].accountLabel, 'parent');
 
     const granted = await admin.put(`/api/profiles/${childProfile.profile.id}/permissions`, {
       permissions: { create_events: true, connect_calendars: true },

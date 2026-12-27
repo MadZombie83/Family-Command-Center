@@ -1,9 +1,64 @@
+import { spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { startServer, setupHousehold, client } from './helpers.js';
+
+/** Put a fake caddy first on PATH so the server's own detection finds it. */
+function installFakeCaddy(t: TestContext, dir: string): string {
+  const binDir = path.join(dir, 'fake-caddy-bin');
+  mkdirSync(binDir, { recursive: true });
+  const fake = path.join(binDir, 'caddy');
+  writeFileSync(fake, '#!/bin/sh\n[ "$1" = "version" ] && echo "v2.11.9"\nexit 0\n');
+  chmodSync(fake, 0o755);
+  const previous = process.env.PATH;
+  process.env.PATH = `${binDir}${path.delimiter}${previous ?? ''}`;
+  t.after(() => {
+    if (previous === undefined) delete process.env.PATH;
+    else process.env.PATH = previous;
+  });
+  return fake;
+}
+
+test('Linux installer writes an unquoted systemd WorkingDirectory for a path with spaces', (t) => {
+  const home = mkdtempSync(path.join(tmpdir(), 'fcc-install-test-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const root = path.join(home, 'Family Command Center');
+  mkdirSync(path.join(root, 'scripts'), { recursive: true });
+  mkdirSync(path.join(root, 'dist', 'server'), { recursive: true });
+  mkdirSync(path.join(root, 'node_modules'), { recursive: true });
+  copyFileSync(fileURLToPath(new URL('../scripts/install.sh', import.meta.url)), path.join(root, 'scripts', 'install.sh'));
+  writeFileSync(path.join(root, 'package.json'), '{"name":"family-command-center","version":"1.0.1"}');
+  writeFileSync(path.join(root, 'dist', 'server', 'index.js'), '');
+
+  const bin = path.join(home, 'bin');
+  mkdirSync(bin);
+  for (const name of ['systemctl', 'loginctl']) {
+    const fake = path.join(bin, name);
+    writeFileSync(fake, '#!/bin/sh\nexit 0\n');
+    chmodSync(fake, 0o755);
+  }
+
+  const result = spawnSync('bash', [path.join(root, 'scripts', 'install.sh'), '--no-https'], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      PATH: `${bin}${path.delimiter}${process.env.PATH ?? ''}`,
+      HOME: home,
+      XDG_CONFIG_HOME: path.join(home, 'config'),
+      FCC_PORT: '8123',
+      FCC_DATA_DIR: path.join(root, 'data'),
+    },
+  });
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  const unit = readFileSync(path.join(home, 'config', 'systemd', 'user', 'family-command-center.service'), 'utf8');
+  assert.ok(unit.includes(`WorkingDirectory=${root}\n`), unit);
+  assert.doesNotMatch(unit, /^WorkingDirectory="/m);
+});
 
 test('server setup is saved through the GUI API without exposing secrets', async (t) => {
   const server = await startServer();
@@ -59,10 +114,21 @@ test('server setup is saved through the GUI API without exposing secrets', async
   assert.equal(badDomain.status, 400);
 
   // A household that already has Caddy can select that binary instead of
-  // installing the bundled copy or editing a config file.
-  const fakeCaddy = path.join(server.dir, 'caddy-fake');
-  writeFileSync(fakeCaddy, '#!/bin/sh\n[ "$1" = "version" ] && echo "v2.11.9"\nexit 0\n');
-  chmodSync(fakeCaddy, 0o755);
+  // installing the bundled copy or editing a config file. The server only
+  // accepts a program that its own detection found.
+  const fakeCaddy = installFakeCaddy(t, server.dir);
+  const unrelated = path.join(server.dir, 'caddy-unrelated');
+  writeFileSync(unrelated, '#!/bin/sh\nexit 0\n');
+  chmodSync(unrelated, 0o755);
+  const rejectedBinary = await admin.patch('/api/installation', { caddyBinary: unrelated });
+  assert.equal(rejectedBinary.status, 400);
+
+  // A newline must not add another setting to https.env.
+  const injectedEmail = await admin.patch('/api/installation', {
+    httpsEmail: 'family@example.com\nFCC_ALLOWED_ORIGINS=*',
+  });
+  assert.equal(injectedEmail.status, 400);
+
   const selected = await admin.patch('/api/installation', {
     caddyBinary: fakeCaddy,
     httpsDomain: 'family.example.com',
@@ -74,8 +140,12 @@ test('server setup is saved through the GUI API without exposing secrets', async
   assert.equal(selected.status, 200, await selected.text());
   const withCaddy = await admin.json<any>(await admin.get('/api/installation'));
   assert.equal(withCaddy.installation.https.caddySource, 'configured');
-  assert.equal(withCaddy.installation.https.caddyPath, fakeCaddy);
-  assert.ok(withCaddy.installation.https.caddyCandidates.some((candidate: any) => candidate.path === fakeCaddy));
+  const canonicalCaddy = realpathSync(fakeCaddy);
+  assert.equal(withCaddy.installation.https.caddyPath, canonicalCaddy);
+  assert.ok(withCaddy.installation.https.caddyCandidates.some((candidate: any) => candidate.path === canonicalCaddy));
+  const envText = readFileSync(path.join(server.dir, 'https.env'), 'utf8');
+  assert.match(envText, /^FCC_HTTPS_EMAIL=family@example\.com$/m);
+  assert.doesNotMatch(envText, /FCC_ALLOWED_ORIGINS=\*/);
 });
 
 test('shared HTTPS saves a local proxy origin and is ready only after restart', async (t) => {
@@ -124,9 +194,7 @@ test('FCC can host a prepared Carribrary and unrelated local app without changin
   const server = await startServer({ config: { port: 8123, httpsDomain: 'fcc.example.org' } });
   t.after(() => server.close());
   const { cookie } = await setupHousehold(server);
-  const fakeCaddy = path.join(server.dir, 'caddy-fake');
-  writeFileSync(fakeCaddy, '#!/bin/sh\n[ "$1" = "version" ] && echo "v2.11.9"\nexit 0\n');
-  chmodSync(fakeCaddy, 0o755);
+  const fakeCaddy = installFakeCaddy(t, server.dir);
   const request = (method: 'GET' | 'POST' | 'PATCH', url: string, payload?: object, headers: Record<string, string> = {}) =>
     server.app.inject({ method, url, remoteAddress: '127.0.0.1', headers: { host: 'localhost:8123', cookie, ...headers }, payload });
   assert.equal((await request('PATCH', '/api/installation', { caddyBinary: fakeCaddy })).statusCode, 200);
@@ -163,4 +231,77 @@ test('FCC can host a prepared Carribrary and unrelated local app without changin
   assert.equal(live.statusCode, 200, live.body);
   assert.equal(live.json().restartRequired, false);
   assert.deepEqual(live.json().sites, [site, other]);
+});
+
+test('LAN HTTPS settings save through Server setup without returning key contents and reload reports a clear error without a controller', async (t) => {
+  const server = await startServer();
+  t.after(() => server.close());
+  const { admin } = await setupHousehold(server);
+
+  const initial = await admin.json<any>(await admin.get('/api/installation'));
+  assert.equal(initial.installation.localHttps.configured, false);
+  assert.equal(initial.installation.localHttps.url, null);
+
+  mkdirSync(path.join(server.dir, 'keys'), { recursive: true });
+  writeFileSync(path.join(server.dir, 'keys', 'privkey.pem'), 'TOP-SECRET-KEY-MATERIAL');
+  const saved = await admin.patch('/api/installation', {
+    localHttpsDomain: 'Fcc-Lan.Example.Test.',
+    localHttpsPort: 9555,
+    localHttpsCertFile: 'certs/fullchain.pem',
+    localHttpsKeyFile: 'keys/privkey.pem',
+  });
+  const savedText = await saved.text();
+  assert.equal(saved.status, 200, savedText);
+  assert.equal(savedText.includes('TOP-SECRET-KEY-MATERIAL'), false, 'the private key contents are never returned');
+  const body = JSON.parse(savedText) as any;
+  assert.equal(body.restartRequired, true);
+  const local = body.installation.localHttps;
+  assert.equal(local.configured, true);
+  assert.equal(local.domain, 'fcc-lan.example.test');
+  assert.equal(local.port, 9555);
+  assert.equal(local.url, 'https://fcc-lan.example.test:9555');
+  assert.equal(local.certFile, path.join(server.dir, 'certs', 'fullchain.pem'));
+  assert.equal(local.keyFile, path.join(server.dir, 'keys', 'privkey.pem'));
+  assert.equal(local.enabled, false);
+  assert.equal(local.keyContents, undefined);
+  const raw = JSON.parse(readFileSync(path.join(server.dir, 'config.json'), 'utf8'));
+  assert.equal(raw.localHttpsDomain, 'fcc-lan.example.test');
+  assert.equal(raw.localHttpsPort, 9555);
+  assert.equal(raw.localHttpsCertFile, 'certs/fullchain.pem');
+  assert.equal(raw.localHttpsKeyFile, 'keys/privkey.pem');
+
+  assert.equal((await admin.patch('/api/installation', { localHttpsDomain: 'localhost' })).status, 400);
+  assert.equal((await admin.patch('/api/installation', { localHttpsDomain: '192.168.1.10' })).status, 400);
+  assert.equal((await admin.patch('/api/installation', { localHttpsDomain: 'fcc-lan.local' })).status, 400);
+  assert.equal((await admin.patch('/api/installation', { localHttpsPort: 70000 })).status, 400);
+  const overlap = await admin.patch('/api/installation', {
+    publicUrl: 'https://custom.example.test',
+    localHttpsDomain: 'custom.example.test',
+  });
+  assert.equal(overlap.status, 400);
+  assert.match(((await overlap.json()) as { message: string }).message, /must differ/);
+  const portConflict = await admin.patch('/api/installation', {
+    localHttpsDomain: 'fcc-lan.example.test',
+    localHttpsPort: 8443,
+  });
+  assert.equal(portConflict.status, 400);
+  assert.match(((await portConflict.json()) as { message: string }).message, /public HTTPS port/);
+
+  const reloadWithoutController = await admin.post('/api/installation/local-https/reload');
+  assert.equal(reloadWithoutController.status, 409);
+  const unavailable = (await reloadWithoutController.json()) as { error: string; message: string };
+  assert.equal(unavailable.error, 'local_https_not_running');
+  assert.match(unavailable.message, /Restart FCC/);
+
+  const disabled = await admin.patch('/api/installation', { localHttpsDomain: null });
+  assert.equal(disabled.status, 200, await disabled.clone().text());
+  const disabledBody = await disabled.json() as any;
+  assert.equal(disabledBody.restartRequired, true);
+  assert.equal(disabledBody.installation.localHttps.configured, false);
+  assert.equal(disabledBody.installation.localHttps.domain, null);
+  assert.equal(disabledBody.installation.localHttps.url, null);
+  assert.equal(disabledBody.installation.localHttps.keyFile, path.join(server.dir, 'keys', 'privkey.pem'));
+  const reloadDisabled = await admin.post('/api/installation/local-https/reload');
+  assert.equal(reloadDisabled.status, 400);
+  assert.match(((await reloadDisabled.json()) as { message: string }).message, /not configured/);
 });

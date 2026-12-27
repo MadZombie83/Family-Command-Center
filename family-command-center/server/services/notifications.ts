@@ -1,11 +1,13 @@
 import { all, get, run } from '../db.js';
 import type { AppNotification, Profile } from '../../shared/types.js';
+import { resolvePermissions } from '../../shared/permissions.js';
 import { newId } from '../lib/ids.js';
 import { addDays, localDate, nowIso } from '../lib/time.js';
 import { occurrences } from './bills.js';
 import { awaitingApproval, assignmentsBetween } from './chores.js';
 import { occurrencesBetween } from './events.js';
 import { listTrips } from './trips.js';
+import { scheduleNotificationPush } from './push.js';
 
 interface NotificationRow {
   id: string;
@@ -31,12 +33,13 @@ export function createNotification(input: {
   body?: string | null;
   link?: string | null;
   dedupeKey: string;
-}): void {
-  run(
+}): boolean {
+  const id = newId('ntf');
+  const result = run(
     `INSERT OR IGNORE INTO notifications
        (id, household_id, profile_id, kind, title, body, link, dedupe_key, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    newId('ntf'),
+    id,
     input.householdId,
     input.profileId,
     input.kind,
@@ -46,6 +49,8 @@ export function createNotification(input: {
     input.dedupeKey,
     nowIso(),
   );
+  if (result.changes > 0) scheduleNotificationPush(id);
+  return result.changes > 0;
 }
 
 const insert = createNotification;
@@ -140,7 +145,13 @@ export function generateNotifications(tz: string, householdId: string, profiles:
   }
 }
 
-export function listNotifications(profile: Profile, limit = 40): AppNotification[] {
+export function listNotifications(
+  profile: Profile,
+  limit = 40,
+  options: { canViewFinances?: boolean } = {},
+): AppNotification[] {
+  const canViewFinances = options.canViewFinances
+    ?? resolvePermissions(profile.role, profile.permissions).view_finances;
   const rows = all<NotificationRow>(
     `SELECT * FROM notifications
       WHERE profile_id IS NULL OR profile_id = ?
@@ -151,7 +162,11 @@ export function listNotifications(profile: Profile, limit = 40): AppNotification
   return rows
     .filter((row) => {
       const pref = profile.notificationPrefs[row.kind];
-      return pref !== false;
+      if (pref === false) return false;
+      // Bill names, dates and amounts are household finances. The inbox must
+      // follow the same permission and TV lock as the Bills routes.
+      if (row.kind === 'bill_due' && !canViewFinances) return false;
+      return true;
     })
     .map((row) => ({
       id: row.id,

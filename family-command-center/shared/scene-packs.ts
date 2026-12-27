@@ -42,6 +42,9 @@ object mapping each condition and day phase to a local JPG/PNG/WebP filename.
 Download an existing pack as a complete working template. Ordinary stored or
 Deflate ZIP only: no encryption, ZIP64, symlinks or external image URLs.
 34 MiB archive maximum; 10 uploaded packs, 128 MiB total image storage.
+Remove any uploaded pack from Appearance. If it is in use, the household
+background returns to the original countryside pack and keeps its fit,
+position, tint, blur and panel settings.
 A pack is validated completely before it is saved; invalid imports change nothing.
 
 weatherBackgroundMode: "condition" uses all 16 mapped photos. The optional

@@ -11,15 +11,17 @@ import { idempotencyLookup, idempotencyStore, isReplayablePath } from './http/he
 import { ensureDirs } from './config.js';
 import { buildDashboard } from './services/dashboard.js';
 import { listProfiles } from './services/profiles.js';
-import { assertSameOrigin, isSecureRequest, optionalAuth, requireAuth } from './auth/guards.js';
+import { assertSameOrigin, isHttpsRequest, isPublicRequest, optionalAuth, requireAuth } from './auth/guards.js';
 import { isTvInteractiveAction } from './auth/tv-interaction.js';
 import { kioskLockedRouteAllowed } from './auth/kiosk-lock.js';
 import { FAMILY_READ_ONLY_MESSAGE, familyRouteAccess } from './auth/tv-family-policy.js';
 import { getSettings } from './services/household.js';
 import { isModuleActive, moduleForApiPath } from '../shared/modules.js';
+import { KIOSK_PREVIEW_QUERY } from '../shared/kiosk-studio.js';
 import { closeAll } from './realtime/hub.js';
 import { generateNotifications } from './services/notifications.js';
 import { APP_VERSION } from './version.js';
+import { setPushSubject } from './services/push.js';
 
 import setupRoutes from './routes/setup.js';
 import eventRoutes from './routes/events.js';
@@ -29,6 +31,7 @@ import billRoutes from './routes/bills.js';
 import tripRoutes from './routes/trips.js';
 import profileRoutes from './routes/profiles.js';
 import systemRoutes from './routes/system.js';
+import pushRoutes from './routes/push.js';
 import pairingRoutes from './routes/pairing.js';
 import calendarFeedRoutes from './routes/calendar-feeds.js';
 import calendarConnectionRoutes from './routes/calendar-connections.js';
@@ -115,21 +118,31 @@ const TV_SESSION_ACTIONS = new Set([
  * tokens and layout values are written as style attributes; scripts do not need
  * an exception because the theme boot file is served from /theme-boot.js.
  */
-const CONTENT_SECURITY_POLICY = [
-  "default-src 'self'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-  "object-src 'none'",
-  "script-src 'self'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "font-src 'self' data:",
-  "media-src 'self' data:",
-  "connect-src 'self'",
-  "worker-src 'self'",
-  "manifest-src 'self'",
-].join('; ');
+function contentSecurityPolicy(frameAncestors: "'none'" | "'self'"): string {
+  return [
+    "default-src 'self'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    `frame-ancestors ${frameAncestors}`,
+    "object-src 'none'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self' data:",
+    "media-src 'self' data:",
+    "connect-src 'self'",
+    "worker-src 'self'",
+    "manifest-src 'self'",
+  ].join('; ');
+}
+
+const CONTENT_SECURITY_POLICY = contentSecurityPolicy("'none'");
+/**
+ * Kiosk Studio shows a saved kiosk page in a same-origin preview iframe. That
+ * one document may be framed, and only by this origin; every other response
+ * still refuses framing.
+ */
+const CONTENT_SECURITY_POLICY_PREVIEW = contentSecurityPolicy("'self'");
 
 /**
  * A path that names a file the browser fetches, not an app route or an HTML
@@ -154,6 +167,7 @@ function sendNotFound(reply: FastifyReply) {
 
 export async function buildApp(options: BuildOptions): Promise<FastifyInstance> {
   const { config } = options;
+  setPushSubject(config.pushSubject);
   ensureDirs(config);
   openDatabase({ filename: options.databasePath ?? config.databasePath });
   migrate();
@@ -186,13 +200,19 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
   app.addHook('onRequest', async (request, reply) => {
     reply.header('X-Content-Type-Options', 'nosniff');
     reply.header('Referrer-Policy', 'same-origin');
-    reply.header('X-Frame-Options', 'DENY');
-    reply.header('Content-Security-Policy', CONTENT_SECURITY_POLICY);
     reply.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
     reply.header('Cross-Origin-Opener-Policy', 'same-origin');
     const boundary = classifyRequest(request, boundaryConfig, publicOrigins);
     rememberBoundary(request, boundary);
     const path = request.url.split('?')[0];
+    const query = request.query as { kiosk?: string; preview?: string };
+    const kioskPreview = (boundary.kind === 'local' || boundary.kind === 'lan')
+      && (request.method === 'GET' || request.method === 'HEAD')
+      && path === '/'
+      && query.kiosk === KIOSK_PREVIEW_QUERY.kiosk
+      && query.preview === KIOSK_PREVIEW_QUERY.preview;
+    reply.header('X-Frame-Options', kioskPreview ? 'SAMEORIGIN' : 'DENY');
+    reply.header('Content-Security-Policy', kioskPreview ? CONTENT_SECURITY_POLICY_PREVIEW : CONTENT_SECURITY_POLICY);
     const apiPath = request.routeOptions.url?.startsWith('/api/') || /^\/?api(?:[/%]|$)/i.test(path);
     if (apiPath) reply.header('Cache-Control', 'no-store');
 
@@ -200,6 +220,7 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
       const status = path === '/api/shared-https-probe' ? 404 : 421;
       return reply.code(status).send({ error: 'unavailable', message: 'This address is unavailable.' });
     }
+    if (isHttpsRequest(request)) reply.header('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
 
     // Check the family policy in the first shared request hook, before any
     // route-level hook or body parsing. The auth guard repeats this check for
@@ -215,7 +236,6 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
       assertSameOrigin(request, boundary.kind === 'public' ? [] : config.allowedOrigins);
     }
     if (boundary.kind !== 'public') return;
-    reply.header('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
     reply.header('Referrer-Policy', 'no-referrer');
     reply.header('Cache-Control', 'no-store');
 
@@ -365,7 +385,7 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
     });
   });
 
-  app.get('/api/health', async (request) => isSecureRequest(request)
+  app.get('/api/health', async (request) => isPublicRequest(request)
     ? { ok: true }
     : { ok: true, version: APP_VERSION, time: new Date().toISOString() });
 
@@ -411,6 +431,7 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
   await tripRoutes(app, config);
   await profileRoutes(app, config);
   await systemRoutes(app, config);
+  await pushRoutes(app, config);
   await pairingRoutes(app, config);
   await calendarFeedRoutes(app, config);
   await calendarConnectionRoutes(app, config);

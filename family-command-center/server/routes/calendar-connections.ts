@@ -47,9 +47,14 @@ function callbackUrl(config: AppConfig, params: Record<string, string>): string 
  */
 export default async function calendarConnectionRoutes(app: FastifyInstance, config: AppConfig): Promise<void> {
   app.get('/api/calendar/connections', async (request) => {
-    requireAuth(request);
+    const ctx = requireAuth(request);
+    // Event editors need the destination id and name, not the account email
+    // label. Keep that label on the profile that can manage connections.
+    const canManage = ctx.permissions.connect_calendars;
     return {
-      connections: listConnections(),
+      connections: listConnections().map((connection) =>
+        canManage ? connection : { ...connection, accountLabel: null },
+      ),
       oauth: oauthConfigured(config),
       callbackBase: config.publicUrl,
     };

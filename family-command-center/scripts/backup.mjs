@@ -10,10 +10,12 @@
  * server is running, so a backup never needs downtime and never captures a
  * half-written file.
  */
-import { mkdirSync, readdirSync, statSync, unlinkSync } from 'node:fs';
+import { chmodSync, mkdirSync, readdirSync, statSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { formatBytes, loadConfig, stamp } from './lib/config.mjs';
+
+if (process.platform !== 'win32') process.umask(0o077);
 
 const config = loadConfig();
 const args = process.argv.slice(2);
@@ -30,7 +32,14 @@ if (!Number.isFinite(keep) || keep < 1) {
   process.exit(1);
 }
 
-mkdirSync(outDir, { recursive: true });
+mkdirSync(outDir, { recursive: true, mode: 0o700 });
+if (process.platform !== 'win32') {
+  try {
+    chmodSync(outDir, 0o700);
+  } catch {
+    /* keep the existing folder mode if another account owns it */
+  }
+}
 const target = path.join(outDir, `family-command-center-${stamp()}.db`);
 
 // VACUUM INTO refuses to overwrite, and the timestamp makes collisions unlikely.
@@ -40,6 +49,13 @@ try {
   db.exec(`VACUUM INTO '${escaped}'`);
 } finally {
   db.close();
+}
+if (process.platform !== 'win32') {
+  try {
+    chmodSync(target, 0o600);
+  } catch {
+    /* Windows does not use POSIX modes */
+  }
 }
 
 const size = statSync(target).size;

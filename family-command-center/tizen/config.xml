@@ -12,7 +12,7 @@
   fail"). Replace the IDs before publishing if your certificate requires it.
 -->
 <widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"
-        id="http://family-command-center.local/tv" version="1.0.0"
+        id="http://family-command-center.local/tv" version="1.0.2"
         viewmodes="maximized" required_version="6.0">
   <tizen:application id="FamCmdCtr1.FamilyCommandCenter" package="FamCmdCtr1"
                      required_version="6.0" />
@@ -33,7 +33,9 @@
   <!-- Stable TV identity for Family Frame screen settings across widget updates. -->
   <tizen:privilege name="http://developer.samsung.com/privilege/productinfo" />
 
-  <!-- The household server runs on the home LAN over plain HTTP. -->
+  <!-- The household server address is chosen by the household, so the package
+       cannot list its origin in advance. The shell itself only opens HTTP(S)
+       addresses without credentials from its setup page. -->
   <access origin="*" subdomains="true" />
   <tizen:allow-navigation>*</tizen:allow-navigation>
 
@@ -42,8 +44,12 @@
                  install-location="auto" />
 
   <tizen:content-security-policy>
-    default-src * 'unsafe-inline' 'unsafe-eval' data: blob:;
-    connect-src *;
-    img-src * data: blob:;
+    default-src 'self';
+    script-src 'self';
+    style-src 'self';
+    img-src 'self' data: blob: http: https:;
+    connect-src http: https:;
+    object-src 'none';
+    base-uri 'self';
   </tizen:content-security-policy>
 </widget>

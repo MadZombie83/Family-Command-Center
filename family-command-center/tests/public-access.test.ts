@@ -114,6 +114,24 @@ test('public root, alternate SPA paths, branding and anonymous APIs reveal no ho
   assert.equal((await f.local('/api/bootstrap')).json().household.name, setup.householdName);
 });
 
+test('an unauthenticated LAN bootstrap returns only profile sign-in cards', async (t) => {
+  const f = await fixture();
+  t.after(() => f.app.close());
+  await f.initialize();
+  const response = await f.local('/api/bootstrap');
+  assert.equal(response.statusCode, 200, response.body);
+  const body = response.json();
+  assert.equal(body.profiles.length, 1);
+  assert.deepEqual(
+    Object.keys(body.profiles[0]).sort(),
+    ['active', 'avatar', 'color', 'displayName', 'id', 'role'],
+    'the anonymous response carries no email, permissions, preferences or timestamps',
+  );
+  assert.equal('permissions' in body.profiles[0], false);
+  assert.equal('notificationPrefs' in body.profiles[0], false);
+  assert.equal(body.loginProfiles.length, 1);
+});
+
 test('setup is closed once a household exists and forged proxy or host headers fail closed', async (t) => {
   const f = await fixture();
   t.after(() => f.app.close());
@@ -211,6 +229,25 @@ test('QR connection expiry, approving-session revocation and inherited invitatio
   await post('approve',{token:new URL(cancelled.approvalUrl).hash.slice(1)},admin.cookie);
   await f.local('/api/auth/logout',{method:'POST',headers:{cookie:admin.cookie}});
   assert.equal((await post('redeem',{token:cancelled.token})).statusCode, 403);
+});
+
+test('an existing session ends when its browser approval expires', async (t) => {
+  const f = await fixture();
+  t.after(() => f.app.close());
+  const admin = await f.initialize();
+  const link = await f.create(admin.cookie);
+  const admission = cookie(await f.redeem(link.token));
+  const signedIn = await f.remote('/api/auth/login', {
+    method: 'POST', headers: { cookie: admission },
+    payload: { profileId: 'Admin', secret: setup.password },
+  });
+  assert.equal(signedIn.statusCode, 200, signedIn.body);
+  const session = cookie(signedIn);
+  assert.equal((await f.remote('/api/dashboard', { headers: { cookie: session } })).statusCode, 200);
+  run('UPDATE household_invitations SET browser_expires_at = ? WHERE id = ?', '2000-01-01T00:00:00.000Z', link.id);
+  assert.equal((await f.remote('/api/dashboard', { headers: { cookie: session } })).statusCode, 403,
+    'the expiry of the browser approval ends the linked session too');
+  assert.equal((await f.remote('/api/bootstrap', { headers: { cookie: admission } })).statusCode, 403);
 });
 
 test('invitation grants sign-in only, remote login requires a password, and returning browsers retain admission', async (t) => {
